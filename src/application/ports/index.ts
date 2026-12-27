@@ -16,3 +16,8 @@ export type {
 export type { NavigationLocationPort } from './router';
 export type { ThemeSurfacePort, ThemeSurfaceState } from './theme-surface';
 export type { SchedulerPort } from './scheduler';
+export type {
+  ClientIoError,
+  FileTransferPort,
+  ImageColorExtractorPort,
+} from './client-io';

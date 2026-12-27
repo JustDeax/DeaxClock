@@ -9,6 +9,7 @@ import {
   IndexedDbSessionRepository,
   LocalStorageAdapter,
   deriveAccentTokens,
+  extractVibrantHexFromRgba,
 } from '../index';
 
 describe('infrastructure/LocalStorageAdapter', () => {
@@ -143,5 +144,18 @@ describe('infrastructure/DomThemeApplier accent tokens', () => {
     expect(lightTokens['--md-sys-color-primary']).not.toBe(
       darkTokens['--md-sys-color-primary'],
     );
+  });
+
+  it('extracts vibrant dominant accent color from RGBA pixels while ignoring near-white background', () => {
+    // 3 white background pixels + 2 vibrant teal pixels (#009688 -> 0, 150, 136)
+    const pixels = new Uint8ClampedArray([
+      255, 255, 255, 255,
+      254, 254, 254, 255,
+      255, 255, 255, 255,
+      0, 150, 136, 255,
+      0, 150, 136, 255,
+    ]);
+    expect(extractVibrantHexFromRgba(pixels)).toBe('#009688');
+    expect(extractVibrantHexFromRgba(new Uint8ClampedArray(0))).toBeNull();
   });
 });

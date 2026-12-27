@@ -1,49 +1,47 @@
-import type { ReactNode } from 'react';
-import type {
-  AppShellController,
-  AppShellState,
-  DockPosition,
-  PaletteId,
-  TabId,
-  ThemeMode,
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  SOUND_PRESET_IDS,
+  type AlertService,
+  type AppShellController,
+  type AppShellState,
+  type DockPosition,
+  type ImageColorExtractorPort,
+  type SoundPresetId,
+  type ThemeMode,
 } from '../../application';
 import {
+  BellIcon,
   Button,
   Card,
-  CheckIcon,
+  ChevronRightIcon,
   Chip,
   ExternalLinkIcon,
   ModalWindow,
   MonitorIcon,
   MoonIcon,
+  PaletteIcon,
   SegmentedButton,
   SunIcon,
   Switch,
+  VolumeIcon,
 } from '../../ui';
+import {
+  ColorSchemeWindow,
+  PALETTE_DESCRIPTORS,
+} from './ColorSchemeWindow';
+import {
+  START_PAGE_OPTIONS,
+  StartPageWindow,
+} from './StartPageWindow';
 
 export interface SettingsWindowProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly state: AppShellState;
   readonly controller: AppShellController;
+  readonly alertService: AlertService;
+  readonly imageColorExtractor: ImageColorExtractorPort;
 }
-
-interface PaletteDescriptor {
-  readonly id: PaletteId;
-  readonly label: string;
-  readonly primary: string;
-  readonly container: string;
-  readonly surface: string;
-}
-
-const PALETTE_DESCRIPTORS: readonly PaletteDescriptor[] = [
-  { id: 'indigo', label: 'Indigo', primary: '#4355B9', container: '#DEE0FF', surface: '#F5F2FA' },
-  { id: 'teal', label: 'Teal', primary: '#006A6A', container: '#9CF1F0', surface: '#EFF5F4' },
-  { id: 'sage', label: 'Sage', primary: '#3A693B', container: '#BBF0B6', surface: '#F1F5EC' },
-  { id: 'rose', label: 'Rose', primary: '#984061', container: '#FFD9E2', surface: '#FDF0F2' },
-  { id: 'amber', label: 'Amber', primary: '#855400', container: '#FFDDB5', surface: '#FCF2E7' },
-  { id: 'violet', label: 'Violet', primary: '#6750A4', container: '#EADDFF', surface: '#F7F2FA' },
-];
 
 const THEME_OPTIONS: readonly {
   readonly value: ThemeMode;
@@ -55,229 +53,394 @@ const THEME_OPTIONS: readonly {
   { value: 'dark', label: 'Dark', icon: <MoonIcon size={16} /> },
 ];
 
-const DOCK_OPTIONS: readonly { readonly value: DockPosition; readonly label: string }[] = [
+const DOCK_OPTIONS: readonly {
+  readonly value: DockPosition;
+  readonly label: string;
+}[] = [
   { value: 'bottom', label: 'Bottom' },
   { value: 'left', label: 'Left' },
   { value: 'right', label: 'Right' },
   { value: 'top', label: 'Top' },
 ];
 
-const START_PAGE_OPTIONS: readonly { readonly value: TabId; readonly label: string }[] = [
-  { value: 'world-clock', label: 'World Clock' },
-  { value: 'timer', label: 'Timer' },
-  { value: 'pomodoro', label: 'Pomodoro' },
-  { value: 'stopwatch', label: 'Stopwatch' },
-  { value: 'alarm', label: 'Alarm' },
-];
+const SOUND_LABELS: Readonly<Record<SoundPresetId, string>> = {
+  chime: 'Chime (Warm Chord)',
+  bell: 'Bell (Crisp Ring)',
+  pulse: 'Pulse (Rhythmic)',
+  marimba: 'Marimba (Melodic)',
+  gentle: 'Gentle (Soft Rise)',
+};
 
 export function SettingsWindow({
   open,
   onClose,
   state,
   controller,
+  alertService,
+  imageColorExtractor,
 }: SettingsWindowProps) {
+  const alertState = useSyncExternalStore(
+    alertService.subscribe,
+    alertService.getSnapshot,
+  );
+  const [colorWindowOpen, setColorWindowOpen] = useState(false);
+  const [startPageWindowOpen, setStartPageWindowOpen] = useState(false);
+
   const { settings } = state;
+  const activePalette = PALETTE_DESCRIPTORS.find(
+    (p) => p.id === settings.paletteId,
+  );
+  const activeStartPage = START_PAGE_OPTIONS.find(
+    (opt) => opt.id === settings.startPage,
+  );
+
+  const handleClose = (): void => {
+    alertService.stopSound();
+    setColorWindowOpen(false);
+    setStartPageWindowOpen(false);
+    onClose();
+  };
 
   return (
-    <ModalWindow
-      open={open}
-      onClose={onClose}
-      title="Settings"
-      subtitle="Appearance, layout, and local preferences"
-      size="md"
-      footer={
-        <>
-          <Button
-            variant="text"
-            size="md"
-            onClick={() => {
-              controller.resetSettings();
-            }}
-          >
-            Reset defaults
-          </Button>
-          <Button variant="filled" size="md" onClick={onClose}>
-            Done
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-6">
-        {/* Theme Mode */}
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="md-title-medium m-0">Theme Mode</h3>
-            <Chip variant="primary">{state.resolvedTheme}</Chip>
+    <>
+      <ModalWindow
+        open={open && !colorWindowOpen && !startPageWindowOpen}
+        onClose={handleClose}
+        title="Settings"
+        subtitle="Appearance, sound alerts, and local preferences"
+        size="md"
+        footer={
+          <>
+            <Button
+              variant="text"
+              size="md"
+              onClick={() => {
+                controller.resetSettings();
+              }}
+            >
+              Reset defaults
+            </Button>
+            <Button variant="filled" size="md" onClick={handleClose}>
+              Done
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-6">
+          {/* Theme Mode */}
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="md-title-medium m-0">Theme Mode</h3>
+              <Chip variant="primary">{state.resolvedTheme}</Chip>
+            </div>
+            <SegmentedButton
+              ariaLabel="Theme mode"
+              options={THEME_OPTIONS}
+              value={settings.themeMode}
+              onChange={(mode) => {
+                controller.setThemeMode(mode);
+              }}
+              fullWidth
+            />
           </div>
-          <SegmentedButton
-            ariaLabel="Theme mode"
-            options={THEME_OPTIONS}
-            value={settings.themeMode}
-            onChange={(mode) => {
-              controller.setThemeMode(mode);
-            }}
-            fullWidth
-          />
-        </div>
 
-        {/* M3 Color Palette */}
-        <div className="flex flex-col gap-2.5">
-          <h3 className="md-title-medium m-0">Color Scheme</h3>
-          <div
-            role="radiogroup"
-            aria-label="Material Design 3 color palette"
-            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
-          >
-            {PALETTE_DESCRIPTORS.map((palette) => {
-              const selected = settings.paletteId === palette.id;
-              return (
-                <button
-                  key={palette.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    controller.setPaletteId(palette.id);
-                  }}
-                  className="md-state-layer flex items-center gap-3 rounded-2xl p-3 text-left transition-colors cursor-pointer"
+          {/* Color Scheme & Start Page Sub-Windows */}
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setColorWindowOpen(true);
+              }}
+              className="md-state-layer flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left cursor-pointer"
+              style={{
+                backgroundColor: 'var(--md-sys-color-surface-container)',
+                color: 'var(--md-sys-color-on-surface)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
                   style={{
-                    backgroundColor: selected
-                      ? 'var(--md-sys-color-primary-container)'
-                      : 'var(--md-sys-color-surface-container)',
-                    color: selected
-                      ? 'var(--md-sys-color-on-primary-container)'
-                      : 'var(--md-sys-color-on-surface)',
-                    border: selected
-                      ? '2px solid var(--md-sys-color-primary)'
-                      : '1px solid var(--md-sys-color-outline-variant)',
+                    backgroundColor:
+                      settings.customAccentHex ??
+                      'var(--md-sys-color-primary-container)',
+                    color:
+                      settings.customAccentHex !== null
+                        ? 'var(--md-sys-color-on-primary)'
+                        : 'var(--md-sys-color-on-primary-container)',
                   }}
                 >
-                  <span
-                    className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                    style={{
-                      background: `conic-gradient(${palette.primary} 0deg 180deg, ${palette.container} 180deg 300deg, ${palette.surface} 300deg 360deg)`,
-                      border: '1px solid var(--md-sys-color-outline-variant)',
-                    }}
+                  <PaletteIcon size={20} />
+                </span>
+                <div className="min-w-0">
+                  <div className="md-title-medium">Color Scheme</div>
+                  <div
+                    className="md-body-small truncate"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                   >
-                    {selected && (
-                      <span
-                        className="flex h-5 w-5 items-center justify-center rounded-full"
-                        style={{
-                          backgroundColor: 'var(--md-sys-color-primary)',
-                          color: 'var(--md-sys-color-on-primary)',
-                        }}
-                      >
-                        <CheckIcon size={12} />
-                      </span>
-                    )}
-                  </span>
-                  <span className="md-label-large">{palette.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                    {settings.customAccentHex !== null
+                      ? `Custom accent · ${settings.customAccentHex}`
+                      : `Palette · ${activePalette?.label ?? settings.paletteId}`}
+                  </div>
+                </div>
+              </div>
+              <ChevronRightIcon size={20} />
+            </button>
 
-        {/* Navigation Dock Side */}
-        <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-0.5">
-            <h3 className="md-title-medium m-0">Navigation Position</h3>
+            <button
+              type="button"
+              onClick={() => {
+                setStartPageWindowOpen(true);
+              }}
+              className="md-state-layer flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left cursor-pointer"
+              style={{
+                backgroundColor: 'var(--md-sys-color-surface-container)',
+                color: 'var(--md-sys-color-on-surface)',
+                border: '1px solid var(--md-sys-color-outline-variant)',
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: 'var(--md-sys-color-secondary-container)',
+                    color: 'var(--md-sys-color-on-secondary-container)',
+                  }}
+                >
+                  {activeStartPage?.icon}
+                </span>
+                <div className="min-w-0">
+                  <div className="md-title-medium">Start Page</div>
+                  <div
+                    className="md-body-small truncate"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  >
+                    {activeStartPage?.label ?? settings.startPage}
+                  </div>
+                </div>
+              </div>
+              <ChevronRightIcon size={20} />
+            </button>
+          </div>
+
+          {/* Navigation Position */}
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-0.5">
+              <h3 className="md-title-medium m-0">Navigation Position</h3>
+              <p
+                className="md-body-small m-0"
+                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+              >
+                Place the floating Material Design 3 navigation panel on any edge on desktop.
+              </p>
+            </div>
+            <SegmentedButton
+              ariaLabel="Navigation dock position"
+              options={DOCK_OPTIONS}
+              value={settings.navPosition}
+              onChange={(position) => {
+                controller.setNavPosition(position);
+              }}
+              fullWidth
+            />
+          </div>
+
+          {/* Sound & Notification Preferences */}
+          <Card variant="filled" padding="md" className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="md-title-medium m-0">Sounds &amp; Alerts</h3>
+              <Chip variant="surface">Web Audio API</Chip>
+            </div>
+
+            {/* Alarm Expired Sound */}
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="deax-alarm-sound-select"
+                className="md-title-small"
+              >
+                Alarm expired sound
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  id="deax-alarm-sound-select"
+                  value={settings.alarmSoundId}
+                  onChange={(event) => {
+                    const selected = SOUND_PRESET_IDS.find(
+                      (id) => id === event.target.value,
+                    );
+                    if (selected !== undefined) {
+                      controller.setAlarmSoundId(selected);
+                    }
+                  }}
+                  className="md-text-input md-body-medium flex-1 px-3.5 py-2.5 cursor-pointer"
+                >
+                  {SOUND_PRESET_IDS.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {SOUND_LABELS[preset]}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  variant="tonal"
+                  size="sm"
+                  leadingIcon={<VolumeIcon size={16} />}
+                  onClick={() => {
+                    alertService.previewSound(settings.alarmSoundId);
+                  }}
+                >
+                  Test
+                </Button>
+              </div>
+            </div>
+
+            {/* Timer / Pomodoro Finished Sound */}
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="deax-timer-sound-select"
+                className="md-title-small"
+              >
+                Timer is finished sound
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  id="deax-timer-sound-select"
+                  value={settings.timerSoundId}
+                  onChange={(event) => {
+                    const selected = SOUND_PRESET_IDS.find(
+                      (id) => id === event.target.value,
+                    );
+                    if (selected !== undefined) {
+                      controller.setTimerSoundId(selected);
+                    }
+                  }}
+                  className="md-text-input md-body-medium flex-1 px-3.5 py-2.5 cursor-pointer"
+                >
+                  {SOUND_PRESET_IDS.map((preset) => (
+                    <option key={preset} value={preset}>
+                      {SOUND_LABELS[preset]}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  variant="tonal"
+                  size="sm"
+                  leadingIcon={<VolumeIcon size={16} />}
+                  onClick={() => {
+                    alertService.previewSound(settings.timerSoundId);
+                  }}
+                >
+                  Test
+                </Button>
+              </div>
+            </div>
+
+            <Switch
+              checked={settings.graduallyIncreaseSound}
+              onCheckedChange={(enabled) => {
+                controller.setGraduallyIncreaseSound(enabled);
+              }}
+              label="Gradually increase sound"
+              description="Start alerts softly and ramp volume smoothly."
+            />
+
+            <hr className="md-divider" />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col gap-0.5">
+                <span className="md-title-small">Browser Notifications</span>
+                <span
+                  className="md-body-small"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  Status: {alertState.notificationPermission}
+                </span>
+              </div>
+              {alertState.notificationPermission === 'default' && (
+                <Button
+                  variant="tonal"
+                  size="sm"
+                  leadingIcon={<BellIcon size={16} />}
+                  onClick={() => {
+                    void alertService.requestNotificationPermission();
+                  }}
+                >
+                  Enable
+                </Button>
+              )}
+            </div>
+          </Card>
+
+          {/* Motion Preference */}
+          <Card variant="filled" padding="sm">
+            <Switch
+              checked={settings.animationsEnabled}
+              onCheckedChange={(enabled) => {
+                controller.setAnimationsEnabled(enabled);
+              }}
+              label="Enable animations"
+              description="Smooth Material Design 3 motion (also respects OS reduced motion)."
+            />
+          </Card>
+
+          {/* About App */}
+          <Card variant="outlined" padding="md" className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="md-title-medium m-0">About Deax Clock</h3>
+              <Chip variant="primary">v1.0.0</Chip>
+            </div>
             <p
               className="md-body-small m-0"
               style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
             >
-              Dock the floating Material Design 3 navigation panel to any side on desktop.
+              100% client-side static Material Design 3 clock suite. All timers, alarms, synthesized Web Audio alerts, and IndexedDB focus statistics stay privately on your device with zero external servers.
             </p>
-          </div>
-          <SegmentedButton
-            ariaLabel="Navigation dock position"
-            options={DOCK_OPTIONS}
-            value={settings.navPosition}
-            onChange={(position) => {
-              controller.setNavPosition(position);
-            }}
-            fullWidth
-          />
+            <div className="flex items-center justify-between pt-1 md-body-small">
+              <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Author
+              </span>
+              <a
+                href="https://github.com/JustDeax"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
+                style={{ color: 'var(--md-sys-color-primary)' }}
+              >
+                <span>JustDeax</span>
+                <ExternalLinkIcon size={13} />
+              </a>
+            </div>
+          </Card>
         </div>
+      </ModalWindow>
 
-        {/* Start Page */}
-        <div className="flex flex-col gap-2.5">
-          <label htmlFor="deax-start-page-select" className="md-title-medium">
-            Start Page
-          </label>
-          <select
-            id="deax-start-page-select"
-            value={settings.startPage}
-            onChange={(event) => {
-              const selectedValue = event.target.value;
-              const match = START_PAGE_OPTIONS.find(
-                (option) => option.value === selectedValue,
-              );
-              if (match !== undefined) {
-                controller.setStartPage(match.value);
-              }
-            }}
-            className="w-full rounded-2xl px-4 py-3 md-body-large cursor-pointer"
-            style={{
-              backgroundColor: 'var(--md-sys-color-surface-container)',
-              color: 'var(--md-sys-color-on-surface)',
-              border: '1px solid var(--md-sys-color-outline)',
-            }}
-          >
-            {START_PAGE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* Nested M3 Sub-Windows */}
+      <ColorSchemeWindow
+        open={open && colorWindowOpen}
+        onClose={() => {
+          setColorWindowOpen(false);
+        }}
+        activePaletteId={settings.paletteId}
+        customAccentHex={settings.customAccentHex}
+        onSelectPalette={(paletteId) => {
+          controller.setPaletteId(paletteId);
+        }}
+        onSelectCustomAccent={(hex) => {
+          controller.setCustomAccentHex(hex);
+        }}
+        imageColorExtractor={imageColorExtractor}
+      />
 
-        {/* Motion Switch */}
-        <Card variant="filled" padding="sm">
-          <Switch
-            checked={settings.animationsEnabled}
-            onCheckedChange={(enabled) => {
-              controller.setAnimationsEnabled(enabled);
-            }}
-            label="Enable animations"
-            description="Smooth Material Design 3 transitions (also honors OS reduced motion)."
-          />
-        </Card>
-
-        {/* Future Sound & About Placeholder */}
-        <Card variant="outlined" padding="sm" className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="md-title-small">Audio &amp; Alerts</span>
-            <Chip>Upcoming</Chip>
-          </div>
-          <p
-            className="md-body-small m-0"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-          >
-            Alarm sound presets, timer completion chimes, and gradual volume ramp will be configurable here.
-          </p>
-        </Card>
-
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 pt-2 md-body-small"
-          style={{
-            borderTop: '1px solid var(--md-sys-color-outline-variant)',
-            color: 'var(--md-sys-color-on-surface-variant)',
-          }}
-        >
-          <span>Deax Clock · 100% Client-Side Static App</span>
-          <a
-            href="https://github.com/JustDeax"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
-            style={{ color: 'var(--md-sys-color-primary)' }}
-          >
-            <span>By JustDeax</span>
-            <ExternalLinkIcon size={13} />
-          </a>
-        </div>
-      </div>
-    </ModalWindow>
+      <StartPageWindow
+        open={open && startPageWindowOpen}
+        onClose={() => {
+          setStartPageWindowOpen(false);
+        }}
+        value={settings.startPage}
+        onSelect={(tab) => {
+          controller.setStartPage(tab);
+        }}
+      />
+    </>
   );
 }

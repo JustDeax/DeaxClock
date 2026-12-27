@@ -85,6 +85,9 @@ describe('Clean Architecture & Code Quality Guards', () => {
       if (/catch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(content)) {
         violations.push(`${rel}: forbidden empty catch {} block`);
       }
+      if (/\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/.test(content)) {
+        violations.push(`${rel}: forbidden network API call in 100% client-side static app`);
+      }
     }
 
     expect(violations).toEqual([]);

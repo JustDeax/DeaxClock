@@ -18,6 +18,7 @@ export {
   formatAlarmTime,
   formatDurationHms,
   formatStopwatchTime,
+  isHexColor,
   searchCities,
   splitDurationMs,
   type ActivitySessionRecord,

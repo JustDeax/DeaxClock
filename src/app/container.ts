@@ -14,6 +14,8 @@ import {
   type AppShellController,
   type AudioPort,
   type BackupService,
+  type FileTransferPort,
+  type ImageColorExtractorPort,
   type NavigationLocationPort,
   type NotificationPort,
   type PomodoroController,
@@ -27,10 +29,12 @@ import {
   type WorldClockController,
 } from '../application';
 import {
+  BrowserFileTransferAdapter,
   BrowserNotificationAdapter,
   BrowserSchedulerAdapter,
   DomThemeApplier,
   HashNavigationAdapter,
+  ImageColorExtractor,
   IndexedDbSessionRepository,
   LocalStorageAdapter,
   SystemTimeProvider,
@@ -46,6 +50,8 @@ export interface AppContainer {
   readonly notifications: NotificationPort;
   readonly navigation: NavigationLocationPort;
   readonly themeSurface: ThemeSurfacePort;
+  readonly imageColorExtractor: ImageColorExtractorPort;
+  readonly fileTransfer: FileTransferPort;
   readonly alertService: AlertService;
   readonly appShell: AppShellController;
   readonly worldClock: WorldClockController;
@@ -69,6 +75,8 @@ export function createAppContainer(): AppContainer {
   const notifications = new BrowserNotificationAdapter();
   const navigation = new HashNavigationAdapter();
   const themeSurface = new DomThemeApplier();
+  const imageColorExtractor = new ImageColorExtractor();
+  const fileTransfer = new BrowserFileTransferAdapter();
 
   const appShell = createAppShellController({
     storage,
@@ -168,6 +176,8 @@ export function createAppContainer(): AppContainer {
     notifications,
     navigation,
     themeSurface,
+    imageColorExtractor,
+    fileTransfer,
     alertService,
     appShell,
     worldClock,

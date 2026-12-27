@@ -305,6 +305,8 @@ export function AppShell({ container }: AppShellProps) {
         }}
         state={state}
         controller={controller}
+        alertService={container.alertService}
+        imageColorExtractor={container.imageColorExtractor}
       />
 
       <StatisticsWindow
@@ -312,6 +314,7 @@ export function AppShell({ container }: AppShellProps) {
         onClose={() => {
           controller.closePanel();
         }}
+        controller={container.statistics}
       />
 
       <BackupWindow
@@ -319,6 +322,8 @@ export function AppShell({ container }: AppShellProps) {
         onClose={() => {
           controller.closePanel();
         }}
+        backupService={container.backupService}
+        fileTransfer={container.fileTransfer}
       />
     </div>
   );

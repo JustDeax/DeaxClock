@@ -18,3 +18,8 @@ export { WebAudioSoundAdapter } from './audio/WebAudioSoundAdapter';
 export { BrowserNotificationAdapter } from './notifications/BrowserNotificationAdapter';
 export { HashNavigationAdapter } from './navigation/HashNavigationAdapter';
 export { DomThemeApplier, deriveAccentTokens } from './theme/DomThemeApplier';
+export {
+  ImageColorExtractor,
+  extractVibrantHexFromRgba,
+} from './theme/ImageColorExtractor';
+export { BrowserFileTransferAdapter } from './storage/BrowserFileTransferAdapter';
