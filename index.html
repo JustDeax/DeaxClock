@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-palette="indigo" data-motion="full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Deax Clock — 100% client-side Material Design 3 clock, world clock, timer, pomodoro, stopwatch, and alarm web app."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Deax Clock</title>
+    <script>
+      (function () {
+        var STORAGE_KEY = 'deax-clock:settings:v1';
+        var VALID_PALETTES = {
+          indigo: true,
+          teal: true,
+          sage: true,
+          rose: true,
+          amber: true,
+          violet: true,
+        };
+        var prefersDark = false;
+        var prefersReducedMotion = false;
+        try {
+          prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          prefersReducedMotion =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (mediaErr) {
+          console.warn('Anti-FOUC media query check failed:', mediaErr);
+        }
+
+        var themeMode = 'system';
+        var paletteId = 'indigo';
+        var animationsEnabled = true;
+
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              if (
+                parsed.themeMode === 'light' ||
+                parsed.themeMode === 'dark' ||
+                parsed.themeMode === 'system'
+              ) {
+                themeMode = parsed.themeMode;
+              }
+              if (
+                typeof parsed.paletteId === 'string' &&
+                VALID_PALETTES[parsed.paletteId]
+              ) {
+                paletteId = parsed.paletteId;
+              }
+              if (typeof parsed.animationsEnabled === 'boolean') {
+                animationsEnabled = parsed.animationsEnabled;
+              }
+            }
+          }
+        } catch (storageErr) {
+          console.warn('Anti-FOUC settings read fell back to defaults:', storageErr);
+        }
+
+        var resolvedTheme =
+          themeMode === 'system' ? (prefersDark ? 'dark' : 'light') : themeMode;
+        var motion =
+          animationsEnabled && !prefersReducedMotion ? 'full' : 'reduced';
+
+        var root = document.documentElement;
+        root.dataset.theme = resolvedTheme;
+        root.dataset.palette = paletteId;
+        root.dataset.motion = motion;
+        root.style.colorScheme = resolvedTheme;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

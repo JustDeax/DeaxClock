@@ -1,0 +1,157 @@
+import {
+  SCHEMA_VERSION,
+  err,
+  isDockPosition,
+  isTabId,
+  ok,
+  type DockPosition,
+  type Result,
+  type SchemaVersion,
+  type TabId,
+  type ValidationError,
+} from '../shared';
+
+export const THEME_MODES = ['system', 'light', 'dark'] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+
+export type ResolvedTheme = 'light' | 'dark';
+
+export const PALETTE_IDS = [
+  'indigo',
+  'teal',
+  'sage',
+  'rose',
+  'amber',
+  'violet',
+] as const;
+export type PaletteId = (typeof PALETTE_IDS)[number];
+
+export const SOUND_PRESET_IDS = [
+  'chime',
+  'bell',
+  'pulse',
+  'marimba',
+  'gentle',
+] as const;
+export type SoundPresetId = (typeof SOUND_PRESET_IDS)[number];
+
+export interface AppSettings {
+  readonly schemaVersion: SchemaVersion;
+  readonly themeMode: ThemeMode;
+  readonly paletteId: PaletteId;
+  readonly startPage: TabId;
+  readonly navPosition: DockPosition;
+  readonly animationsEnabled: boolean;
+  readonly alarmSoundId: SoundPresetId;
+  readonly timerSoundId: SoundPresetId;
+  readonly graduallyIncreaseSound: boolean;
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  schemaVersion: SCHEMA_VERSION,
+  themeMode: 'system',
+  paletteId: 'indigo',
+  startPage: 'world-clock',
+  navPosition: 'bottom',
+  animationsEnabled: true,
+  alarmSoundId: 'chime',
+  timerSoundId: 'bell',
+  graduallyIncreaseSound: true,
+};
+
+export function isThemeMode(value: unknown): value is ThemeMode {
+  return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value);
+}
+
+export function isPaletteId(value: unknown): value is PaletteId {
+  return typeof value === 'string' && (PALETTE_IDS as readonly string[]).includes(value);
+}
+
+export function isSoundPresetId(value: unknown): value is SoundPresetId {
+  return (
+    typeof value === 'string' &&
+    (SOUND_PRESET_IDS as readonly string[]).includes(value)
+  );
+}
+
+export function resolveTheme(
+  mode: ThemeMode,
+  systemPrefersDark: boolean,
+): ResolvedTheme {
+  if (mode === 'system') {
+    return systemPrefersDark ? 'dark' : 'light';
+  }
+  return mode;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function validateAppSettings(
+  raw: unknown,
+): Result<AppSettings, ValidationError> {
+  if (!isRecord(raw)) {
+    return err({
+      code: 'INVALID_SETTINGS_OBJECT',
+      message: 'Settings payload must be a JSON object.',
+    });
+  }
+
+  if (
+    raw['schemaVersion'] !== undefined &&
+    raw['schemaVersion'] !== SCHEMA_VERSION
+  ) {
+    return err({
+      code: 'UNSUPPORTED_SCHEMA_VERSION',
+      message: `Unsupported settings schema version: ${String(raw['schemaVersion'])}`,
+      field: 'schemaVersion',
+    });
+  }
+
+  const themeMode = isThemeMode(raw['themeMode'])
+    ? raw['themeMode']
+    : DEFAULT_APP_SETTINGS.themeMode;
+
+  const paletteId = isPaletteId(raw['paletteId'])
+    ? raw['paletteId']
+    : DEFAULT_APP_SETTINGS.paletteId;
+
+  const startPage = isTabId(raw['startPage'])
+    ? raw['startPage']
+    : DEFAULT_APP_SETTINGS.startPage;
+
+  const navPosition = isDockPosition(raw['navPosition'])
+    ? raw['navPosition']
+    : DEFAULT_APP_SETTINGS.navPosition;
+
+  const animationsEnabled =
+    typeof raw['animationsEnabled'] === 'boolean'
+      ? raw['animationsEnabled']
+      : DEFAULT_APP_SETTINGS.animationsEnabled;
+
+  const alarmSoundId = isSoundPresetId(raw['alarmSoundId'])
+    ? raw['alarmSoundId']
+    : DEFAULT_APP_SETTINGS.alarmSoundId;
+
+  const timerSoundId = isSoundPresetId(raw['timerSoundId'])
+    ? raw['timerSoundId']
+    : DEFAULT_APP_SETTINGS.timerSoundId;
+
+  const graduallyIncreaseSound =
+    typeof raw['graduallyIncreaseSound'] === 'boolean'
+      ? raw['graduallyIncreaseSound']
+      : DEFAULT_APP_SETTINGS.graduallyIncreaseSound;
+
+  return ok({
+    schemaVersion: SCHEMA_VERSION,
+    themeMode,
+    paletteId,
+    startPage,
+    navPosition,
+    animationsEnabled,
+    alarmSoundId,
+    timerSoundId,
+    graduallyIncreaseSound,
+  });
+}

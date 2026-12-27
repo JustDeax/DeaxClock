@@ -1,0 +1,16 @@
+export {
+  DEFAULT_APP_SETTINGS,
+  PALETTE_IDS,
+  SOUND_PRESET_IDS,
+  THEME_MODES,
+  isPaletteId,
+  isSoundPresetId,
+  isThemeMode,
+  resolveTheme,
+  validateAppSettings,
+  type AppSettings,
+  type PaletteId,
+  type ResolvedTheme,
+  type SoundPresetId,
+  type ThemeMode,
+} from './theme';
