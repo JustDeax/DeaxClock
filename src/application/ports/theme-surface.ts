@@ -3,6 +3,7 @@ import type { PaletteId, ResolvedTheme } from '../../domain';
 export interface ThemeSurfaceState {
   readonly resolvedTheme: ResolvedTheme;
   readonly paletteId: PaletteId;
+  readonly customAccentHex: string | null;
   readonly animationsEnabled: boolean;
 }
 

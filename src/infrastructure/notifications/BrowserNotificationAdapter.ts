@@ -8,14 +8,20 @@ import type {
 
 export class BrowserNotificationAdapter implements NotificationPort {
   public getPermission(): NotificationPermissionState {
-    if (typeof window === 'undefined' || typeof window.Notification === 'undefined') {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.Notification === 'undefined'
+    ) {
       return 'unsupported';
     }
     return window.Notification.permission;
   }
 
   public async requestPermission(): Promise<NotificationPermissionState> {
-    if (typeof window === 'undefined' || typeof window.Notification === 'undefined') {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.Notification === 'undefined'
+    ) {
       return 'unsupported';
     }
     try {
@@ -26,7 +32,9 @@ export class BrowserNotificationAdapter implements NotificationPort {
     }
   }
 
-  public notify(payload: NotificationPayload): Result<void, NotificationError> {
+  public notify(
+    payload: NotificationPayload,
+  ): Result<void, NotificationError> {
     const permission = this.getPermission();
     if (permission === 'unsupported') {
       return err({

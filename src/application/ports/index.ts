@@ -1,8 +1,10 @@
 export type {
-  IdentifiableRecord,
   KeyValueStoragePort,
+  SchemaMigrationFn,
+  SchemaMigrationMap,
+  SessionRepository,
   StorageError,
-  StructuredStorePort,
+  VersionedStateStoragePort,
 } from './storage';
 export type { AudioError, AudioPort, PlaySoundOptions } from './audio';
 export type {
@@ -13,3 +15,4 @@ export type {
 } from './notification';
 export type { NavigationLocationPort } from './router';
 export type { ThemeSurfacePort, ThemeSurfaceState } from './theme-surface';
+export type { SchedulerPort } from './scheduler';

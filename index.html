@@ -36,6 +36,7 @@
         var themeMode = 'system';
         var paletteId = 'indigo';
         var animationsEnabled = true;
+        var customAccentHex = null;
 
         try {
           var raw = window.localStorage.getItem(STORAGE_KEY);
@@ -58,6 +59,12 @@
               if (typeof parsed.animationsEnabled === 'boolean') {
                 animationsEnabled = parsed.animationsEnabled;
               }
+              if (
+                typeof parsed.customAccentHex === 'string' &&
+                /^#[0-9a-fA-F]{6}$/.test(parsed.customAccentHex)
+              ) {
+                customAccentHex = parsed.customAccentHex.toUpperCase();
+              }
             }
           }
         } catch (storageErr) {
@@ -74,6 +81,9 @@
         root.dataset.palette = paletteId;
         root.dataset.motion = motion;
         root.style.colorScheme = resolvedTheme;
+        if (customAccentHex) {
+          root.style.setProperty('--md-sys-color-primary', customAccentHex);
+        }
       })();
     </script>
   </head>

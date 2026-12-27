@@ -1,62 +1,189 @@
 import type { TimeProvider } from '../domain';
 import {
+  createAlarmController,
+  createAlertService,
   createAppShellController,
+  createBackupService,
+  createPomodoroController,
+  createStatisticsController,
+  createStopwatchController,
+  createTimerController,
+  createWorldClockController,
+  type AlarmController,
+  type AlertService,
   type AppShellController,
   type AudioPort,
-  type KeyValueStoragePort,
+  type BackupService,
   type NavigationLocationPort,
   type NotificationPort,
-  type StructuredStorePort,
+  type PomodoroController,
+  type SchedulerPort,
+  type SessionRepository,
+  type StatisticsController,
+  type StopwatchController,
   type ThemeSurfacePort,
+  type TimerController,
+  type VersionedStateStoragePort,
+  type WorldClockController,
 } from '../application';
 import {
   BrowserNotificationAdapter,
-  DomThemeSurfaceAdapter,
+  BrowserSchedulerAdapter,
+  DomThemeApplier,
   HashNavigationAdapter,
-  IndexedDbAdapter,
+  IndexedDbSessionRepository,
   LocalStorageAdapter,
   SystemTimeProvider,
-  WebAudioAdapter,
+  WebAudioSoundAdapter,
 } from '../infrastructure';
 
 export interface AppContainer {
   readonly timeProvider: TimeProvider;
-  readonly keyValueStorage: KeyValueStoragePort;
-  readonly structuredStore: StructuredStorePort;
+  readonly scheduler: SchedulerPort;
+  readonly storage: VersionedStateStoragePort;
+  readonly sessionRepository: SessionRepository;
   readonly audio: AudioPort;
   readonly notifications: NotificationPort;
   readonly navigation: NavigationLocationPort;
   readonly themeSurface: ThemeSurfacePort;
+  readonly alertService: AlertService;
   readonly appShell: AppShellController;
+  readonly worldClock: WorldClockController;
+  readonly timer: TimerController;
+  readonly pomodoro: PomodoroController;
+  readonly stopwatch: StopwatchController;
+  readonly alarm: AlarmController;
+  readonly statistics: StatisticsController;
+  readonly backupService: BackupService;
   dispose(): void;
 }
 
 export function createAppContainer(): AppContainer {
   const timeProvider = new SystemTimeProvider();
-  const keyValueStorage = new LocalStorageAdapter();
-  const structuredStore = new IndexedDbAdapter();
-  const audio = new WebAudioAdapter();
+  const scheduler = new BrowserSchedulerAdapter();
+  const storage = new LocalStorageAdapter();
+  const sessionRepository = new IndexedDbSessionRepository({
+    fallbackStorage: storage,
+  });
+  const audio = new WebAudioSoundAdapter();
   const notifications = new BrowserNotificationAdapter();
   const navigation = new HashNavigationAdapter();
-  const themeSurface = new DomThemeSurfaceAdapter();
+  const themeSurface = new DomThemeApplier();
 
   const appShell = createAppShellController({
-    storage: keyValueStorage,
+    storage,
     navigation,
     themeSurface,
   });
 
+  const alertService = createAlertService({
+    audio,
+    notifications,
+    getSettings: () => appShell.getSnapshot().settings,
+  });
+
+  const statistics = createStatisticsController({
+    sessionRepository,
+    timeProvider,
+  });
+
+  const handleSessionCompleted = (
+    session: Parameters<StatisticsController['recordSession']>[0],
+  ): void => {
+    void statistics.recordSession(session);
+  };
+
+  const handleUserAudioInteraction = (): void => {
+    void alertService.unlockAudio();
+  };
+
+  const worldClock = createWorldClockController({
+    timeProvider,
+    storage,
+    scheduler,
+  });
+
+  const timer = createTimerController({
+    timeProvider,
+    storage,
+    scheduler,
+    onSessionCompleted: handleSessionCompleted,
+    onTimerFinished: (event) => {
+      alertService.notifyTimerFinished(event);
+    },
+    onUserAudioInteraction: handleUserAudioInteraction,
+  });
+
+  const pomodoro = createPomodoroController({
+    timeProvider,
+    storage,
+    scheduler,
+    onSessionCompleted: handleSessionCompleted,
+    onPhaseCompleted: (event) => {
+      alertService.notifyPomodoroPhaseCompleted(event);
+    },
+    onUserAudioInteraction: handleUserAudioInteraction,
+  });
+
+  const stopwatch = createStopwatchController({
+    timeProvider,
+    storage,
+    scheduler,
+    onSessionCompleted: handleSessionCompleted,
+  });
+
+  const alarm = createAlarmController({
+    timeProvider,
+    storage,
+    scheduler,
+    onAlarmsTriggered: (alarms) => {
+      alertService.notifyAlarmsTriggered(alarms);
+    },
+    onStopAlertAudio: () => {
+      alertService.stopSound();
+    },
+    onUserAudioInteraction: handleUserAudioInteraction,
+  });
+
+  const backupService = createBackupService({
+    timeProvider,
+    sessionRepository,
+    appShell,
+    worldClock,
+    timer,
+    pomodoro,
+    stopwatch,
+    alarm,
+    statistics,
+  });
+
+  void statistics.hydrate();
+
   return {
     timeProvider,
-    keyValueStorage,
-    structuredStore,
+    scheduler,
+    storage,
+    sessionRepository,
     audio,
     notifications,
     navigation,
     themeSurface,
+    alertService,
     appShell,
+    worldClock,
+    timer,
+    pomodoro,
+    stopwatch,
+    alarm,
+    statistics,
+    backupService,
     dispose(): void {
       audio.stop();
+      worldClock.dispose();
+      timer.dispose();
+      pomodoro.dispose();
+      stopwatch.dispose();
+      alarm.dispose();
       appShell.dispose();
     },
   };

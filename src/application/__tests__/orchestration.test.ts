@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MS_PER_MINUTE,
+  MS_PER_SECOND,
+  findCityById,
+} from '../../domain';
+import { FakeTimeProvider } from '../../domain/shared/__tests__/fake-time-provider';
+import {
+  createAlarmController,
+  createAlertService,
+  createAppShellController,
+  createBackupService,
+  createPomodoroController,
+  createStatisticsController,
+  createStopwatchController,
+  createTimerController,
+  createWorldClockController,
+} from '../index';
+import {
+  FakeAudioPort,
+  FakeNavigationPort,
+  FakeNotificationPort,
+  FakeScheduler,
+  FakeThemeSurfacePort,
+  InMemorySessionRepository,
+  InMemoryVersionedStorage,
+} from './fakes';
+
+function buildTestApp(initialTimeMs: number) {
+  const timeProvider = new FakeTimeProvider(initialTimeMs, 'UTC');
+  const scheduler = new FakeScheduler();
+  const storage = new InMemoryVersionedStorage();
+  const sessionRepository = new InMemorySessionRepository();
+  const audio = new FakeAudioPort();
+  const notifications = new FakeNotificationPort();
+  const navigation = new FakeNavigationPort();
+  const themeSurface = new FakeThemeSurfacePort();
+
+  const appShell = createAppShellController({
+    storage,
+    navigation,
+    themeSurface,
+  });
+
+  const alertService = createAlertService({
+    audio,
+    notifications,
+    getSettings: () => appShell.getSnapshot().settings,
+  });
+
+  const statistics = createStatisticsController({
+    sessionRepository,
+    timeProvider,
+    initialRange: 'day',
+  });
+
+  const worldClock = createWorldClockController({
+    timeProvider,
+    storage,
+    scheduler,
+  });
+
+  const timer = createTimerController({
+    timeProvider,
+    storage,
+    scheduler,
+    onSessionCompleted: (session) => {
+      void statistics.recordSession(session);
+    },
+    onTimerFinished: (event) => {
+      alertService.notifyTimerFinished(event);
+    },
+    onUserAudioInteraction: () => {
+      void alertService.unlockAudio();
+    },
+  });
+
+  const pomodoro = createPomodoroController({
+    timeProvider,
+    storage,
+    scheduler,
+    onSessionCompleted: (session) => {
+      void statistics.recordSession(session);
+    },
+    onPhaseCompleted: (event) => {
+      alertService.notifyPomodoroPhaseCompleted(event);
+    },
+    onUserAudioInteraction: () => {
+      void alertService.unlockAudio();
+    },
+  });
+
+  const stopwatch = createStopwatchController({
+    timeProvider,
+    storage,
+    scheduler,
+    onSessionCompleted: (session) => {
+      void statistics.recordSession(session);
+    },
+  });
+
+  const alarm = createAlarmController({
+    timeProvider,
+    storage,
+    scheduler,
+    onAlarmsTriggered: (alarms) => {
+      alertService.notifyAlarmsTriggered(alarms);
+    },
+    onStopAlertAudio: () => {
+      alertService.stopSound();
+    },
+    onUserAudioInteraction: () => {
+      void alertService.unlockAudio();
+    },
+  });
+
+  const backupService = createBackupService({
+    timeProvider,
+    sessionRepository,
+    appShell,
+    worldClock,
+    timer,
+    pomodoro,
+    stopwatch,
+    alarm,
+    statistics,
+  });
+
+  return {
+    timeProvider,
+    scheduler,
+    storage,
+    sessionRepository,
+    audio,
+    notifications,
+    navigation,
+    themeSurface,
+    alertService,
+    appShell,
+    worldClock,
+    timer,
+    pomodoro,
+    stopwatch,
+    alarm,
+    statistics,
+    backupService,
+    dispose() {
+      worldClock.dispose();
+      timer.dispose();
+      pomodoro.dispose();
+      stopwatch.dispose();
+      alarm.dispose();
+      appShell.dispose();
+    },
+  };
+}
+
+describe('application orchestration & independence', () => {
+  it('keeps timer, pomodoro, stopwatch, and alarm running independently across tab switches and orchestrates sessions + alerts', async () => {
+    const startMs = new Date(2026, 11, 27, 10, 0, 0, 0).getTime();
+    const app = buildTestApp(startMs);
+    await app.statistics.hydrate();
+
+    // Start Timer (2 min), Pomodoro (25 min), Stopwatch, and arm Alarm (10:05)
+    app.timer.setDurationMs(2 * MS_PER_MINUTE);
+    app.timer.start();
+    app.pomodoro.start();
+    app.stopwatch.start();
+    app.alarm.addAlarm({
+      id: 'standup',
+      hours: 10,
+      minutes: 5,
+      label: 'Daily Standup',
+      status: 'once',
+    });
+
+    // Switch across tabs — nothing should pause or reset
+    app.appShell.setActiveTab('world-clock');
+    app.appShell.setActiveTab('stopwatch');
+    app.appShell.setActiveTab('alarm');
+    app.appShell.setActiveTab('world-clock');
+
+    expect(app.timer.getSnapshot().state.status).toBe('running');
+    expect(app.pomodoro.getSnapshot().state.status).toBe('running');
+    expect(app.stopwatch.getSnapshot().state.status).toBe('running');
+    expect(app.audio.unlockCount).toBeGreaterThanOrEqual(3);
+
+    // Advance 2 minutes -> Timer finishes automatically on background tick!
+    app.timeProvider.advanceBy(2 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    expect(app.timer.getSnapshot().state.status).toBe('finished');
+    expect(app.audio.played).toHaveLength(1);
+    expect(app.audio.played[0]?.preset).toBe('bell'); // default timerSoundId
+    expect(app.notifications.sent[0]?.title).toContain('Timer finished');
+    expect(app.statistics.getSnapshot().summary.bySource.timer.sessionCount).toBe(1);
+
+    // Advance 3 more minutes (10:05) -> Alarm triggers with looping audio!
+    app.timeProvider.advanceBy(3 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    expect(app.alarm.getSnapshot().ringingAlarm?.id).toBe('standup');
+    expect(app.audio.played[1]?.preset).toBe('chime'); // default alarmSoundId
+    expect(app.audio.played[1]?.options?.loop).toBe(true);
+    expect(app.notifications.sent[1]?.title).toContain('10:05');
+
+    // Dismiss alarm stops looping sound
+    app.alarm.dismissRinging();
+    expect(app.alarm.getSnapshot().ringingAlarm).toBeNull();
+    expect(app.audio.isPlaying()).toBe(false);
+
+    // Advance 20 more minutes (25 min total) -> Pomodoro Work completes -> saved to SessionRepository & Statistics!
+    app.timeProvider.advanceBy(20 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    expect(app.pomodoro.getSnapshot().state.phase).toBe('short-break');
+    expect(
+      app.statistics.getSnapshot().summary.bySource.pomodoro.sessionCount,
+    ).toBe(1);
+    expect(app.notifications.sent[2]?.title).toContain('Pomodoro: Work complete');
+
+    // Resetting Stopwatch records stopwatch session in Statistics
+    app.stopwatch.reset();
+    const persistedSessions = await app.sessionRepository.getAll();
+    expect(persistedSessions.ok).toBe(true);
+    if (persistedSessions.ok) {
+      expect(persistedSessions.value).toHaveLength(3);
+      expect(persistedSessions.value.map((s) => s.source).sort()).toEqual([
+        'pomodoro',
+        'stopwatch',
+        'timer',
+      ]);
+    }
+
+    app.dispose();
+  });
+
+  it('avoids unnecessary UI interval ticks when Stopwatch or WorldClock have no active subscribers', () => {
+    const app = buildTestApp(1_700_000_000_000);
+    expect(app.scheduler.activeIntervalCount).toBe(0);
+
+    // Starting stopwatch without UI subscribers creates 0 intervals, yet tracks exact elapsed time
+    app.stopwatch.start();
+    expect(app.scheduler.activeIntervalCount).toBe(0);
+
+    app.timeProvider.advanceBy(15 * MS_PER_SECOND);
+    // Subscribe UI -> starts 50ms ticker and immediately shows 15s
+    const unsubStopwatch = app.stopwatch.subscribe(() => undefined);
+    expect(app.scheduler.activeIntervalCount).toBe(1);
+    expect(app.stopwatch.getSnapshot().snapshot.elapsedMs).toBe(15 * MS_PER_SECOND);
+
+    // Unsubscribe (switching away from Stopwatch tab) -> immediately cleans up 50ms ticker while running!
+    unsubStopwatch();
+    expect(app.scheduler.activeIntervalCount).toBe(0);
+    expect(app.stopwatch.getSnapshot().state.status).toBe('running');
+
+    // WorldClock also only runs its 1s ticker while subscribed
+    const unsubWorld = app.worldClock.subscribe(() => undefined);
+    expect(app.scheduler.activeIntervalCount).toBe(1);
+    unsubWorld();
+    expect(app.scheduler.activeIntervalCount).toBe(0);
+
+    app.dispose();
+  });
+
+  it('exports a complete JSON backup, rejects invalid JSON safely, and restores full state on valid import', async () => {
+    const startMs = new Date(2026, 11, 27, 12, 0, 0, 0).getTime();
+    const app = buildTestApp(startMs);
+    await app.statistics.hydrate();
+
+    // Populate every module
+    app.appShell.setThemeMode('dark');
+    app.appShell.setPaletteId('sage');
+    app.appShell.setCustomAccentHex('#3366FF');
+
+    const seoul = findCityById('seoul');
+    expect(seoul).toBeDefined();
+    if (seoul) {
+      app.worldClock.addCity(seoul);
+    }
+
+    app.timer.addSavedTimer('coffee', 'Pour Over', 4 * MS_PER_MINUTE);
+    app.timer.setDurationMs(10 * MS_PER_MINUTE);
+    app.alarm.addAlarm({
+      id: 'wake',
+      hours: 6,
+      minutes: 45,
+      label: 'Morning',
+      status: 'always',
+    });
+    await app.statistics.recordSession({
+      id: 'hist-1',
+      source: 'pomodoro',
+      kind: 'pomodoro-work',
+      startedAt: startMs - 25 * MS_PER_MINUTE,
+      endedAt: startMs,
+      durationMs: 25 * MS_PER_MINUTE,
+      tag: 'writing',
+    });
+
+    // Export full backup
+    const exported = await app.backupService.exportBackup();
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) {
+      return;
+    }
+    expect(exported.value.fileName).toBe('deax-clock-backup-2026-12-27.json');
+
+    // Attempting to import corrupt JSON must fail and keep live state untouched
+    const badImport = await app.backupService.importBackup('{ "schemaVersion": 1,');
+    expect(badImport.ok).toBe(false);
+    if (!badImport.ok) {
+      expect(badImport.error.kind).toBe('validation');
+    }
+    expect(app.appShell.getSnapshot().settings.paletteId).toBe('sage');
+    expect(app.statistics.getSnapshot().sessions).toHaveLength(1);
+
+    // Wipe/mutate app state, then restore from backup JSON
+    app.appShell.resetSettings();
+    app.alarm.deleteAlarm('wake');
+    await app.statistics.clearAll();
+    expect(app.alarm.getSnapshot().items).toHaveLength(0);
+    expect(app.statistics.getSnapshot().sessions).toHaveLength(0);
+
+    const restored = await app.backupService.importBackup(exported.value.json);
+    expect(restored.ok).toBe(true);
+
+    expect(app.appShell.getSnapshot().settings.themeMode).toBe('dark');
+    expect(app.appShell.getSnapshot().settings.paletteId).toBe('sage');
+    expect(app.appShell.getSnapshot().settings.customAccentHex).toBe('#3366FF');
+    expect(
+      app.worldClock.getSnapshot().state.items.some((i) => i.cityId === 'seoul'),
+    ).toBe(true);
+    expect(app.timer.getSnapshot().state.savedTimers[0]?.name).toBe('Pour Over');
+    expect(app.alarm.getSnapshot().state.items[0]?.id).toBe('wake');
+    expect(app.statistics.getSnapshot().sessions).toHaveLength(1);
+    expect(app.statistics.getSnapshot().summary.byTag[0]?.tag).toBe('writing');
+
+    app.dispose();
+  });
+});

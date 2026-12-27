@@ -128,6 +128,7 @@ describe('application/AppShellController', () => {
     expect(themeSurface.appliedHistory[0]).toEqual({
       resolvedTheme: 'dark',
       paletteId: 'rose',
+      customAccentHex: null,
       animationsEnabled: false,
     });
 

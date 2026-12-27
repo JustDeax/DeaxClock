@@ -1,7 +1,18 @@
-import type { Result } from '../../domain';
+import type {
+  ActivitySessionRecord,
+  Result,
+  TimestampMs,
+  ValidationError,
+} from '../../domain';
 
 export interface StorageError {
-  readonly code: 'STORAGE_UNAVAILABLE' | 'STORAGE_READ_FAILED' | 'STORAGE_WRITE_FAILED' | 'STORAGE_PARSE_FAILED';
+  readonly code:
+    | 'STORAGE_UNAVAILABLE'
+    | 'STORAGE_QUOTA_EXCEEDED'
+    | 'STORAGE_READ_FAILED'
+    | 'STORAGE_WRITE_FAILED'
+    | 'STORAGE_PARSE_FAILED'
+    | 'STORAGE_MIGRATION_FAILED';
   readonly message: string;
 }
 
@@ -11,22 +22,34 @@ export interface KeyValueStoragePort {
   removeItem(key: string): Result<void, StorageError>;
 }
 
-export interface IdentifiableRecord {
-  readonly id: string;
+export type SchemaMigrationFn = (previousData: unknown) => unknown;
+export type SchemaMigrationMap = Readonly<Record<number, SchemaMigrationFn>>;
+
+export interface VersionedStateStoragePort extends KeyValueStoragePort {
+  readVersioned<T>(
+    key: string,
+    validate: (raw: unknown) => Result<T, ValidationError>,
+    migrations?: SchemaMigrationMap,
+  ): Result<T | null, StorageError>;
+  writeVersioned<T>(key: string, value: T): Result<void, StorageError>;
 }
 
-export interface StructuredStorePort {
-  get<T extends IdentifiableRecord>(
-    storeName: string,
-    id: string,
-  ): Promise<Result<T | null, StorageError>>;
-  getAll<T extends IdentifiableRecord>(
-    storeName: string,
-  ): Promise<Result<readonly T[], StorageError>>;
-  put<T extends IdentifiableRecord>(
-    storeName: string,
-    record: T,
+export interface SessionRepository {
+  save(record: ActivitySessionRecord): Promise<Result<void, StorageError>>;
+  saveMany(
+    records: readonly ActivitySessionRecord[],
   ): Promise<Result<void, StorageError>>;
-  delete(storeName: string, id: string): Promise<Result<void, StorageError>>;
-  clear(storeName: string): Promise<Result<void, StorageError>>;
+  getById(
+    id: string,
+  ): Promise<Result<ActivitySessionRecord | null, StorageError>>;
+  getAll(): Promise<Result<readonly ActivitySessionRecord[], StorageError>>;
+  getByDateRange(
+    startMs: TimestampMs,
+    endMs: TimestampMs,
+  ): Promise<Result<readonly ActivitySessionRecord[], StorageError>>;
+  replaceAll(
+    records: readonly ActivitySessionRecord[],
+  ): Promise<Result<void, StorageError>>;
+  delete(id: string): Promise<Result<void, StorageError>>;
+  clear(): Promise<Result<void, StorageError>>;
 }

@@ -1,5 +1,6 @@
 import {
   DEFAULT_APP_SETTINGS,
+  isHexColor,
   resolveTheme,
   validateAppSettings,
   type AppSettings,
@@ -17,8 +18,9 @@ import type {
   ThemeSurfacePort,
 } from '../ports';
 import { createExternalStore, type ExternalStore } from './external-store';
+import { STORAGE_KEYS } from './storage-keys';
 
-export const SETTINGS_STORAGE_KEY = 'deax-clock:settings:v1' as const;
+export const SETTINGS_STORAGE_KEY = STORAGE_KEYS.settings;
 
 export interface AppShellState {
   readonly activeTab: TabId;
@@ -41,12 +43,14 @@ export interface AppShellController extends ExternalStore<AppShellState> {
   togglePanel(panel: PanelId): void;
   setThemeMode(mode: ThemeMode): void;
   setPaletteId(paletteId: PaletteId): void;
+  setCustomAccentHex(hex: string | null): void;
   setNavPosition(navPosition: DockPosition): void;
   setStartPage(startPage: TabId): void;
   setAnimationsEnabled(enabled: boolean): void;
   setAlarmSoundId(soundId: SoundPresetId): void;
   setTimerSoundId(soundId: SoundPresetId): void;
   setGraduallyIncreaseSound(enabled: boolean): void;
+  restoreSettings(settings: AppSettings): void;
   resetSettings(): void;
   dispose(): void;
 }
@@ -109,6 +113,7 @@ export function createAppShellController(
     themeSurface.apply({
       resolvedTheme,
       paletteId: settings.paletteId,
+      customAccentHex: settings.customAccentHex,
       animationsEnabled: settings.animationsEnabled,
     });
   };
@@ -116,7 +121,9 @@ export function createAppShellController(
   syncSurface(loaded.settings, initialResolvedTheme);
   navigation.setTab(initialTab);
 
-  const updateSettings = (updater: (current: AppSettings) => AppSettings): void => {
+  const updateSettings = (
+    updater: (current: AppSettings) => AppSettings,
+  ): void => {
     const currentState = store.getSnapshot();
     const nextSettings = updater(currentState.settings);
     const nextResolvedTheme = resolveTheme(
@@ -202,7 +209,20 @@ export function createAppShellController(
     },
 
     setPaletteId(paletteId: PaletteId): void {
-      updateSettings((current) => ({ ...current, paletteId }));
+      updateSettings((current) => ({
+        ...current,
+        paletteId,
+        customAccentHex: null,
+      }));
+    },
+
+    setCustomAccentHex(hex: string | null): void {
+      const normalized =
+        hex !== null && isHexColor(hex) ? hex.toUpperCase() : null;
+      updateSettings((current) => ({
+        ...current,
+        customAccentHex: normalized,
+      }));
     },
 
     setNavPosition(navPosition: DockPosition): void {
@@ -227,6 +247,10 @@ export function createAppShellController(
 
     setGraduallyIncreaseSound(graduallyIncreaseSound: boolean): void {
       updateSettings((current) => ({ ...current, graduallyIncreaseSound }));
+    },
+
+    restoreSettings(settings: AppSettings): void {
+      updateSettings(() => settings);
     },
 
     resetSettings(): void {
