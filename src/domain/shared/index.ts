@@ -13,7 +13,13 @@ export {
   type VersionedEnvelope,
 } from './schema';
 export {
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  MS_PER_SECOND,
   clampInteger,
+  durationPartsToMs,
+  formatDurationHms,
   padTwoDigits,
   splitDurationMs,
   type DurationMs,
@@ -32,3 +38,12 @@ export {
   type PanelId,
   type TabId,
 } from './navigation';
+export {
+  isFiniteNumber,
+  isHexColor,
+  isNonEmptyString,
+  isNonNegativeInteger,
+  isPlainObject,
+  parseJsonSafe,
+  validateVersionedEnvelope,
+} from './validation';

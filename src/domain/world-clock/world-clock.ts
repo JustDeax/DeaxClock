@@ -1,0 +1,437 @@
+import {
+  SCHEMA_VERSION,
+  err,
+  isNonEmptyString,
+  isNonNegativeInteger,
+  isPlainObject,
+  ok,
+  padTwoDigits,
+  type Result,
+  type SchemaVersion,
+  type TimestampMs,
+  type ValidationError,
+} from '../shared';
+import { getPopularCities } from './cities';
+import type { CityDefinition, WorldClockItem } from './types';
+
+export const CURRENT_CLOCK_ID = 'current-local' as const;
+
+export interface WorldClockState {
+  readonly schemaVersion: SchemaVersion;
+  readonly items: readonly WorldClockItem[];
+}
+
+export interface WorldClockSnapshot {
+  readonly item: WorldClockItem;
+  readonly hours: number;
+  readonly minutes: number;
+  readonly seconds: number;
+  readonly formattedTime: string;
+  readonly formattedSeconds: string;
+  readonly formattedDate: string;
+  readonly utcOffsetMinutes: number;
+  readonly utcOffsetLabel: string;
+  readonly dayDifference: -1 | 0 | 1;
+}
+
+export type WorldClockAction =
+  | { readonly type: 'ADD_CITY'; readonly city: CityDefinition }
+  | { readonly type: 'REMOVE_CLOCK'; readonly id: string; readonly allowRemoveCurrent?: boolean }
+  | { readonly type: 'REORDER_CLOCKS'; readonly orderedIds: readonly string[] }
+  | { readonly type: 'SYNC_LOCAL_TIMEZONE'; readonly timeZone: string }
+  | { readonly type: 'RESTORE'; readonly state: WorldClockState };
+
+export function isValidTimeZone(timeZone: string): boolean {
+  if (!isNonEmptyString(timeZone)) {
+    return false;
+  }
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+    return true;
+  } catch (error: unknown) {
+    void error;
+    return false;
+  }
+}
+
+interface ZonedParts {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+  readonly second: number;
+  readonly weekday: string;
+  readonly monthShort: string;
+}
+
+function extractZonedParts(nowMs: TimestampMs, timeZone: string): ZonedParts {
+  const safeTimeZone = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+  const date = new Date(nowMs);
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: safeTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    weekday: 'short',
+  });
+
+  const parts = formatter.formatToParts(date);
+  const byType = new Map<string, string>();
+  for (const part of parts) {
+    byType.set(part.type, part.value);
+  }
+
+  const monthFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: safeTimeZone,
+    month: 'short',
+  });
+
+  const rawHour = Number(byType.get('hour') ?? '0');
+
+  return {
+    year: Number(byType.get('year') ?? '1970'),
+    month: Number(byType.get('month') ?? '1'),
+    day: Number(byType.get('day') ?? '1'),
+    hour: rawHour === 24 ? 0 : rawHour,
+    minute: Number(byType.get('minute') ?? '0'),
+    second: Number(byType.get('second') ?? '0'),
+    weekday: byType.get('weekday') ?? '',
+    monthShort: monthFormatter.format(date),
+  };
+}
+
+export function getUtcOffsetMinutes(
+  timeZone: string,
+  nowMs: TimestampMs,
+): number {
+  const parts = extractZonedParts(nowMs, timeZone);
+  const asUtcMs = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+  );
+  const truncatedNowMs = Math.floor(nowMs / 1000) * 1000;
+  return Math.round((asUtcMs - truncatedNowMs) / 60_000);
+}
+
+export function formatUtcOffset(offsetMinutes: number): string {
+  if (offsetMinutes === 0) {
+    return 'UTC+0';
+  }
+  const sign = offsetMinutes > 0 ? '+' : '-';
+  const absMinutes = Math.abs(offsetMinutes);
+  const hours = Math.floor(absMinutes / 60);
+  const minutes = absMinutes % 60;
+  if (minutes === 0) {
+    return `UTC${sign}${hours}`;
+  }
+  return `UTC${sign}${hours}:${padTwoDigits(minutes)}`;
+}
+
+function computeDayDifference(
+  target: ZonedParts,
+  reference: ZonedParts,
+): -1 | 0 | 1 {
+  const targetDayUtc = Date.UTC(target.year, target.month - 1, target.day);
+  const referenceDayUtc = Date.UTC(
+    reference.year,
+    reference.month - 1,
+    reference.day,
+  );
+  if (targetDayUtc > referenceDayUtc) {
+    return 1;
+  }
+  if (targetDayUtc < referenceDayUtc) {
+    return -1;
+  }
+  return 0;
+}
+
+export function getWorldClockSnapshot(
+  item: WorldClockItem,
+  nowMs: TimestampMs,
+  localTimeZone: string,
+): WorldClockSnapshot {
+  const effectiveTimeZone = item.isCurrentLocal ? localTimeZone : item.timeZone;
+  const targetParts = extractZonedParts(nowMs, effectiveTimeZone);
+  const localParts = extractZonedParts(nowMs, localTimeZone);
+  const utcOffsetMinutes = getUtcOffsetMinutes(effectiveTimeZone, nowMs);
+
+  return {
+    item,
+    hours: targetParts.hour,
+    minutes: targetParts.minute,
+    seconds: targetParts.second,
+    formattedTime: `${padTwoDigits(targetParts.hour)}:${padTwoDigits(targetParts.minute)}`,
+    formattedSeconds: padTwoDigits(targetParts.second),
+    formattedDate: `${targetParts.weekday}, ${targetParts.monthShort} ${targetParts.day}`,
+    utcOffsetMinutes,
+    utcOffsetLabel: formatUtcOffset(utcOffsetMinutes),
+    dayDifference: computeDayDifference(targetParts, localParts),
+  };
+}
+
+function normalizeOrder(items: readonly WorldClockItem[]): readonly WorldClockItem[] {
+  return items.map((item, index) =>
+    item.order === index ? item : { ...item, order: index },
+  );
+}
+
+export function createInitialWorldClockState(
+  localTimeZone: string,
+): WorldClockState {
+  const safeLocalTz = isValidTimeZone(localTimeZone) ? localTimeZone : 'UTC';
+  const defaultPopular = getPopularCities()
+    .filter((city) => city.timeZone !== safeLocalTz)
+    .slice(0, 2);
+
+  const items: WorldClockItem[] = [
+    {
+      id: CURRENT_CLOCK_ID,
+      cityId: null,
+      label: 'Current',
+      country: '',
+      timeZone: safeLocalTz,
+      isCurrentLocal: true,
+      order: 0,
+    },
+    ...defaultPopular.map((city, idx) => ({
+      id: `city-${city.id}`,
+      cityId: city.id,
+      label: city.city,
+      country: city.country,
+      timeZone: city.timeZone,
+      isCurrentLocal: false,
+      order: idx + 1,
+    })),
+  ];
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    items,
+  };
+}
+
+export function reduceWorldClock(
+  state: WorldClockState,
+  action: WorldClockAction,
+): WorldClockState {
+  switch (action.type) {
+    case 'ADD_CITY': {
+      const alreadyExists = state.items.some(
+        (item) => !item.isCurrentLocal && item.cityId === action.city.id,
+      );
+      if (alreadyExists) {
+        return state;
+      }
+      const nextItem: WorldClockItem = {
+        id: `city-${action.city.id}`,
+        cityId: action.city.id,
+        label: action.city.city,
+        country: action.city.country,
+        timeZone: action.city.timeZone,
+        isCurrentLocal: false,
+        order: state.items.length,
+      };
+      return {
+        ...state,
+        items: normalizeOrder([...state.items, nextItem]),
+      };
+    }
+
+    case 'REMOVE_CLOCK': {
+      const filtered = state.items.filter((item) => {
+        if (item.id !== action.id) {
+          return true;
+        }
+        return item.isCurrentLocal && action.allowRemoveCurrent !== true;
+      });
+      if (filtered.length === state.items.length) {
+        return state;
+      }
+      return {
+        ...state,
+        items: normalizeOrder(filtered),
+      };
+    }
+
+    case 'REORDER_CLOCKS': {
+      const byId = new Map<string, WorldClockItem>();
+      for (const item of state.items) {
+        byId.set(item.id, item);
+      }
+
+      const reordered: WorldClockItem[] = [];
+      for (const id of action.orderedIds) {
+        const found = byId.get(id);
+        if (found !== undefined) {
+          reordered.push(found);
+          byId.delete(id);
+        }
+      }
+      for (const remaining of byId.values()) {
+        reordered.push(remaining);
+      }
+
+      return {
+        ...state,
+        items: normalizeOrder(reordered),
+      };
+    }
+
+    case 'SYNC_LOCAL_TIMEZONE': {
+      if (!isValidTimeZone(action.timeZone)) {
+        return state;
+      }
+      let changed = false;
+      const nextItems = state.items.map((item) => {
+        if (item.isCurrentLocal && item.timeZone !== action.timeZone) {
+          changed = true;
+          return { ...item, timeZone: action.timeZone };
+        }
+        return item;
+      });
+      return changed ? { ...state, items: nextItems } : state;
+    }
+
+    case 'RESTORE': {
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        items: normalizeOrder(action.state.items),
+      };
+    }
+  }
+}
+
+export function validateWorldClockItem(
+  raw: unknown,
+): Result<WorldClockItem, ValidationError> {
+  if (!isPlainObject(raw)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_ITEM',
+      message: 'World clock item must be an object.',
+    });
+  }
+
+  const id = raw['id'];
+  const cityId = raw['cityId'];
+  const label = raw['label'];
+  const country = raw['country'];
+  const timeZone = raw['timeZone'];
+  const isCurrentLocal = raw['isCurrentLocal'];
+  const order = raw['order'];
+
+  if (!isNonEmptyString(id)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_ID',
+      message: 'World clock id must be a non-empty string.',
+      field: 'id',
+    });
+  }
+  if (cityId !== null && !isNonEmptyString(cityId)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_CITY_ID',
+      message: 'World clock cityId must be null or a non-empty string.',
+      field: 'cityId',
+    });
+  }
+  if (!isNonEmptyString(label)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_LABEL',
+      message: 'World clock label must be a non-empty string.',
+      field: 'label',
+    });
+  }
+  if (typeof country !== 'string') {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_COUNTRY',
+      message: 'World clock country must be a string.',
+      field: 'country',
+    });
+  }
+  if (typeof timeZone !== 'string' || !isValidTimeZone(timeZone)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_TIMEZONE',
+      message: `Invalid IANA timezone: ${String(timeZone)}`,
+      field: 'timeZone',
+    });
+  }
+  if (typeof isCurrentLocal !== 'boolean') {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_FLAG',
+      message: 'World clock isCurrentLocal must be a boolean.',
+      field: 'isCurrentLocal',
+    });
+  }
+  if (!isNonNegativeInteger(order)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_ORDER',
+      message: 'World clock order must be a non-negative integer.',
+      field: 'order',
+    });
+  }
+
+  return ok({
+    id,
+    cityId,
+    label,
+    country,
+    timeZone,
+    isCurrentLocal,
+    order,
+  });
+}
+
+export function validateWorldClockState(
+  raw: unknown,
+): Result<WorldClockState, ValidationError> {
+  if (!isPlainObject(raw)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_STATE',
+      message: 'World clock state must be an object.',
+    });
+  }
+
+  if (raw['schemaVersion'] !== SCHEMA_VERSION) {
+    return err({
+      code: 'UNSUPPORTED_SCHEMA_VERSION',
+      message: `Unsupported world clock schemaVersion: ${String(raw['schemaVersion'])}`,
+      field: 'schemaVersion',
+    });
+  }
+
+  const rawItems = raw['items'];
+  if (!Array.isArray(rawItems)) {
+    return err({
+      code: 'INVALID_WORLD_CLOCK_ITEMS',
+      message: 'World clock items must be an array.',
+      field: 'items',
+    });
+  }
+
+  const items: WorldClockItem[] = [];
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const itemResult = validateWorldClockItem(rawItems[i]);
+    if (!itemResult.ok) {
+      return err({
+        code: itemResult.error.code,
+        message: itemResult.error.message,
+        field: `items[${i}]`,
+      });
+    }
+    items.push(itemResult.value);
+  }
+
+  return ok({
+    schemaVersion: SCHEMA_VERSION,
+    items: normalizeOrder(items),
+  });
+}

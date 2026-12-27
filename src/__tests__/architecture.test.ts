@@ -141,6 +141,21 @@ describe('Clean Architecture & Code Quality Guards', () => {
             `${relFromSrc}: domain layer must not reference browser globals`,
           );
         }
+        if (/\bDate\.now\s*\(/.test(content)) {
+          violations.push(
+            `${relFromSrc}: domain layer must not call Date.now()`,
+          );
+        }
+        if (/\bnew\s+Date\s*\(\s*\)/.test(content)) {
+          violations.push(
+            `${relFromSrc}: domain layer must not call new Date() without explicit timestamp`,
+          );
+        }
+        if (/\b(setTimeout|setInterval|requestAnimationFrame)\s*\(/.test(content)) {
+          violations.push(
+            `${relFromSrc}: domain layer must not schedule timers directly`,
+          );
+        }
       }
     }
 

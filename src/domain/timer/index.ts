@@ -1,1 +1,21 @@
 export type { SavedTimer, TimerDurationInput, TimerStatus } from './types';
+export {
+  DEFAULT_TIMER_DURATION_MS,
+  MAX_TIMER_DURATION_MS,
+  MAX_TIMER_HOURS,
+  MAX_TIMER_MINUTES,
+  MAX_TIMER_SECONDS,
+  clampTimerDurationMs,
+  createInitialTimerState,
+  getTimerRemainingMs,
+  getTimerSnapshot,
+  isTimerStatus,
+  normalizeTimerDurationParts,
+  reduceTimer,
+  validateSavedTimer,
+  validateTimerState,
+  type TimerAction,
+  type TimerSnapshot,
+  type TimerState,
+  type TimerTransitionResult,
+} from './timer';

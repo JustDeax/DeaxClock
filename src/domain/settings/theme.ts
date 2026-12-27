@@ -2,6 +2,8 @@ import {
   SCHEMA_VERSION,
   err,
   isDockPosition,
+  isHexColor,
+  isPlainObject,
   isTabId,
   ok,
   type DockPosition,
@@ -39,6 +41,7 @@ export interface AppSettings {
   readonly schemaVersion: SchemaVersion;
   readonly themeMode: ThemeMode;
   readonly paletteId: PaletteId;
+  readonly customAccentHex: string | null;
   readonly startPage: TabId;
   readonly navPosition: DockPosition;
   readonly animationsEnabled: boolean;
@@ -51,6 +54,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   schemaVersion: SCHEMA_VERSION,
   themeMode: 'system',
   paletteId: 'indigo',
+  customAccentHex: null,
   startPage: 'world-clock',
   navPosition: 'bottom',
   animationsEnabled: true,
@@ -84,14 +88,10 @@ export function resolveTheme(
   return mode;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export function validateAppSettings(
   raw: unknown,
 ): Result<AppSettings, ValidationError> {
-  if (!isRecord(raw)) {
+  if (!isPlainObject(raw)) {
     return err({
       code: 'INVALID_SETTINGS_OBJECT',
       message: 'Settings payload must be a JSON object.',
@@ -116,6 +116,14 @@ export function validateAppSettings(
   const paletteId = isPaletteId(raw['paletteId'])
     ? raw['paletteId']
     : DEFAULT_APP_SETTINGS.paletteId;
+
+  const rawCustomAccent = raw['customAccentHex'];
+  const customAccentHex =
+    rawCustomAccent === null || rawCustomAccent === undefined
+      ? null
+      : isHexColor(rawCustomAccent)
+        ? rawCustomAccent.toUpperCase()
+        : null;
 
   const startPage = isTabId(raw['startPage'])
     ? raw['startPage']
@@ -147,6 +155,7 @@ export function validateAppSettings(
     schemaVersion: SCHEMA_VERSION,
     themeMode,
     paletteId,
+    customAccentHex,
     startPage,
     navPosition,
     animationsEnabled,
