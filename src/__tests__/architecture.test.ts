@@ -157,6 +157,19 @@ describe('Clean Architecture & Code Quality Guards', () => {
           );
         }
       }
+
+      if (sourceLayer === 'features') {
+        if (/\b(localStorage|indexedDB)\b/.test(content)) {
+          violations.push(
+            `${relFromSrc}: features layer must not access browser storage directly`,
+          );
+        }
+        if (/\bsetInterval\s*\(/.test(content)) {
+          violations.push(
+            `${relFromSrc}: features layer must not call setInterval directly`,
+          );
+        }
+      }
     }
 
     expect(violations).toEqual([]);

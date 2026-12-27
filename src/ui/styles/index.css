@@ -222,7 +222,29 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.35;
+    opacity: 0.3;
+  }
+}
+
+@keyframes md-barrel-roll-up {
+  from {
+    opacity: 0.45;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes md-barrel-roll-down {
+  from {
+    opacity: 0.45;
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -239,14 +261,68 @@
 }
 
 .md-animate-pause-blink {
-  animation: md-pause-blink 1.4s ease-in-out infinite;
+  animation: md-pause-blink 1.35s ease-in-out infinite;
+}
+
+.md-barrel-roll-up {
+  animation: md-barrel-roll-up var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-emphasized-decelerate) both;
+}
+
+.md-barrel-roll-down {
+  animation: md-barrel-roll-down var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-emphasized-decelerate) both;
 }
 
 :root[data-motion='reduced'] .md-animate-window,
 :root[data-motion='reduced'] .md-animate-scrim,
 :root[data-motion='reduced'] .md-animate-page,
-:root[data-motion='reduced'] .md-animate-pause-blink {
+:root[data-motion='reduced'] .md-animate-pause-blink,
+:root[data-motion='reduced'] .md-barrel-roll-up,
+:root[data-motion='reduced'] .md-barrel-roll-down {
   animation: none;
+}
+
+/* ==========================================================================
+   M3 Search Bar & Inline Input
+   ========================================================================== */
+.md-search-bar {
+  background-color: var(--md-sys-color-surface-container-highest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full);
+  transition:
+    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    background-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.md-search-bar:focus-within {
+  border-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-surface-container-lowest);
+}
+
+.md-text-input {
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-medium);
+  transition: border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.md-text-input:focus {
+  border-color: var(--md-sys-color-primary);
+  outline: none;
+}
+
+.md-divider {
+  border: none;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  margin: 0;
+}
+
+.md-stopwatch-readout {
+  font-family: var(--md-sys-typescale-font-brand);
+  font-size: clamp(2.5rem, 8.5vw, 5.25rem);
+  line-height: 1.05;
+  font-weight: 500;
+  letter-spacing: -0.025em;
 }
 
 /* ==========================================================================
@@ -713,4 +789,42 @@
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-full);
   box-shadow: var(--md-sys-elevation-level1);
+}
+
+/* ==========================================================================
+   M3 Popover Menu & Global Alert Banner
+   ========================================================================== */
+.md-menu-surface {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  box-shadow: var(--md-sys-elevation-level3);
+}
+
+.md-alert-banner {
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+  border: 1.5px solid var(--md-sys-color-primary);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  box-shadow: var(--md-sys-elevation-level5);
+}
+
+@keyframes md-ring-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--md-sys-color-primary) 0%, transparent);
+  }
+}
+
+.md-animate-ring-pulse {
+  animation: md-ring-pulse 1.6s var(--md-sys-motion-easing-standard) infinite;
+}
+
+:root[data-motion='reduced'] .md-animate-ring-pulse {
+  animation: none;
 }

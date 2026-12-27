@@ -107,7 +107,7 @@ function buildTestApp(initialTimeMs: number) {
       alertService.notifyAlarmsTriggered(alarms);
     },
     onStopAlertAudio: () => {
-      alertService.stopSound();
+      alertService.clearAlarmAlert();
     },
     onUserAudioInteraction: () => {
       void alertService.unlockAudio();
@@ -335,6 +335,72 @@ describe('application orchestration & independence', () => {
     expect(app.alarm.getSnapshot().state.items[0]?.id).toBe('wake');
     expect(app.statistics.getSnapshot().sessions).toHaveLength(1);
     expect(app.statistics.getSnapshot().summary.byTag[0]?.tag).toBe('writing');
+
+    app.dispose();
+  });
+
+  it('publishes global alert banners for Alarm and Pomodoro across tabs and recovers from autoplay blocks', async () => {
+    const startMs = new Date(2026, 11, 27, 8, 0, 0, 0).getTime();
+    const app = buildTestApp(startMs);
+    await app.statistics.hydrate();
+
+    // User stays on World Clock tab while Pomodoro runs and Alarm is armed
+    app.appShell.setActiveTab('world-clock');
+    app.alarm.addAlarm({
+      id: 'morning-bell',
+      hours: 8,
+      minutes: 5,
+      label: 'Coffee break',
+      status: 'once',
+    });
+
+    // Simulate browser blocking autoplay before gesture
+    app.audio.simulateAutoplayBlocked = true;
+
+    app.timeProvider.advanceBy(5 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    // Global alert banner appears even though active tab is still World Clock
+    expect(app.appShell.getSnapshot().activeTab).toBe('world-clock');
+    expect(app.alertService.getSnapshot().activeAlert).toEqual({
+      kind: 'alarm',
+      alarmId: 'morning-bell',
+      timeLabel: '08:05',
+      label: 'Coffee break',
+      count: 1,
+    });
+    expect(app.alertService.getSnapshot().audioAutoplayBlocked).toBe(true);
+
+    // User clicks "Tap to play" -> unlocks audio and plays the blocked looping alarm chime
+    await app.alertService.retryBlockedAlertSound();
+    expect(app.alertService.getSnapshot().audioAutoplayBlocked).toBe(false);
+    expect(app.audio.isPlaying()).toBe(true);
+
+    // Snoozing clears global alert banner and stops sound
+    app.alarm.snoozeRinging(10);
+    expect(app.alertService.getSnapshot().activeAlert).toBeNull();
+    expect(app.audio.isPlaying()).toBe(false);
+
+    // Pomodoro completion emits global Pomodoro alert and persists session into repository
+    app.pomodoro.start();
+    app.timeProvider.advanceBy(25 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    expect(app.alertService.getSnapshot().activeAlert).toEqual({
+      kind: 'pomodoro',
+      completedPhase: 'work',
+      nextPhase: 'short-break',
+    });
+
+    const saved = await app.sessionRepository.getAll();
+    expect(saved.ok).toBe(true);
+    if (saved.ok) {
+      expect(saved.value).toHaveLength(1);
+      expect(saved.value[0]?.kind).toBe('pomodoro-work');
+    }
+
+    app.alertService.dismissAlert();
+    expect(app.alertService.getSnapshot().activeAlert).toBeNull();
 
     app.dispose();
   });

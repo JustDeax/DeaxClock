@@ -140,7 +140,7 @@ export function createAppContainer(): AppContainer {
       alertService.notifyAlarmsTriggered(alarms);
     },
     onStopAlertAudio: () => {
-      alertService.stopSound();
+      alertService.clearAlarmAlert();
     },
     onUserAudioInteraction: handleUserAudioInteraction,
   });

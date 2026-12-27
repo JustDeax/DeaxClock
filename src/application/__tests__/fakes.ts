@@ -204,6 +204,7 @@ export class FakeScheduler implements SchedulerPort {
 export class FakeAudioPort implements AudioPort {
   public unlockCount = 0;
   public stopCount = 0;
+  public simulateAutoplayBlocked = false;
   public readonly played: Array<{
     readonly preset: SoundPresetId;
     readonly options?: PlaySoundOptions;
@@ -212,6 +213,7 @@ export class FakeAudioPort implements AudioPort {
 
   public async unlock(): Promise<Result<void, AudioError>> {
     this.unlockCount += 1;
+    this.simulateAutoplayBlocked = false;
     return ok(undefined);
   }
 
@@ -219,6 +221,12 @@ export class FakeAudioPort implements AudioPort {
     preset: SoundPresetId,
     options?: PlaySoundOptions,
   ): Result<void, AudioError> {
+    if (this.simulateAutoplayBlocked) {
+      return err({
+        code: 'AUDIO_AUTOPLAY_BLOCKED',
+        message: 'Autoplay blocked until user gesture.',
+      });
+    }
     this.playing = true;
     this.played.push({ preset, options });
     return ok(undefined);

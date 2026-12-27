@@ -1,7 +1,9 @@
 export {
   createAlertService,
+  type ActiveAlertBanner,
   type AlertService,
   type AlertServiceDeps,
+  type AlertViewState,
 } from './alert-service';
 export {
   createBackupService,

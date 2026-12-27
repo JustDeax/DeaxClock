@@ -1,5 +1,9 @@
-import type { ReactNode } from 'react';
-import type { AppShellController, DockPosition, TabId } from '../application';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import type {
+  DockPosition,
+  ExternalStore,
+  TabId,
+} from '../application';
 import {
   AlarmPage,
   BackupWindow,
@@ -26,20 +30,40 @@ import {
   TransferIcon,
   type NavigationItem,
 } from '../ui';
-import { useAppShell } from './useAppShell';
+import type { AppContainer } from './container';
+import { useAppShell } from './hooks';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
 export interface AppShellProps {
-  readonly controller: AppShellController;
+  readonly container: AppContainer;
 }
 
-const NAV_ITEMS: readonly NavigationItem<TabId>[] = [
-  { id: 'world-clock', label: 'World Clock', shortLabel: 'World', icon: <GlobeIcon size={22} /> },
-  { id: 'timer', label: 'Timer', icon: <HourglassIcon size={22} /> },
-  { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: <PomodoroIcon size={22} /> },
-  { id: 'stopwatch', label: 'Stopwatch', shortLabel: 'Watch', icon: <StopwatchIcon size={22} /> },
-  { id: 'alarm', label: 'Alarm', icon: <AlarmIcon size={22} /> },
-];
+interface RunningDotProps<TState> {
+  readonly store: ExternalStore<TState>;
+  readonly selectRunning: (state: TState) => boolean;
+}
+
+function RunningDot<TState>({ store, selectRunning }: RunningDotProps<TState>) {
+  const isRunning = useSyncExternalStore(
+    store.subscribe,
+    () => selectRunning(store.getSnapshot()),
+  );
+
+  if (!isRunning) {
+    return null;
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full"
+      style={{
+        backgroundColor: 'var(--md-sys-color-primary)',
+        boxShadow: '0 0 0 2px var(--md-sys-color-surface-container-high)',
+      }}
+    />
+  );
+}
 
 const MAIN_PADDING_BY_DOCK: Readonly<Record<DockPosition, string>> = {
   bottom: 'pt-6 pb-28 md:pt-8 md:pb-28',
@@ -48,24 +72,99 @@ const MAIN_PADDING_BY_DOCK: Readonly<Record<DockPosition, string>> = {
   right: 'pt-6 pb-28 md:pt-8 md:pb-12 md:pr-32',
 };
 
-function renderActiveTab(tab: TabId): ReactNode {
+function renderActiveTab(tab: TabId, container: AppContainer): ReactNode {
   switch (tab) {
     case 'world-clock':
-      return <WorldClockPage />;
+      return <WorldClockPage controller={container.worldClock} />;
     case 'timer':
-      return <TimerPage />;
+      return <TimerPage controller={container.timer} />;
     case 'pomodoro':
-      return <PomodoroPage />;
+      return <PomodoroPage controller={container.pomodoro} />;
     case 'stopwatch':
-      return <StopwatchPage />;
+      return <StopwatchPage controller={container.stopwatch} />;
     case 'alarm':
-      return <AlarmPage />;
+      return (
+        <AlarmPage
+          controller={container.alarm}
+          alertService={container.alertService}
+        />
+      );
   }
 }
 
-export function AppShell({ controller }: AppShellProps) {
+export function AppShell({ container }: AppShellProps) {
+  const controller = container.appShell;
   const state = useAppShell(controller);
   useKeyboardShortcuts(controller);
+
+  const navItems: readonly NavigationItem<TabId>[] = useMemo(
+    () => [
+      {
+        id: 'world-clock',
+        label: 'World Clock',
+        shortLabel: 'World',
+        icon: <GlobeIcon size={22} />,
+      },
+      {
+        id: 'timer',
+        label: 'Timer',
+        icon: (
+          <span className="relative inline-flex">
+            <HourglassIcon size={22} />
+            <RunningDot
+              store={container.timer}
+              selectRunning={(v) => v.state.status === 'running'}
+            />
+          </span>
+        ),
+      },
+      {
+        id: 'pomodoro',
+        label: 'Pomodoro',
+        shortLabel: 'Focus',
+        icon: (
+          <span className="relative inline-flex">
+            <PomodoroIcon size={22} />
+            <RunningDot
+              store={container.pomodoro}
+              selectRunning={(v) => v.state.status === 'running'}
+            />
+          </span>
+        ),
+      },
+      {
+        id: 'stopwatch',
+        label: 'Stopwatch',
+        shortLabel: 'Watch',
+        icon: (
+          <span className="relative inline-flex">
+            <StopwatchIcon size={22} />
+            <RunningDot
+              store={container.stopwatch}
+              selectRunning={(v) => v.state.status === 'running'}
+            />
+          </span>
+        ),
+      },
+      {
+        id: 'alarm',
+        label: 'Alarm',
+        icon: (
+          <span className="relative inline-flex">
+            <AlarmIcon size={22} />
+            <RunningDot
+              store={container.alarm}
+              selectRunning={(v) =>
+                v.ringingAlarm !== null ||
+                v.state.items.some((item) => item.status !== 'off')
+              }
+            />
+          </span>
+        ),
+      },
+    ],
+    [container.alarm, container.pomodoro, container.stopwatch, container.timer],
+  );
 
   const { activeTab, activePanel, settings } = state;
 
@@ -184,12 +283,12 @@ export function AppShell({ controller }: AppShellProps) {
       <main
         className={`mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 ${MAIN_PADDING_BY_DOCK[settings.navPosition]}`}
       >
-        {renderActiveTab(activeTab)}
+        {renderActiveTab(activeTab, container)}
       </main>
 
       {/* Adaptive Floating Material Design 3 Navigation Panel */}
       <FloatingNavigation
-        items={NAV_ITEMS}
+        items={navItems}
         activeId={activeTab}
         onSelect={(tab) => {
           controller.setActiveTab(tab);

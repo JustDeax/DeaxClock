@@ -1,4 +1,4 @@
-import type { KeyboardEvent, WheelEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { ChevronDownIcon, ChevronUpIcon } from './Icons';
 
 export interface BarrelProps {
@@ -6,6 +6,7 @@ export interface BarrelProps {
   readonly min: number;
   readonly max: number;
   readonly active?: boolean;
+  readonly blinking?: boolean;
   readonly onChange?: (nextValue: number) => void;
   readonly label: string;
   readonly size?: 'md' | 'lg';
@@ -29,29 +30,54 @@ export function Barrel({
   min,
   max,
   active = true,
+  blinking = false,
   onChange,
   label,
   size = 'lg',
   formatValue = defaultFormat,
 }: BarrelProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const previousRef = useRef<number>(wrapRange(Math.trunc(value), min, max));
+  const directionRef = useRef<'up' | 'down'>('down');
+
   const normalized = wrapRange(Math.trunc(value), min, max);
   const previousValue = wrapRange(normalized - 1, min, max);
   const nextValue = wrapRange(normalized + 1, min, max);
 
-  const step = (delta: number): void => {
+  if (previousRef.current !== normalized) {
+    const span = max - min + 1;
+    const forwardDist = (normalized - previousRef.current + span) % span;
+    directionRef.current = forwardDist <= span / 2 ? 'up' : 'down';
+    previousRef.current = normalized;
+  }
+
+  const stepRef = useRef<(delta: number) => void>(() => undefined);
+  stepRef.current = (delta: number): void => {
     if (!active || onChange === undefined) {
       return;
     }
     onChange(wrapRange(normalized + delta, min, max));
   };
 
-  const handleWheel = (event: WheelEvent<HTMLDivElement>): void => {
-    if (!active || onChange === undefined) {
+  useEffect(() => {
+    const element = containerRef.current;
+    if (element === null || !active || onChange === undefined) {
       return;
     }
-    event.preventDefault();
-    step(event.deltaY > 0 ? 1 : -1);
-  };
+
+    const handleNativeWheel = (event: WheelEvent): void => {
+      event.preventDefault();
+      if (event.deltaY === 0) {
+        return;
+      }
+      stepRef.current(event.deltaY > 0 ? 1 : -1);
+    };
+
+    element.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      element.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, [active, onChange]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!active || onChange === undefined) {
@@ -59,21 +85,27 @@ export function Barrel({
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      step(-1);
+      stepRef.current(-1);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      step(1);
+      stepRef.current(1);
     }
   };
 
   const currentTextClass =
     size === 'lg' ? 'md-display-medium' : 'md-headline-medium';
   const neighborTextClass = size === 'lg' ? 'md-title-large' : 'md-title-medium';
-  const minWidthClass = size === 'lg' ? 'min-w-[5.25rem]' : 'min-w-[4rem]';
+  const minWidthClass =
+    size === 'lg' ? 'min-w-[4.75rem] sm:min-w-[5.75rem]' : 'min-w-[4rem]';
+  const rollClass =
+    directionRef.current === 'up'
+      ? 'md-barrel-roll-up'
+      : 'md-barrel-roll-down';
 
   return (
     <div className="inline-flex flex-col items-center gap-1.5">
       <div
+        ref={containerRef}
         role="spinbutton"
         tabIndex={active ? 0 : -1}
         aria-label={label}
@@ -82,7 +114,6 @@ export function Barrel({
         aria-valuenow={normalized}
         aria-readonly={!active}
         data-active={active ? 'true' : 'false'}
-        onWheel={handleWheel}
         onKeyDown={handleKeyDown}
         className={`md-barrel ${minWidthClass}`}
       >
@@ -91,31 +122,44 @@ export function Barrel({
           tabIndex={active ? 0 : -1}
           aria-label={`Decrease ${label}`}
           onClick={() => {
-            step(-1);
+            stepRef.current(-1);
           }}
           className="md-barrel__arrow md-state-layer"
         >
           <ChevronUpIcon size={20} />
         </button>
 
-        <div className="flex flex-col items-center justify-center py-0.5 leading-none">
-          <span
+        <div className="flex flex-col items-center justify-center overflow-hidden py-0.5 leading-none">
+          <button
+            type="button"
+            tabIndex={-1}
             aria-hidden="true"
-            className={`md-barrel__neighbor md-tabular-nums ${neighborTextClass}`}
+            disabled={!active}
+            onClick={() => {
+              stepRef.current(-1);
+            }}
+            className={`md-barrel__neighbor md-tabular-nums border-none bg-transparent p-0 ${active ? 'cursor-pointer' : 'cursor-default'} ${neighborTextClass}`}
           >
             {formatValue(previousValue)}
-          </span>
+          </button>
           <span
-            className={`md-barrel__current md-tabular-nums my-1 ${currentTextClass}`}
+            key={normalized}
+            className={`md-barrel__current md-tabular-nums my-1 ${rollClass} ${blinking ? 'md-animate-pause-blink' : ''} ${currentTextClass}`}
           >
             {formatValue(normalized)}
           </span>
-          <span
+          <button
+            type="button"
+            tabIndex={-1}
             aria-hidden="true"
-            className={`md-barrel__neighbor md-tabular-nums ${neighborTextClass}`}
+            disabled={!active}
+            onClick={() => {
+              stepRef.current(1);
+            }}
+            className={`md-barrel__neighbor md-tabular-nums border-none bg-transparent p-0 ${active ? 'cursor-pointer' : 'cursor-default'} ${neighborTextClass}`}
           >
             {formatValue(nextValue)}
-          </span>
+          </button>
         </div>
 
         <button
@@ -123,7 +167,7 @@ export function Barrel({
           tabIndex={active ? 0 : -1}
           aria-label={`Increase ${label}`}
           onClick={() => {
-            step(1);
+            stepRef.current(1);
           }}
           className="md-barrel__arrow md-state-layer"
         >

@@ -1,23 +1,35 @@
 export {
   AlarmIcon,
+  BellIcon,
+  BookmarkIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   ClockLogoIcon,
   CloseIcon,
+  EditIcon,
   ExternalLinkIcon,
+  FlagIcon,
   GlobeIcon,
   HourglassIcon,
   MonitorIcon,
   MoonIcon,
   MoreVertIcon,
+  PauseIcon,
+  PlayIcon,
   PlusIcon,
   PomodoroIcon,
+  ResetIcon,
+  SearchIcon,
   SettingsIcon,
+  SkipNextIcon,
+  SnoozeIcon,
   StatsIcon,
   StopwatchIcon,
   SunIcon,
   TransferIcon,
+  TrashIcon,
+  VolumeIcon,
   type IconProps,
 } from './Icons';
 export {
@@ -59,5 +71,7 @@ export { Barrel, type BarrelProps } from './Barrel';
 export {
   CircularProgress,
   type CircularProgressProps,
+  type CircularProgressTone,
 } from './CircularProgress';
 export { Chip, type ChipProps, type ChipVariant } from './Chip';
+export { SearchInput, type SearchInputProps } from './SearchInput';

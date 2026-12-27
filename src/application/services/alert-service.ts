@@ -3,6 +3,7 @@ import {
   formatDurationHms,
   type AlarmItem,
   type AppSettings,
+  type DurationMs,
   type PomodoroPhase,
   type SoundPresetId,
 } from '../../domain';
@@ -11,10 +12,39 @@ import type {
   NotificationPermissionState,
   NotificationPort,
 } from '../ports';
-import type {
-  PomodoroPhaseCompletedEvent,
-  TimerFinishedEvent,
+import {
+  createExternalStore,
+  type ExternalStore,
+  type PomodoroPhaseCompletedEvent,
+  type TimerFinishedEvent,
 } from '../stores';
+
+export type ActiveAlertBanner =
+  | {
+      readonly kind: 'alarm';
+      readonly alarmId: string;
+      readonly timeLabel: string;
+      readonly label: string;
+      readonly count: number;
+    }
+  | {
+      readonly kind: 'pomodoro';
+      readonly completedPhase: PomodoroPhase;
+      readonly nextPhase: PomodoroPhase;
+    }
+  | {
+      readonly kind: 'timer';
+      readonly label: string | null;
+      readonly durationMs: DurationMs;
+    };
+
+export interface AlertViewState {
+  readonly activeAlert: ActiveAlertBanner | null;
+  readonly isAudioUnlocked: boolean;
+  readonly audioAutoplayBlocked: boolean;
+  readonly isSoundPlaying: boolean;
+  readonly notificationPermission: NotificationPermissionState;
+}
 
 export interface AlertServiceDeps {
   readonly audio: AudioPort;
@@ -22,10 +52,13 @@ export interface AlertServiceDeps {
   readonly getSettings: () => AppSettings;
 }
 
-export interface AlertService {
-  unlockAudio(): Promise<void>;
+export interface AlertService extends ExternalStore<AlertViewState> {
+  unlockAudio(): Promise<boolean>;
+  retryBlockedAlertSound(): Promise<void>;
   previewSound(preset: SoundPresetId): void;
   stopSound(): void;
+  dismissAlert(): void;
+  clearAlarmAlert(): void;
   getNotificationPermission(): NotificationPermissionState;
   requestNotificationPermission(): Promise<NotificationPermissionState>;
   notifyTimerFinished(event: TimerFinishedEvent): void;
@@ -47,24 +80,110 @@ function formatPhaseLabel(phase: PomodoroPhase): string {
 export function createAlertService(deps: AlertServiceDeps): AlertService {
   const { audio, notifications, getSettings } = deps;
 
+  let lastSoundRequest: {
+    readonly preset: SoundPresetId;
+    readonly loop: boolean;
+  } | null = null;
+
+  const store = createExternalStore<AlertViewState>({
+    activeAlert: null,
+    isAudioUnlocked: false,
+    audioAutoplayBlocked: false,
+    isSoundPlaying: false,
+    notificationPermission: notifications.getPermission(),
+  });
+
+  const playConfiguredSound = (
+    preset: SoundPresetId,
+    loop: boolean,
+  ): void => {
+    const settings = getSettings();
+    lastSoundRequest = { preset, loop };
+    const result = audio.playPreset(preset, {
+      graduallyIncrease: settings.graduallyIncreaseSound,
+      loop,
+    });
+
+    const autoplayBlocked =
+      !result.ok && result.error.code === 'AUDIO_AUTOPLAY_BLOCKED';
+
+    store.updateState((current) => ({
+      ...current,
+      isAudioUnlocked: result.ok ? true : current.isAudioUnlocked,
+      audioAutoplayBlocked: autoplayBlocked,
+      isSoundPlaying: result.ok ? true : audio.isPlaying(),
+    }));
+  };
+
   return {
-    async unlockAudio(): Promise<void> {
+    subscribe: store.subscribe,
+    getSnapshot: store.getSnapshot,
+
+    async unlockAudio(): Promise<boolean> {
       const result = await audio.unlock();
-      if (!result.ok && result.error.code !== 'AUDIO_UNSUPPORTED') {
-        console.debug('Audio unlock deferred:', result.error.message);
+      if (result.ok) {
+        store.updateState((current) =>
+          current.isAudioUnlocked && !current.audioAutoplayBlocked
+            ? current
+            : {
+                ...current,
+                isAudioUnlocked: true,
+                audioAutoplayBlocked: false,
+              },
+        );
+        return true;
+      }
+      if (result.error.code === 'AUDIO_AUTOPLAY_BLOCKED') {
+        store.updateState((current) => ({
+          ...current,
+          audioAutoplayBlocked: true,
+        }));
+      }
+      return false;
+    },
+
+    async retryBlockedAlertSound(): Promise<void> {
+      const unlocked = await this.unlockAudio();
+      if (unlocked && lastSoundRequest !== null) {
+        playConfiguredSound(lastSoundRequest.preset, lastSoundRequest.loop);
       }
     },
 
     previewSound(preset: SoundPresetId): void {
-      const settings = getSettings();
-      void audio.playPreset(preset, {
-        graduallyIncrease: settings.graduallyIncreaseSound,
-        loop: false,
-      });
+      playConfiguredSound(preset, false);
     },
 
     stopSound(): void {
       audio.stop();
+      lastSoundRequest = null;
+      store.updateState((current) => ({
+        ...current,
+        isSoundPlaying: false,
+        audioAutoplayBlocked: false,
+      }));
+    },
+
+    dismissAlert(): void {
+      audio.stop();
+      lastSoundRequest = null;
+      store.updateState((current) => ({
+        ...current,
+        activeAlert: null,
+        isSoundPlaying: false,
+        audioAutoplayBlocked: false,
+      }));
+    },
+
+    clearAlarmAlert(): void {
+      audio.stop();
+      lastSoundRequest = null;
+      store.updateState((current) => ({
+        ...current,
+        activeAlert:
+          current.activeAlert?.kind === 'alarm' ? null : current.activeAlert,
+        isSoundPlaying: false,
+        audioAutoplayBlocked: false,
+      }));
     },
 
     getNotificationPermission(): NotificationPermissionState {
@@ -72,15 +191,26 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
     },
 
     async requestNotificationPermission(): Promise<NotificationPermissionState> {
-      return notifications.requestPermission();
+      const permission = await notifications.requestPermission();
+      store.updateState((current) => ({
+        ...current,
+        notificationPermission: permission,
+      }));
+      return permission;
     },
 
     notifyTimerFinished(event: TimerFinishedEvent): void {
       const settings = getSettings();
-      void audio.playPreset(settings.timerSoundId, {
-        graduallyIncrease: settings.graduallyIncreaseSound,
-        loop: false,
-      });
+      store.updateState((current) => ({
+        ...current,
+        activeAlert: {
+          kind: 'timer',
+          label: event.label,
+          durationMs: event.durationMs,
+        },
+      }));
+
+      playConfiguredSound(settings.timerSoundId, false);
 
       const title =
         event.label !== null && event.label.length > 0
@@ -97,10 +227,16 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
 
     notifyPomodoroPhaseCompleted(event: PomodoroPhaseCompletedEvent): void {
       const settings = getSettings();
-      void audio.playPreset(settings.timerSoundId, {
-        graduallyIncrease: settings.graduallyIncreaseSound,
-        loop: false,
-      });
+      store.updateState((current) => ({
+        ...current,
+        activeAlert: {
+          kind: 'pomodoro',
+          completedPhase: event.completedPhase,
+          nextPhase: event.nextPhase,
+        },
+      }));
+
+      playConfiguredSound(settings.timerSoundId, false);
 
       const finishedLabel = formatPhaseLabel(event.completedPhase);
       const nextLabel = formatPhaseLabel(event.nextPhase);
@@ -119,12 +255,21 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
       }
 
       const settings = getSettings();
-      void audio.playPreset(settings.alarmSoundId, {
-        graduallyIncrease: settings.graduallyIncreaseSound,
-        loop: true,
-      });
-
       const formattedTime = formatAlarmTime(first.hours, first.minutes);
+
+      store.updateState((current) => ({
+        ...current,
+        activeAlert: {
+          kind: 'alarm',
+          alarmId: first.id,
+          timeLabel: formattedTime,
+          label: first.label,
+          count: alarms.length,
+        },
+      }));
+
+      playConfiguredSound(settings.alarmSoundId, true);
+
       const title =
         first.label.length > 0
           ? `Alarm ${formattedTime} — ${first.label}`

@@ -191,3 +191,112 @@ export function ClockLogoIcon({ size = 22, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function PlayIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)} fill="currentColor" stroke="none">
+      <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)} fill="currentColor" stroke="none">
+      <rect x="6" y="4.5" width="4.25" height="15" rx="1.5" />
+      <rect x="13.75" y="4.5" width="4.25" height="15" rx="1.5" />
+    </svg>
+  );
+}
+
+export function ResetIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+export function FlagIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M5 4v16" />
+      <path d="M5 5h11l-2 4.5L16 14H5" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M4 7h16" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+      <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+    </svg>
+  );
+}
+
+export function SearchIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+export function BookmarkIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-4-6 4V4Z" />
+    </svg>
+  );
+}
+
+export function EditIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" />
+    </svg>
+  );
+}
+
+export function SkipNextIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M5.5 5.5 14 12l-8.5 6.5V5.5Z" fill="currentColor" stroke="none" />
+      <path d="M17.5 5.5v13" strokeWidth={2.4} />
+    </svg>
+  );
+}
+
+export function BellIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
+export function VolumeIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M18.36 5.64a9 9 0 0 1 0 12.73" />
+    </svg>
+  );
+}
+
+export function SnoozeIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M4 5h6l-6 7h6" />
+      <path d="M14 11h6l-6 7h6" />
+    </svg>
+  );
+}

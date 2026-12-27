@@ -1,6 +1,46 @@
-import { Button, Card, Chip, GlobeIcon, PlusIcon } from '../../ui';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import type { WorldClockController } from '../../application';
+import {
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  PlusIcon,
+  TrashIcon,
+} from '../../ui';
+import { AddCityWindow } from './AddCityWindow';
 
-export function WorldClockPage() {
+export interface WorldClockPageProps {
+  readonly controller: WorldClockController;
+}
+
+function formatDayDiffLabel(dayDifference: -1 | 0 | 1): string | null {
+  if (dayDifference === 1) {
+    return 'Tomorrow';
+  }
+  if (dayDifference === -1) {
+    return 'Yesterday';
+  }
+  return null;
+}
+
+export function WorldClockPage({ controller }: WorldClockPageProps) {
+  const view = useSyncExternalStore(
+    controller.subscribe,
+    controller.getSnapshot,
+  );
+  const [addWindowOpen, setAddWindowOpen] = useState(false);
+
+  const existingCityIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of view.state.items) {
+      if (item.cityId !== null) {
+        ids.add(item.cityId);
+      }
+    }
+    return ids;
+  }, [view.state.items]);
+
   return (
     <section
       aria-labelledby="world-clock-heading"
@@ -8,67 +48,111 @@ export function WorldClockPage() {
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2.5">
-            <h1 id="world-clock-heading" className="md-headline-medium m-0">
-              World Clock
-            </h1>
-            <Chip variant="primary" icon={<GlobeIcon size={14} />}>
-              Stage 1 Shell
-            </Chip>
-          </div>
+          <h1 id="world-clock-heading" className="md-headline-medium m-0">
+            World Clock
+          </h1>
           <p
-            className="md-body-large m-0"
+            className="md-body-medium m-0"
             style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
           >
-            Compare local time and world cities in an adaptive Material Design 3 card grid.
+            Local timezone: {view.localTimeZone}
           </p>
         </div>
 
         <Button
           variant="filled"
-          size="lg"
-          leadingIcon={<PlusIcon size={20} />}
-          disabled
-          title="City picker window will be enabled in the World Clock stage"
+          size="xl"
+          leadingIcon={<PlusIcon size={22} />}
+          onClick={() => {
+            setAddWindowOpen(true);
+          }}
         >
           Add City
         </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card variant="elevated" padding="lg" className="flex flex-col justify-between gap-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="md-title-medium">Current · Local Time</span>
-            <Chip variant="primary">Local</Chip>
-          </div>
-          <div className="md-display-large md-tabular-nums">--:--</div>
-          <p
-            className="md-body-medium m-0"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-          >
-            Live local clock and IANA timezone sync will appear here.
-          </p>
-        </Card>
+        {view.snapshots.map((snap) => {
+          const { item } = snap;
+          const dayDiffLabel = formatDayDiffLabel(snap.dayDifference);
+          const headingText = item.isCurrentLocal
+            ? 'Current'
+            : item.country.length > 0
+              ? `${item.label}, ${item.country}`
+              : item.label;
 
-        <Card variant="filled" padding="lg" className="flex flex-col justify-between gap-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="md-title-medium">City · Country</span>
-            <Chip>UTC +0</Chip>
-          </div>
-          <div
-            className="md-display-large md-tabular-nums"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-          >
-            --:--
-          </div>
-          <p
-            className="md-body-medium m-0"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-          >
-            Popular and searchable world cities will populate this responsive grid.
-          </p>
-        </Card>
+          return (
+            <Card
+              key={item.id}
+              variant={item.isCurrentLocal ? 'elevated' : 'filled'}
+              padding="lg"
+              interactive
+              className="flex flex-col justify-between gap-6"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="md-title-large m-0 truncate">
+                      {headingText}
+                    </h2>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Chip variant={item.isCurrentLocal ? 'primary' : 'surface'}>
+                      {snap.utcOffsetLabel}
+                    </Chip>
+                    {dayDiffLabel !== null && (
+                      <Chip variant="tertiary">{dayDiffLabel}</Chip>
+                    )}
+                  </div>
+                </div>
+
+                {!item.isCurrentLocal && (
+                  <IconButton
+                    icon={<TrashIcon size={18} />}
+                    label={`Remove ${item.label}`}
+                    variant="standard"
+                    size="sm"
+                    onClick={() => {
+                      controller.removeClock(item.id);
+                    }}
+                  />
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="md-display-large md-tabular-nums">
+                    {snap.formattedTime}
+                  </span>
+                  <span
+                    className="md-title-large md-tabular-nums"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  >
+                    :{snap.formattedSeconds}
+                  </span>
+                </div>
+                <span
+                  className="md-body-medium"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  {snap.formattedDate}
+                </span>
+              </div>
+            </Card>
+          );
+        })}
       </div>
+
+      <AddCityWindow
+        open={addWindowOpen}
+        onClose={() => {
+          setAddWindowOpen(false);
+        }}
+        existingCityIds={existingCityIds}
+        onSelectCity={(city) => {
+          controller.addCity(city);
+        }}
+      />
     </section>
   );
 }
