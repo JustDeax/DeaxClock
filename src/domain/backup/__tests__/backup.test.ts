@@ -66,7 +66,7 @@ describe('domain/backup', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.value.settings.paletteId).toBe('teal');
-      expect(parsed.value.worldClocks).toHaveLength(3);
+      expect(parsed.value.worldClocks).toHaveLength(1);
       expect(parsed.value.alarms[0]?.id).toBe('morning');
       expect(parsed.value.sessions[0]?.tag).toBe('deep-work');
       expect(parsed.value.activeStates?.timer?.status).toBe('running');

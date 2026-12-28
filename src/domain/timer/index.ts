@@ -1,5 +1,6 @@
 export type { SavedTimer, TimerDurationInput, TimerStatus } from './types';
 export {
+  DEFAULT_SAVED_TIMERS,
   DEFAULT_TIMER_DURATION_MS,
   MAX_TIMER_DURATION_MS,
   MAX_TIMER_HOURS,

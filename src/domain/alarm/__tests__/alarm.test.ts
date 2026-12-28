@@ -71,7 +71,7 @@ describe('domain/alarm', () => {
     const check = reduceAlarms(state, { type: 'CHECK_TRIGGERS' }, clock.now());
 
     expect(check.triggeredAlarms).toHaveLength(2);
-    expect(check.state.ringingAlarmId).toBe('daily'); // sorted alphabetically for equal HH:mm
+    expect(check.state.ringingAlarmId).toBe('one-shot'); // preserves insertion order
 
     const oneShot = check.state.items.find((a) => a.id === 'one-shot');
     const daily = check.state.items.find((a) => a.id === 'daily');
@@ -92,8 +92,74 @@ describe('domain/alarm', () => {
       clock.now(),
     ).state;
     expect(snoozed.ringingAlarmId).toBeNull();
-    const snoozedDaily = snoozed.items.find((a) => a.id === 'daily');
-    expect(snoozedDaily?.nextTriggerAtMs).toBe(clock.now() + 10 * MS_PER_MINUTE);
+    const snoozedOneShot = snoozed.items.find((a) => a.id === 'one-shot');
+    expect(snoozedOneShot?.status).toBe('once');
+    expect(snoozedOneShot?.nextTriggerAtMs).toBe(clock.now() + 10 * MS_PER_MINUTE);
+  });
+
+  it('preserves manual alarm order across add, REORDER_ALARMS, edit, and validateAlarmState', () => {
+    const clock = new FakeTimeProvider(new Date(2026, 11, 27, 9, 0, 0, 0).getTime());
+    let state = createInitialAlarmState();
+
+    // Add out of chronological order -> appends in insertion order (no forced sort)
+    state = reduceAlarms(
+      state,
+      { type: 'ADD_ALARM', id: 'evening', hours: 21, minutes: 30, status: 'once' },
+      clock.now(),
+    ).state;
+    state = reduceAlarms(
+      state,
+      { type: 'ADD_ALARM', id: 'morning', hours: 6, minutes: 15, status: 'always' },
+      clock.now(),
+    ).state;
+    state = reduceAlarms(
+      state,
+      { type: 'ADD_ALARM', id: 'noon', hours: 12, minutes: 0, status: 'off' },
+      clock.now(),
+    ).state;
+    expect(state.items.map((a) => a.id)).toEqual(['evening', 'morning', 'noon']);
+
+    // Manual reorder via REORDER_ALARMS (with unknown & omitted IDs handled safely)
+    const reordered = reduceAlarms(
+      state,
+      { type: 'REORDER_ALARMS', orderedIds: ['noon', 'non-existent', 'evening'] },
+      clock.now(),
+    ).state;
+    expect(reordered.items.map((a) => a.id)).toEqual(['noon', 'evening', 'morning']);
+
+    // No-op reorder returns exact same state reference
+    const same = reduceAlarms(
+      reordered,
+      { type: 'REORDER_ALARMS', orderedIds: ['noon', 'evening', 'morning'] },
+      clock.now(),
+    ).state;
+    expect(same).toBe(reordered);
+
+    // Updating an alarm's time must NOT re-sort and erase manual order
+    const edited = reduceAlarms(
+      reordered,
+      { type: 'UPDATE_ALARM', id: 'evening', hours: 5, minutes: 0, label: 'Early' },
+      clock.now(),
+    ).state;
+    expect(edited.items.map((a) => a.id)).toEqual(['noon', 'evening', 'morning']);
+    expect(edited.items[1]?.hours).toBe(5);
+
+    // Restoring through validateAlarmState and createInitialAlarmState preserves manual order
+    const validated = validateAlarmState(JSON.parse(JSON.stringify(edited)));
+    expect(validated.ok).toBe(true);
+    if (validated.ok) {
+      expect(validated.value.items.map((a) => a.id)).toEqual([
+        'noon',
+        'evening',
+        'morning',
+      ]);
+      const recreated = createInitialAlarmState(validated.value.items);
+      expect(recreated.items.map((a) => a.id)).toEqual([
+        'noon',
+        'evening',
+        'morning',
+      ]);
+    }
   });
 
   it('cycles status off -> once -> always -> off and validates serialized state', () => {

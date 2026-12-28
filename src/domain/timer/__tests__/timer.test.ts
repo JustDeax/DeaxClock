@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MS_PER_MINUTE, MS_PER_SECOND, parseJsonSafe } from '../../shared';
 import { FakeTimeProvider } from '../../shared/__tests__/fake-time-provider';
 import {
+  DEFAULT_SAVED_TIMERS,
   createInitialTimerState,
   getTimerRemainingMs,
   getTimerSnapshot,
@@ -103,7 +104,7 @@ describe('domain/timer', () => {
 
   it('manages saved timers (add, rename, start, delete) cleanly', () => {
     const clock = new FakeTimeProvider(1_700_200_000_000);
-    let state = createInitialTimerState(3 * MS_PER_MINUTE);
+    let state = createInitialTimerState(3 * MS_PER_MINUTE, []);
 
     state = reduceTimer(
       state,
@@ -138,6 +139,55 @@ describe('domain/timer', () => {
       clock.now(),
     ).state;
     expect(deleted.savedTimers).toHaveLength(0);
+  });
+
+  it('initializes with DEFAULT_SAVED_TIMERS and supports REORDER_SAVED_TIMERS', () => {
+    const clock = new FakeTimeProvider(1_700_250_000_000);
+    const initial = createInitialTimerState();
+
+    expect(initial.savedTimers).toEqual(DEFAULT_SAVED_TIMERS);
+    expect(initial.savedTimers).toHaveLength(3);
+    expect(initial.savedTimers.every((preset) => preset.createdAt === 0)).toBe(true);
+    expect(validateTimerState(initial).ok).toBe(true);
+
+    const [first, second, third] = initial.savedTimers;
+    expect(first && second && third).toBeTruthy();
+    if (!first || !second || !third) {
+      return;
+    }
+
+    // Reorder with partial + unknown + duplicate IDs; omitted IDs stay at the end
+    const reordered = reduceTimer(
+      initial,
+      {
+        type: 'REORDER_SAVED_TIMERS',
+        orderedIds: [third.id, 'missing-id', first.id, third.id],
+      },
+      clock.now(),
+    ).state;
+
+    expect(reordered.savedTimers.map((t) => t.id)).toEqual([
+      third.id,
+      first.id,
+      second.id,
+    ]);
+    // Original state remains untouched
+    expect(initial.savedTimers.map((t) => t.id)).toEqual([
+      first.id,
+      second.id,
+      third.id,
+    ]);
+
+    // No-op reorder returns exact same state reference
+    const same = reduceTimer(
+      reordered,
+      {
+        type: 'REORDER_SAVED_TIMERS',
+        orderedIds: [third.id, first.id, second.id],
+      },
+      clock.now(),
+    ).state;
+    expect(same).toBe(reordered);
   });
 
   it('rejects invalid timer states during validation', () => {

@@ -54,6 +54,7 @@ export interface AlarmController extends ExternalStore<AlarmViewState> {
     readonly status?: AlarmStatus;
   }): void;
   deleteAlarm(id: string): void;
+  reorderAlarms(orderedIds: readonly string[]): void;
   setAlarmStatus(id: string, status: AlarmStatus): void;
   cycleAlarmStatus(id: string): void;
   dismissRinging(): void;
@@ -217,6 +218,10 @@ export function createAlarmController(
         onStopAlertAudio?.();
       }
       dispatch({ type: 'DELETE_ALARM', id });
+    },
+
+    reorderAlarms(orderedIds: readonly string[]): void {
+      dispatch({ type: 'REORDER_ALARMS', orderedIds });
     },
 
     setAlarmStatus(id: string, status: AlarmStatus): void {

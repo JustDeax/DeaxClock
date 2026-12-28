@@ -11,7 +11,6 @@ import {
   type TimestampMs,
   type ValidationError,
 } from '../shared';
-import { getPopularCities } from './cities';
 import type { CityDefinition, WorldClockItem } from './types';
 
 export const CURRENT_CLOCK_ID = 'current-local' as const;
@@ -189,9 +188,6 @@ export function createInitialWorldClockState(
   localTimeZone: string,
 ): WorldClockState {
   const safeLocalTz = isValidTimeZone(localTimeZone) ? localTimeZone : 'UTC';
-  const defaultPopular = getPopularCities()
-    .filter((city) => city.timeZone !== safeLocalTz)
-    .slice(0, 2);
 
   const items: WorldClockItem[] = [
     {
@@ -203,15 +199,6 @@ export function createInitialWorldClockState(
       isCurrentLocal: true,
       order: 0,
     },
-    ...defaultPopular.map((city, idx) => ({
-      id: `city-${city.id}`,
-      cityId: city.id,
-      label: city.city,
-      country: city.country,
-      timeZone: city.timeZone,
-      isCurrentLocal: false,
-      order: idx + 1,
-    })),
   ];
 
   return {
@@ -264,26 +251,40 @@ export function reduceWorldClock(
     }
 
     case 'REORDER_CLOCKS': {
-      const byId = new Map<string, WorldClockItem>();
-      for (const item of state.items) {
-        byId.set(item.id, item);
-      }
+      const pinnedLocal: WorldClockItem[] = [];
+      const movableById = new Map<string, WorldClockItem>();
 
-      const reordered: WorldClockItem[] = [];
-      for (const id of action.orderedIds) {
-        const found = byId.get(id);
-        if (found !== undefined) {
-          reordered.push(found);
-          byId.delete(id);
+      for (const item of state.items) {
+        if (item.isCurrentLocal || item.id === CURRENT_CLOCK_ID) {
+          pinnedLocal.push(item);
+        } else {
+          movableById.set(item.id, item);
         }
       }
-      for (const remaining of byId.values()) {
-        reordered.push(remaining);
+
+      const reorderedMovable: WorldClockItem[] = [];
+      for (const id of action.orderedIds) {
+        const found = movableById.get(id);
+        if (found !== undefined) {
+          reorderedMovable.push(found);
+          movableById.delete(id);
+        }
+      }
+      for (const remaining of movableById.values()) {
+        reorderedMovable.push(remaining);
+      }
+
+      const nextRaw = [...pinnedLocal, ...reorderedMovable];
+      const unchanged =
+        nextRaw.length === state.items.length &&
+        nextRaw.every((item, idx) => item.id === state.items[idx]?.id);
+      if (unchanged) {
+        return state;
       }
 
       return {
         ...state,
-        items: normalizeOrder(reordered),
+        items: normalizeOrder(nextRaw),
       };
     }
 

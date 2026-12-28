@@ -25,6 +25,12 @@ export const PALETTE_DESCRIPTORS: readonly PaletteDescriptor[] = [
   { id: 'rose', label: 'Rose', primary: '#C9684A', container: '#FFDBCE', surface: '#FFF8F6' },
   { id: 'amber', label: 'Amber', primary: '#C9901E', container: '#FFDF9E', surface: '#FFF8F1' },
   { id: 'violet', label: 'Violet', primary: '#A86499', container: '#FFD7F3', surface: '#FFF7FA' },
+  { id: 'ocean', label: 'Ocean', primary: '#2485C7', container: '#CCE5FF', surface: '#F7F9FF' },
+  { id: 'emerald', label: 'Emerald', primary: '#1C9A6E', container: '#89F8C7', surface: '#F4FBF6' },
+  { id: 'coral', label: 'Coral', primary: '#E66445', container: '#FFDBD1', surface: '#FFF8F6' },
+  { id: 'crimson', label: 'Crimson', primary: '#D14767', container: '#FFD9DF', surface: '#FFF8F8' },
+  { id: 'lavender', label: 'Lavender', primary: '#836FE0', container: '#E6DEFF', surface: '#FAF8FF' },
+  { id: 'slate', label: 'Slate', primary: '#617B91', container: '#C9E6FF', surface: '#F7F9FB' },
 ];
 
 export interface ColorSchemeWindowProps {

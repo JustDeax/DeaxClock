@@ -25,6 +25,12 @@ export const PALETTE_IDS = [
   'rose',
   'amber',
   'violet',
+  'ocean',
+  'emerald',
+  'coral',
+  'crimson',
+  'lavender',
+  'slate',
 ] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 

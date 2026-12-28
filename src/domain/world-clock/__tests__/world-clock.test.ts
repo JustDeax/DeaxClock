@@ -12,16 +12,15 @@ import {
 } from '../index';
 
 describe('domain/world-clock', () => {
-  it('initializes with Current local clock and two distinct popular cities', () => {
+  it('initializes with only the Current local clock and no default extra cities', () => {
     const clock = new FakeTimeProvider(Date.UTC(2026, 11, 27, 12, 0, 0), 'Europe/London');
     const state = createInitialWorldClockState(clock.getLocalTimeZone());
 
-    expect(state.items).toHaveLength(3);
+    expect(state.items).toHaveLength(1);
     expect(state.items[0]?.id).toBe(CURRENT_CLOCK_ID);
     expect(state.items[0]?.label).toBe('Current');
     expect(state.items[0]?.isCurrentLocal).toBe(true);
-    // Should not duplicate Europe/London among default popular cities
-    expect(state.items.slice(1).every((item) => item.timeZone !== 'Europe/London')).toBe(true);
+    expect(state.items[0]?.order).toBe(0);
   });
 
   it('computes accurate time, UTC offset (including half-hour zones), and day difference', () => {
@@ -92,7 +91,7 @@ describe('domain/world-clock', () => {
 
     const added = reduceWorldClock(initial, { type: 'ADD_CITY', city: seoul });
     expect(added.items).toHaveLength(initial.items.length + 1);
-    expect(initial.items).toHaveLength(3); // original untouched
+    expect(initial.items).toHaveLength(1); // original untouched
 
     // Adding duplicate city is a no-op
     const deduped = reduceWorldClock(added, { type: 'ADD_CITY', city: seoul });
@@ -110,8 +109,43 @@ describe('domain/world-clock', () => {
       type: 'REMOVE_CLOCK',
       id: 'city-seoul',
     });
-    expect(removed.items).toHaveLength(3);
-    expect(removed.items.map((i) => i.order)).toEqual([0, 1, 2]);
+    expect(removed.items).toHaveLength(1);
+    expect(removed.items.map((i) => i.order)).toEqual([0]);
+  });
+
+  it('reorders world clocks while always keeping CURRENT_CLOCK_ID pinned first', () => {
+    const tokyo = findCityById('tokyo');
+    const seoul = findCityById('seoul');
+    const newYork = findCityById('new-york');
+    expect(tokyo && seoul && newYork).toBeTruthy();
+    if (!tokyo || !seoul || !newYork) {
+      return;
+    }
+
+    let state = createInitialWorldClockState('UTC');
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: tokyo });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: seoul });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: newYork });
+
+    // Even when CURRENT_CLOCK_ID is placed later or omitted, it stays pinned at index 0
+    const reordered = reduceWorldClock(state, {
+      type: 'REORDER_CLOCKS',
+      orderedIds: ['city-new-york', CURRENT_CLOCK_ID, 'city-tokyo'],
+    });
+    expect(reordered.items.map((item) => item.id)).toEqual([
+      CURRENT_CLOCK_ID,
+      'city-new-york',
+      'city-tokyo',
+      'city-seoul',
+    ]);
+    expect(reordered.items.map((item) => item.order)).toEqual([0, 1, 2, 3]);
+
+    // No-op reorder returns exact same state reference
+    const same = reduceWorldClock(reordered, {
+      type: 'REORDER_CLOCKS',
+      orderedIds: ['city-new-york', 'city-tokyo', 'city-seoul'],
+    });
+    expect(same).toBe(reordered);
   });
 
   it('validates serialized world clock state and rejects invalid timezones', () => {

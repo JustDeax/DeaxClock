@@ -14,6 +14,7 @@ export {
   FlagIcon,
   FlameIcon,
   GlobeIcon,
+  GripIcon,
   HourglassIcon,
   ImageIcon,
   MonitorIcon,
@@ -82,3 +83,4 @@ export {
 } from './CircularProgress';
 export { Chip, type ChipProps, type ChipVariant } from './Chip';
 export { SearchInput, type SearchInputProps } from './SearchInput';
+export { DragHandle, type DragHandleProps } from './DragHandle';

@@ -51,6 +51,7 @@ export interface TimerController extends ExternalStore<TimerViewState> {
   renameSavedTimer(id: string, name: string): void;
   deleteSavedTimer(id: string): void;
   startSavedTimer(id: string): void;
+  reorderSavedTimers(orderedIds: readonly string[]): void;
   syncNow(): void;
   restoreState(nextState: TimerState): void;
   restoreSavedTimers(savedTimers: readonly SavedTimer[]): void;
@@ -234,6 +235,10 @@ export function createTimerController(
     startSavedTimer(id: string): void {
       onUserAudioInteraction?.();
       dispatch({ type: 'START_SAVED_TIMER', id });
+    },
+
+    reorderSavedTimers(orderedIds: readonly string[]): void {
+      dispatch({ type: 'REORDER_SAVED_TIMERS', orderedIds });
     },
 
     syncNow(): void {

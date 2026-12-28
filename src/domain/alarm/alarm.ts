@@ -57,6 +57,7 @@ export type AlarmAction =
       readonly status?: AlarmStatus;
     }
   | { readonly type: 'DELETE_ALARM'; readonly id: string }
+  | { readonly type: 'REORDER_ALARMS'; readonly orderedIds: readonly string[] }
   | {
       readonly type: 'SET_ALARM_STATUS';
       readonly id: string;
@@ -79,7 +80,7 @@ export function createInitialAlarmState(
 ): AlarmState {
   return {
     schemaVersion: SCHEMA_VERSION,
-    items: sortAlarms(items),
+    items: [...items],
     ringingAlarmId: null,
   };
 }
@@ -214,7 +215,7 @@ export function reduceAlarms(
       return {
         state: {
           ...state,
-          items: sortAlarms([...withoutDuplicate, newAlarm]),
+          items: [...withoutDuplicate, newAlarm],
         },
         triggeredAlarms: [],
       };
@@ -260,7 +261,7 @@ export function reduceAlarms(
       return {
         state: {
           ...state,
-          items: sortAlarms(updated),
+          items: updated,
         },
         triggeredAlarms: [],
       };
@@ -277,6 +278,40 @@ export function reduceAlarms(
           items: filtered,
           ringingAlarmId:
             state.ringingAlarmId === action.id ? null : state.ringingAlarmId,
+        },
+        triggeredAlarms: [],
+      };
+    }
+
+    case 'REORDER_ALARMS': {
+      const byId = new Map<string, AlarmItem>();
+      for (const alarm of state.items) {
+        byId.set(alarm.id, alarm);
+      }
+
+      const reordered: AlarmItem[] = [];
+      for (const id of action.orderedIds) {
+        const found = byId.get(id);
+        if (found !== undefined) {
+          reordered.push(found);
+          byId.delete(id);
+        }
+      }
+      for (const remaining of byId.values()) {
+        reordered.push(remaining);
+      }
+
+      const unchanged =
+        reordered.length === state.items.length &&
+        reordered.every((item, idx) => item.id === state.items[idx]?.id);
+      if (unchanged) {
+        return { state, triggeredAlarms: [] };
+      }
+
+      return {
+        state: {
+          ...state,
+          items: reordered,
         },
         triggeredAlarms: [],
       };
@@ -573,7 +608,7 @@ export function validateAlarmState(
 
   return ok({
     schemaVersion: SCHEMA_VERSION,
-    items: sortAlarms(items),
+    items,
     ringingAlarmId: ringingAlarmId ?? null,
   });
 }

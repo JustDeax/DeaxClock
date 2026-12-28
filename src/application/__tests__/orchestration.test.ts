@@ -331,7 +331,11 @@ describe('application orchestration & independence', () => {
     expect(
       app.worldClock.getSnapshot().state.items.some((i) => i.cityId === 'seoul'),
     ).toBe(true);
-    expect(app.timer.getSnapshot().state.savedTimers[0]?.name).toBe('Pour Over');
+    expect(
+      app.timer
+        .getSnapshot()
+        .state.savedTimers.some((t) => t.id === 'coffee' && t.name === 'Pour Over'),
+    ).toBe(true);
     expect(app.alarm.getSnapshot().state.items[0]?.id).toBe('wake');
     expect(app.statistics.getSnapshot().sessions).toHaveLength(1);
     expect(app.statistics.getSnapshot().summary.byTag[0]?.tag).toBe('writing');
@@ -401,6 +405,49 @@ describe('application orchestration & independence', () => {
 
     app.alertService.dismissAlert();
     expect(app.alertService.getSnapshot().activeAlert).toBeNull();
+
+    app.dispose();
+  });
+
+  it('persists manual reorder order for World Clock, Saved Timers, and Alarms', () => {
+    const startMs = new Date(2026, 11, 27, 9, 0, 0, 0).getTime();
+    const app = buildTestApp(startMs);
+
+    // World Clock: starts with only local clock; added cities reorder cleanly while keeping local pinned
+    expect(app.worldClock.getSnapshot().state.items).toHaveLength(1);
+    const tokyo = findCityById('tokyo');
+    const london = findCityById('london');
+    expect(tokyo && london).toBeTruthy();
+    if (tokyo && london) {
+      app.worldClock.addCity(tokyo);
+      app.worldClock.addCity(london);
+      app.worldClock.reorderClocks(['city-london', 'city-tokyo']);
+      expect(app.worldClock.getSnapshot().state.items.map((i) => i.id)).toEqual([
+        'current-local',
+        'city-london',
+        'city-tokyo',
+      ]);
+    }
+
+    // Timer: starts with 3 default saved timers and persists reorder
+    const initialSavedIds = app.timer
+      .getSnapshot()
+      .state.savedTimers.map((t) => t.id);
+    expect(initialSavedIds).toHaveLength(3);
+    const reversedSavedIds = [...initialSavedIds].reverse();
+    app.timer.reorderSavedTimers(reversedSavedIds);
+    expect(app.timer.getSnapshot().state.savedTimers.map((t) => t.id)).toEqual(
+      reversedSavedIds,
+    );
+
+    // Alarms: preserves insertion order and persists manual reorder
+    app.alarm.addAlarm({ id: 'a-late', hours: 22, minutes: 0, status: 'off' });
+    app.alarm.addAlarm({ id: 'a-early', hours: 6, minutes: 30, status: 'once' });
+    app.alarm.reorderAlarms(['a-early', 'a-late']);
+    expect(app.alarm.getSnapshot().state.items.map((a) => a.id)).toEqual([
+      'a-early',
+      'a-late',
+    ]);
 
     app.dispose();
   });

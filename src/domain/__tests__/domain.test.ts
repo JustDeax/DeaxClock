@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_APP_SETTINGS,
+  PALETTE_IDS,
   SCHEMA_VERSION,
   clampInteger,
   err,
   isDockPosition,
   isErr,
   isOk,
+  isPaletteId,
   isPanelId,
   isTabId,
   mapResult,
@@ -103,6 +105,44 @@ describe('domain/settings', () => {
 
     const invalidRoot = validateAppSettings('not-an-object');
     expect(invalidRoot.ok).toBe(false);
+  });
+
+  it('supports all 12 M3 palette IDs and falls back safely on unknown palette IDs', () => {
+    expect(PALETTE_IDS).toHaveLength(12);
+    const expectedNewPalettes = [
+      'ocean',
+      'emerald',
+      'coral',
+      'crimson',
+      'lavender',
+      'slate',
+    ] as const;
+
+    for (const paletteId of PALETTE_IDS) {
+      expect(isPaletteId(paletteId)).toBe(true);
+      const res = validateAppSettings({
+        schemaVersion: SCHEMA_VERSION,
+        paletteId,
+      });
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.value.paletteId).toBe(paletteId);
+      }
+    }
+
+    for (const nextPalette of expectedNewPalettes) {
+      expect(PALETTE_IDS).toContain(nextPalette);
+    }
+
+    expect(isPaletteId('neon-unknown')).toBe(false);
+    const fallback = validateAppSettings({
+      schemaVersion: SCHEMA_VERSION,
+      paletteId: 'neon-unknown',
+    });
+    expect(fallback.ok).toBe(true);
+    if (fallback.ok) {
+      expect(fallback.value.paletteId).toBe(DEFAULT_APP_SETTINGS.paletteId);
+    }
   });
 });
 

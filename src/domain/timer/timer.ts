@@ -30,6 +30,27 @@ export const MAX_TIMER_DURATION_MS = durationPartsToMs({
 });
 export const DEFAULT_TIMER_DURATION_MS = 15 * MS_PER_MINUTE;
 
+export const DEFAULT_SAVED_TIMERS: readonly SavedTimer[] = [
+  {
+    id: 'default-quick-break',
+    name: 'Quick Break',
+    durationMs: 5 * MS_PER_MINUTE,
+    createdAt: 0,
+  },
+  {
+    id: 'default-focus-sprint',
+    name: 'Focus Sprint',
+    durationMs: 15 * MS_PER_MINUTE,
+    createdAt: 0,
+  },
+  {
+    id: 'default-deep-work',
+    name: 'Deep Work',
+    durationMs: 30 * MS_PER_MINUTE,
+    createdAt: 0,
+  },
+];
+
 const TIMER_STATUSES: readonly TimerStatus[] = [
   'idle',
   'running',
@@ -91,7 +112,8 @@ export type TimerAction =
       readonly name: string;
     }
   | { readonly type: 'DELETE_SAVED_TIMER'; readonly id: string }
-  | { readonly type: 'START_SAVED_TIMER'; readonly id: string };
+  | { readonly type: 'START_SAVED_TIMER'; readonly id: string }
+  | { readonly type: 'REORDER_SAVED_TIMERS'; readonly orderedIds: readonly string[] };
 
 export function clampTimerDurationMs(durationMs: DurationMs): DurationMs {
   return clampInteger(durationMs, 0, MAX_TIMER_DURATION_MS);
@@ -109,7 +131,7 @@ export function normalizeTimerDurationParts(
 
 export function createInitialTimerState(
   initialDurationMs: DurationMs = DEFAULT_TIMER_DURATION_MS,
-  savedTimers: readonly SavedTimer[] = [],
+  savedTimers: readonly SavedTimer[] = DEFAULT_SAVED_TIMERS,
 ): TimerState {
   const safeDuration = clampTimerDurationMs(initialDurationMs);
   return {
@@ -122,7 +144,7 @@ export function createInitialTimerState(
     completedAtMs: null,
     activeSavedTimerId: null,
     activeLabel: null,
-    savedTimers,
+    savedTimers: [...savedTimers],
   };
 }
 
@@ -459,6 +481,40 @@ export function reduceTimer(
           completedAtMs: null,
           activeSavedTimerId: found.id,
           activeLabel: found.name,
+        },
+        justFinished: false,
+      };
+    }
+
+    case 'REORDER_SAVED_TIMERS': {
+      const byId = new Map<string, SavedTimer>();
+      for (const timer of state.savedTimers) {
+        byId.set(timer.id, timer);
+      }
+
+      const reordered: SavedTimer[] = [];
+      for (const id of action.orderedIds) {
+        const found = byId.get(id);
+        if (found !== undefined) {
+          reordered.push(found);
+          byId.delete(id);
+        }
+      }
+      for (const remaining of byId.values()) {
+        reordered.push(remaining);
+      }
+
+      const unchanged =
+        reordered.length === state.savedTimers.length &&
+        reordered.every((item, idx) => item.id === state.savedTimers[idx]?.id);
+      if (unchanged) {
+        return { state, justFinished: false };
+      }
+
+      return {
+        state: {
+          ...state,
+          savedTimers: reordered,
         },
         justFinished: false,
       };
