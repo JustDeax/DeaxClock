@@ -33,13 +33,7 @@ function CityRow({ city, alreadyAdded, onSelect }: CityRowProps) {
       onClick={() => {
         onSelect(city);
       }}
-      className="md-state-layer flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60"
-      style={{
-        backgroundColor: alreadyAdded
-          ? 'var(--md-sys-color-surface-container-highest)'
-          : 'var(--md-sys-color-surface-container-low)',
-        color: 'var(--md-sys-color-on-surface)',
-      }}
+      className="md-setting-row md-setting-row--interactive disabled:cursor-default disabled:opacity-60"
     >
       <div className="min-w-0">
         <div className="md-title-medium truncate">{city.city}</div>
@@ -113,28 +107,25 @@ export function AddCityWindow({
         />
 
         {!hasResults ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center">
-            <span style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
+          <div className="md-empty-state py-10">
+            <div className="md-empty-state-icon">
               <GlobeIcon size={28} />
-            </span>
-            <p className="md-title-medium m-0">No matching cities</p>
+            </div>
             <p
-              className="md-body-medium m-0"
-              style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+              className="md-title-medium m-0"
+              style={{ color: 'var(--md-sys-color-on-surface)' }}
             >
+              No matching cities
+            </p>
+            <p className="md-body-small m-0">
               Try searching by city name, country, or IANA timezone.
             </p>
           </div>
         ) : (
           <div className="flex flex-col gap-5">
             {popular.length > 0 && (
-              <section aria-label="Popular cities" className="flex flex-col gap-2">
-                <span
-                  className="md-label-medium uppercase px-1"
-                  style={{ color: 'var(--md-sys-color-primary)' }}
-                >
-                  Popular Cities
-                </span>
+              <section aria-label="Popular cities" className="md-settings-section">
+                <h3 className="md-settings-section-title">Popular Cities</h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {popular.map((city) => (
                     <CityRow
@@ -148,16 +139,11 @@ export function AddCityWindow({
               </section>
             )}
 
-            {popular.length > 0 && all.length > 0 && <hr className="md-divider" />}
-
             {all.length > 0 && (
-              <section aria-label="All cities" className="flex flex-col gap-2">
-                <span
-                  className="md-label-medium uppercase px-1"
-                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                >
+              <section aria-label="All cities" className="md-settings-section">
+                <h3 className="md-settings-section-title">
                   All Cities ({all.length})
-                </span>
+                </h3>
                 <div className="flex flex-col gap-2">
                   {all.map((city) => (
                     <CityRow

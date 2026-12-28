@@ -23,23 +23,18 @@ export function Switch({
   const labelId = `${controlId}-label`;
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-0.5 min-w-0">
+    <div className="flex w-full items-center justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <label
           id={labelId}
           htmlFor={controlId}
-          className="md-title-medium cursor-pointer select-none"
+          className="md-setting-name cursor-pointer select-none"
           style={{ color: 'var(--md-sys-color-on-surface)' }}
         >
           {label}
         </label>
         {description !== undefined && (
-          <span
-            className="md-body-medium"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-          >
-            {description}
-          </span>
+          <span className="md-setting-desc">{description}</span>
         )}
       </div>
 

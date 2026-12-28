@@ -6,9 +6,6 @@ import {
 } from '../../application';
 import {
   Button,
-  Card,
-  CheckIcon,
-  Chip,
   ImageIcon,
   ModalWindow,
 } from '../../ui';
@@ -22,12 +19,12 @@ export interface PaletteDescriptor {
 }
 
 export const PALETTE_DESCRIPTORS: readonly PaletteDescriptor[] = [
-  { id: 'indigo', label: 'Indigo', primary: '#4355B9', container: '#DEE0FF', surface: '#F5F2FA' },
-  { id: 'teal', label: 'Teal', primary: '#006A6A', container: '#9CF1F0', surface: '#EFF5F4' },
-  { id: 'sage', label: 'Sage', primary: '#3A693B', container: '#BBF0B6', surface: '#F1F5EC' },
-  { id: 'rose', label: 'Rose', primary: '#984061', container: '#FFD9E2', surface: '#FDF0F2' },
-  { id: 'amber', label: 'Amber', primary: '#855400', container: '#FFDDB5', surface: '#FCF2E7' },
-  { id: 'violet', label: 'Violet', primary: '#6750A4', container: '#EADDFF', surface: '#F7F2FA' },
+  { id: 'indigo', label: 'Indigo', primary: '#5A73C8', container: '#DBE1FF', surface: '#F9F9FF' },
+  { id: 'teal', label: 'Teal', primary: '#168F8E', container: '#9CF1F0', surface: '#F4FBFA' },
+  { id: 'sage', label: 'Sage', primary: '#5C9452', container: '#C2F0B4', surface: '#F7FBF2' },
+  { id: 'rose', label: 'Rose', primary: '#C9684A', container: '#FFDBCE', surface: '#FFF8F6' },
+  { id: 'amber', label: 'Amber', primary: '#C9901E', container: '#FFDF9E', surface: '#FFF8F1' },
+  { id: 'violet', label: 'Violet', primary: '#A86499', container: '#FFD7F3', surface: '#FFF7FA' },
 ];
 
 export interface ColorSchemeWindowProps {
@@ -53,7 +50,7 @@ export function ColorSchemeWindow({
     PALETTE_DESCRIPTORS.find((p) => p.id === activePaletteId) ??
     PALETTE_DESCRIPTORS[0];
   const [hexDraft, setHexDraft] = useState(
-    customAccentHex ?? activePalette?.primary ?? '#4355B9',
+    customAccentHex ?? activePalette?.primary ?? '#5A73C8',
   );
   const [imageStatus, setImageStatus] = useState<{
     readonly kind: 'idle' | 'loading' | 'success' | 'error';
@@ -66,7 +63,7 @@ export function ColorSchemeWindow({
     if (!open) {
       return;
     }
-    setHexDraft(customAccentHex ?? activePalette?.primary ?? '#4355B9');
+    setHexDraft(customAccentHex ?? activePalette?.primary ?? '#5A73C8');
     setImageStatus({ kind: 'idle', message: '' });
   }, [open, customAccentHex, activePalette]);
 
@@ -96,7 +93,6 @@ export function ColorSchemeWindow({
       open={open}
       onClose={onClose}
       title="Color Scheme"
-      subtitle="Pick a custom color, extract from an image, or choose a Material Design 3 palette"
       size="md"
       footer={
         <Button variant="filled" size="md" onClick={onClose}>
@@ -105,30 +101,68 @@ export function ColorSchemeWindow({
       }
     >
       <div className="flex flex-col gap-6">
-        {/* Color Selector | Color import from image */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {/* Custom Color Selector */}
-          <Card variant="filled" padding="sm" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="md-title-small">Color Selector</span>
-              {customAccentHex !== null && (
-                <Chip variant="primary">Custom</Chip>
-              )}
+        {/* Built-in Expressive Palettes */}
+        <section className="md-settings-section" aria-label="Built-in palettes">
+          <h3 className="md-settings-section-title">Material 3 Palettes</h3>
+          <div
+            role="radiogroup"
+            aria-label="Material Design 3 color palettes"
+            className="md-theme-swatches"
+          >
+            {PALETTE_DESCRIPTORS.map((palette) => {
+              const selected =
+                customAccentHex === null && activePaletteId === palette.id;
+              return (
+                <button
+                  key={palette.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-active={selected ? 'true' : 'false'}
+                  onClick={() => {
+                    setHexDraft(palette.primary);
+                    setImageStatus({ kind: 'idle', message: '' });
+                    onSelectPalette(palette.id);
+                  }}
+                  className="md-swatch-btn"
+                >
+                  <span
+                    className="md-swatch-circle"
+                    style={{ backgroundColor: palette.primary }}
+                  />
+                  <span>{palette.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Custom Seed Accent & Image Extraction */}
+        <section className="md-settings-section" aria-label="Custom accent">
+          <h3 className="md-settings-section-title">Custom Seed Color</h3>
+
+          <div className="md-setting-row flex-wrap sm:flex-nowrap">
+            <div className="md-setting-info">
+              <span className="md-setting-name">HEX Accent</span>
+              <span className="md-setting-desc">
+                {customAccentHex !== null
+                  ? `Active custom seed ${customAccentHex}`
+                  : 'Pick any custom seed color'}
+              </span>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 shrink-0">
               <label
-                className="relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full"
+                className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full"
                 style={{
-                  backgroundColor: isValidDraft ? normalizedDraft : '#4355B9',
-                  border: '2px solid var(--md-sys-color-outline)',
+                  backgroundColor: isValidDraft ? normalizedDraft : '#5A73C8',
                 }}
                 title="Pick custom accent color"
               >
                 <input
                   type="color"
                   aria-label="Choose custom accent color"
-                  value={isValidDraft ? normalizedDraft : '#4355B9'}
+                  value={isValidDraft ? normalizedDraft : '#5A73C8'}
                   onChange={(event) => {
                     const nextHex = event.target.value.toUpperCase();
                     setHexDraft(nextHex);
@@ -143,7 +177,7 @@ export function ColorSchemeWindow({
                 value={hexDraft}
                 maxLength={7}
                 aria-label="Custom hex color code"
-                placeholder="#4355B9"
+                placeholder="#5A73C8"
                 onChange={(event) => {
                   const raw = event.target.value;
                   setHexDraft(raw);
@@ -152,33 +186,29 @@ export function ColorSchemeWindow({
                     onSelectCustomAccent(upper);
                   }
                 }}
-                className="md-text-input md-label-large md-tabular-nums w-full px-3 py-2 uppercase"
+                className="md-text-input md-label-large md-tabular-nums h-10 w-28 px-3.5 uppercase"
               />
+
+              {customAccentHex !== null && (
+                <Button
+                  variant="surface"
+                  size="sm"
+                  onClick={() => {
+                    onSelectCustomAccent(null);
+                    setImageStatus({ kind: 'idle', message: '' });
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
             </div>
+          </div>
 
-            {customAccentHex !== null && (
-              <Button
-                variant="text"
-                size="sm"
-                onClick={() => {
-                  onSelectCustomAccent(null);
-                  setImageStatus({ kind: 'idle', message: '' });
-                }}
-              >
-                Clear custom accent
-              </Button>
-            )}
-          </Card>
-
-          {/* Color Import from Image (100% Client-Side Canvas) */}
-          <Card variant="filled" padding="sm" className="flex flex-col justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <span className="md-title-small">Import from Image</span>
-              <span
-                className="md-body-small"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-              >
-                Extract a Material You seed accent locally from any wallpaper or photo.
+          <div className="md-setting-row flex-wrap sm:flex-nowrap">
+            <div className="md-setting-info">
+              <span className="md-setting-name">Import from image</span>
+              <span className="md-setting-desc">
+                Extract a dominant Material You accent locally
               </span>
             </div>
 
@@ -197,102 +227,28 @@ export function ColorSchemeWindow({
 
             <Button
               variant="tonal"
-              size="md"
-              leadingIcon={<ImageIcon size={18} />}
+              size="sm"
+              leadingIcon={<ImageIcon size={17} />}
               disabled={imageStatus.kind === 'loading'}
               onClick={() => {
                 fileInputRef.current?.click();
               }}
-              fullWidth
             >
-              {imageStatus.kind === 'loading'
-                ? 'Analyzing...'
-                : 'Import from Image'}
+              {imageStatus.kind === 'loading' ? 'Analyzing...' : 'Choose Image'}
             </Button>
-          </Card>
-        </div>
-
-        {imageStatus.kind !== 'idle' && (
-          <p
-            role="status"
-            className="md-body-small m-0 rounded-2xl px-4 py-2.5"
-            style={{
-              backgroundColor:
-                imageStatus.kind === 'error'
-                  ? 'var(--md-sys-color-error-container)'
-                  : 'var(--md-sys-color-primary-container)',
-              color:
-                imageStatus.kind === 'error'
-                  ? 'var(--md-sys-color-on-error-container)'
-                  : 'var(--md-sys-color-on-primary-container)',
-            }}
-          >
-            {imageStatus.message}
-          </p>
-        )}
-
-        <hr className="md-divider" />
-
-        {/* Items: Grid of Palettes */}
-        <div className="flex flex-col gap-3">
-          <span className="md-title-medium">Built-in Palettes</span>
-          <div
-            role="radiogroup"
-            aria-label="Material Design 3 color palettes"
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-          >
-            {PALETTE_DESCRIPTORS.map((palette) => {
-              const selected =
-                customAccentHex === null && activePaletteId === palette.id;
-              return (
-                <button
-                  key={palette.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    setHexDraft(palette.primary);
-                    setImageStatus({ kind: 'idle', message: '' });
-                    onSelectPalette(palette.id);
-                  }}
-                  className="md-state-layer flex items-center gap-3 rounded-2xl p-3.5 text-left transition-colors cursor-pointer"
-                  style={{
-                    backgroundColor: selected
-                      ? 'var(--md-sys-color-primary-container)'
-                      : 'var(--md-sys-color-surface-container)',
-                    color: selected
-                      ? 'var(--md-sys-color-on-primary-container)'
-                      : 'var(--md-sys-color-on-surface)',
-                    border: selected
-                      ? '2px solid var(--md-sys-color-primary)'
-                      : '1px solid var(--md-sys-color-outline-variant)',
-                  }}
-                >
-                  <span
-                    className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                    style={{
-                      background: `conic-gradient(${palette.primary} 0deg 180deg, ${palette.container} 180deg 300deg, ${palette.surface} 300deg 360deg)`,
-                      border: '1px solid var(--md-sys-color-outline-variant)',
-                    }}
-                  >
-                    {selected && (
-                      <span
-                        className="flex h-5 w-5 items-center justify-center rounded-full"
-                        style={{
-                          backgroundColor: 'var(--md-sys-color-primary)',
-                          color: 'var(--md-sys-color-on-primary)',
-                        }}
-                      >
-                        <CheckIcon size={12} />
-                      </span>
-                    )}
-                  </span>
-                  <span className="md-label-large">{palette.label}</span>
-                </button>
-              );
-            })}
           </div>
-        </div>
+
+          {imageStatus.kind !== 'idle' && (
+            <div
+              role="status"
+              className={`md-status-banner ${
+                imageStatus.kind === 'error' ? 'md-status-banner--error' : ''
+              }`}
+            >
+              <span className="md-body-small">{imageStatus.message}</span>
+            </div>
+          )}
+        </section>
       </div>
     </ModalWindow>
   );

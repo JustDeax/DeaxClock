@@ -80,7 +80,7 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
     <section
       aria-label="Stopwatch"
       className={`md-animate-page md-center-stage ${
-        hasLapsPanel ? 'justify-start pt-4 sm:pt-8' : ''
+        hasLapsPanel ? 'md-center-stage--top' : ''
       }`}
     >
       {/* Giant Stopwatch Readout directly on surface */}

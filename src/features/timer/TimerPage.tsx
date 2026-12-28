@@ -100,7 +100,7 @@ export function TimerPage({ controller }: TimerPageProps) {
       {isIdle ? (
         /* Idle Setup Stage: Seamless Barrel Picker + Quick Presets + Hero Start + Saved Timers */
         <div
-          className={`md-center-stage ${state.savedTimers.length > 0 ? 'justify-start pt-4 sm:pt-8' : ''}`}
+          className={`md-center-stage ${state.savedTimers.length > 0 ? 'md-center-stage--top' : ''}`}
         >
           <div className="md-time-picker-stage flex items-center justify-center gap-2 sm:gap-4">
             <Barrel

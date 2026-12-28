@@ -2,8 +2,6 @@ import { useRef, useState } from 'react';
 import type { BackupService, FileTransferPort } from '../../application';
 import {
   Button,
-  Card,
-  Chip,
   DownloadIcon,
   ModalWindow,
   UploadIcon,
@@ -122,33 +120,39 @@ export function BackupWindow({
       open={open}
       onClose={handleClose}
       title="Export / Import"
-      subtitle="Portable schema-validated JSON backup (100% offline)"
+      subtitle="Local JSON snapshot of settings, clocks, alarms, and statistics"
       size="md"
       footer={
-        <Button variant="tonal" size="md" onClick={handleClose}>
+        <Button variant="surface" size="md" onClick={handleClose}>
           Close
         </Button>
       }
     >
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {/* Export Card */}
-          <Card
-            variant="filled"
-            padding="md"
-            className="flex flex-col justify-between gap-4"
-          >
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="md-title-medium m-0">Export Backup</h3>
-                <Chip variant="primary">v1 JSON</Chip>
-              </div>
-              <p
-                className="md-body-small m-0"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+          {/* Export Panel */}
+          <div className="md-stat-panel justify-between">
+            <div className="flex flex-col gap-3">
+              <span
+                className="flex h-12 w-12 items-center justify-center rounded-2xl"
+                style={{
+                  backgroundColor: 'var(--md-sys-color-primary-container)',
+                  color: 'var(--md-sys-color-on-primary-container)',
+                }}
               >
-                Downloads a full local snapshot of your theme, world clocks, timers, alarms, active states, and IndexedDB history.
-              </p>
+                <DownloadIcon size={22} />
+              </span>
+
+              <div className="flex flex-col gap-1">
+                <h3 className="md-title-medium m-0">Export Backup</h3>
+                <p
+                  className="md-body-small m-0"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  Save a full offline snapshot of your theme, world clocks,
+                  saved timers, alarms, and focus sessions.
+                </p>
+              </div>
             </div>
 
             <Button
@@ -161,27 +165,33 @@ export function BackupWindow({
               }}
               fullWidth
             >
-              Download JSON
+              Export JSON
             </Button>
-          </Card>
+          </div>
 
-          {/* Import Card */}
-          <Card
-            variant="filled"
-            padding="md"
-            className="flex flex-col justify-between gap-4"
-          >
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="md-title-medium m-0">Import Backup</h3>
-                <Chip variant="tertiary">Validated</Chip>
-              </div>
-              <p
-                className="md-body-small m-0"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+          {/* Import Panel */}
+          <div className="md-stat-panel justify-between">
+            <div className="flex flex-col gap-3">
+              <span
+                className="flex h-12 w-12 items-center justify-center rounded-2xl"
+                style={{
+                  backgroundColor: 'var(--md-sys-color-secondary-container)',
+                  color: 'var(--md-sys-color-on-secondary-container)',
+                }}
               >
-                Validates schema version and every record before replacing local state. Corrupt files are safely rejected.
-              </p>
+                <UploadIcon size={22} />
+              </span>
+
+              <div className="flex flex-col gap-1">
+                <h3 className="md-title-medium m-0">Import Backup</h3>
+                <p
+                  className="md-body-small m-0"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  Schema-validates every record before restoring. Invalid or
+                  corrupted files are safely rejected.
+                </p>
+              </div>
             </div>
 
             <input
@@ -207,31 +217,21 @@ export function BackupWindow({
               }}
               fullWidth
             >
-              Import JSON File
+              Import JSON
             </Button>
-          </Card>
+          </div>
         </div>
 
         {feedback !== null && (
-          <Card
-            variant="outlined"
-            padding="sm"
+          <div
             role="status"
-            style={{
-              backgroundColor:
-                feedback.kind === 'error'
-                  ? 'var(--md-sys-color-error-container)'
-                  : 'var(--md-sys-color-primary-container)',
-              color:
-                feedback.kind === 'error'
-                  ? 'var(--md-sys-color-on-error-container)'
-                  : 'var(--md-sys-color-on-primary-container)',
-              borderColor: 'transparent',
-            }}
+            className={`md-status-banner ${
+              feedback.kind === 'error' ? 'md-status-banner--error' : ''
+            }`}
           >
             <div className="md-title-small">{feedback.title}</div>
-            <p className="md-body-small m-0 mt-1">{feedback.detail}</p>
-          </Card>
+            <p className="md-body-small m-0 opacity-90">{feedback.detail}</p>
+          </div>
         )}
       </div>
     </ModalWindow>
