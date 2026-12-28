@@ -47,6 +47,10 @@ describe('domain/i18n', () => {
   it('interpolates parameters cleanly in English and Russian', () => {
     expect(t('en', 'nav.worldClock')).toBe('World Clock');
     expect(t('ru', 'nav.worldClock')).toBe('Мировое время');
+    expect(t('en', 'settings.theme.amoled')).toBe('AMOLED');
+    expect(t('ru', 'settings.theme.amoled')).toBe('AMOLED');
+    expect(t('en', 'settings.aboutDescription')).toContain('\n\n');
+    expect(t('ru', 'settings.aboutDescription')).toContain('\n\n');
 
     expect(t('en', 'worldClock.searchResultsHeading', { count: 7 })).toBe(
       'Search Results (7)',

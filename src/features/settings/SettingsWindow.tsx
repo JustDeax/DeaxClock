@@ -1,4 +1,10 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import {
   SOUND_PRESET_IDS,
   t,
@@ -30,6 +36,7 @@ import {
   PaletteIcon,
   SegmentedButton,
   SmartphoneIcon,
+  SnowflakeIcon,
   SunIcon,
   Switch,
   TransferIcon,
@@ -57,6 +64,18 @@ export interface SettingsWindowProps {
   readonly installPrompt: InstallPromptPort;
 }
 
+type SettingsTabId = 'appearance' | 'general' | 'sound' | 'about';
+
+const SETTINGS_TABS: readonly {
+  readonly id: SettingsTabId;
+  readonly labelKey: TranslationKey;
+}[] = [
+  { id: 'appearance', labelKey: 'settings.tab.appearance' },
+  { id: 'general', labelKey: 'settings.tab.general' },
+  { id: 'sound', labelKey: 'settings.tab.sound' },
+  { id: 'about', labelKey: 'settings.tab.about' },
+];
+
 const SOUND_LABEL_KEYS: Readonly<Record<SoundPresetId, TranslationKey>> = {
   chime: 'settings.sound.chime',
   bell: 'settings.sound.bell',
@@ -65,7 +84,7 @@ const SOUND_LABEL_KEYS: Readonly<Record<SoundPresetId, TranslationKey>> = {
   gentle: 'settings.sound.gentle',
 };
 
-const QUICK_PALETTES = PALETTE_DESCRIPTORS.slice(0, 6);
+const PREVIEW_PALETTE_DOTS = PALETTE_DESCRIPTORS.slice(0, 4);
 
 function formatPermissionStatus(
   locale: AppLocale,
@@ -116,10 +135,21 @@ export function SettingsWindow({
     installPrompt.subscribe,
     installPrompt.getSnapshot,
   );
+  const [activeTab, setActiveTab] = useState<SettingsTabId>('appearance');
   const [colorWindowOpen, setColorWindowOpen] = useState(false);
   const [startPageWindowOpen, setStartPageWindowOpen] = useState(false);
   const [backupWindowOpen, setBackupWindowOpen] = useState(false);
   const [showInstallHint, setShowInstallHint] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setColorWindowOpen(false);
+      setStartPageWindowOpen(false);
+      setBackupWindowOpen(false);
+      setShowInstallHint(false);
+      setActiveTab('appearance');
+    }
+  }, [open]);
 
   const { settings } = state;
   const { locale } = settings;
@@ -128,22 +158,26 @@ export function SettingsWindow({
     (): readonly {
       readonly value: ThemeMode;
       readonly label: string;
-      readonly icon: ReactNode;
+      readonly icon?: ReactNode;
     }[] => [
       {
         value: 'system',
         label: t(locale, 'settings.theme.system'),
-        icon: <MonitorIcon size={16} />,
+        icon: <MonitorIcon size={15} />,
       },
       {
         value: 'light',
         label: t(locale, 'settings.theme.light'),
-        icon: <SunIcon size={16} />,
+        icon: <SunIcon size={15} />,
       },
       {
         value: 'dark',
         label: t(locale, 'settings.theme.dark'),
-        icon: <MoonIcon size={16} />,
+        icon: <MoonIcon size={15} />,
+      },
+      {
+        value: 'amoled',
+        label: t(locale, 'settings.theme.amoled'),
       },
     ],
     [locale],
@@ -186,6 +220,7 @@ export function SettingsWindow({
     setStartPageWindowOpen(false);
     setBackupWindowOpen(false);
     setShowInstallHint(false);
+    setActiveTab('appearance');
     onClose();
   };
 
@@ -209,12 +244,41 @@ export function SettingsWindow({
     colorWindowOpen || startPageWindowOpen || backupWindowOpen;
   const modalTitle = t(locale, 'settings.title');
 
+  const categoryTabs = (
+    <div
+      role="tablist"
+      aria-label={t(locale, 'settings.tabsAria')}
+      className="md-settings-tabs"
+    >
+      {SETTINGS_TABS.map((tab) => {
+        const selected = activeTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            id={`settings-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`settings-panel-${tab.id}`}
+            onClick={() => {
+              setActiveTab(tab.id);
+            }}
+            className="md-settings-tab"
+          >
+            {t(locale, tab.labelKey)}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <>
       <ModalWindow
         open={open && !anySubWindowOpen}
         onClose={handleClose}
         title={modalTitle}
+        subHeader={categoryTabs}
         closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
         size="md"
         footer={
@@ -235,27 +299,527 @@ export function SettingsWindow({
           </>
         }
       >
-        <div className="flex flex-col gap-6">
-          {/* Section 1 (Top): Compact Text About */}
-          <section
-            className="md-settings-section"
-            aria-label={t(locale, 'settings.section.aboutAria')}
-          >
-            <h3 className="md-settings-section-title">
-              {t(locale, 'settings.section.about')}
-            </h3>
+        <div
+          id={`settings-panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${activeTab}`}
+          className="flex flex-col gap-5 pt-1"
+        >
+          {/* TAB 1: Appearance */}
+          {activeTab === 'appearance' && (
+            <>
+              <div className="md-settings-group">
+                {/* Theme Mode (System | Light | Dark | AMOLED) */}
+                <div className="md-setting-row md-setting-row--stack">
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.theme')}
+                  </span>
+                  <SegmentedButton
+                    ariaLabel={t(locale, 'settings.themeModeAria')}
+                    options={themeOptions}
+                    value={settings.themeMode}
+                    onChange={(mode) => {
+                      controller.setThemeMode(mode);
+                    }}
+                    fullWidth
+                  />
+                </div>
 
-            <div className="md-setting-row md-setting-row--stack">
-              <div className="md-setting-info gap-1.5">
-                <span className="md-setting-name">
+                {/* Single Clean Color Scheme Entry Row */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setColorWindowOpen(true);
+                  }}
+                  className="md-setting-row md-setting-row--interactive"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor:
+                          settings.customAccentHex ??
+                          activePalette?.primary ??
+                          'var(--md-sys-color-primary-container)',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      <PaletteIcon size={20} />
+                    </span>
+                    <div className="md-setting-info">
+                      <span className="md-setting-name">
+                        {t(locale, 'settings.colorScheme')}
+                      </span>
+                      <span className="md-setting-desc truncate">
+                        {settings.customAccentHex !== null
+                          ? t(locale, 'settings.colorSchemeCustomShort', {
+                              hex: settings.customAccentHex,
+                            })
+                          : t(locale, 'settings.colorSchemeActive', {
+                              palette:
+                                activePalette !== undefined
+                                  ? t(locale, activePalette.labelKey)
+                                  : settings.paletteId,
+                            })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="md-palette-preview-dots hidden sm:inline-flex"
+                    >
+                      {PREVIEW_PALETTE_DOTS.map((palette) => (
+                        <span
+                          key={palette.id}
+                          className="md-palette-preview-dot"
+                          style={{ backgroundColor: palette.primary }}
+                        />
+                      ))}
+                    </span>
+                    <span
+                      className="inline-flex shrink-0"
+                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      <ChevronRightIcon size={20} />
+                    </span>
+                  </div>
+                </button>
+
+                {/* Expressive Motion */}
+                <div className="md-setting-row">
+                  <Switch
+                    checked={settings.animationsEnabled}
+                    onCheckedChange={(enabled) => {
+                      controller.setAnimationsEnabled(enabled);
+                    }}
+                    label={t(locale, 'settings.expressiveMotion')}
+                    description={t(locale, 'settings.expressiveMotionDesc')}
+                  />
+                </div>
+              </div>
+
+              {/* Sub-section: Special Events */}
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.section.specialEventsAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.section.specialEvents')}
+                </h3>
+
+                <div className="md-settings-group">
+                  <div className="md-setting-row">
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: settings.snowfallEnabled
+                            ? 'var(--md-sys-color-primary-container)'
+                            : 'var(--md-sys-color-surface-container)',
+                          color: settings.snowfallEnabled
+                            ? 'var(--md-sys-color-on-primary-container)'
+                            : 'var(--md-sys-color-on-surface-variant)',
+                        }}
+                      >
+                        <SnowflakeIcon size={20} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Switch
+                          checked={settings.snowfallEnabled}
+                          onCheckedChange={(enabled) => {
+                            controller.setSnowfallEnabled(enabled);
+                          }}
+                          label={t(locale, 'settings.snowfall')}
+                          description={t(locale, 'settings.snowfallDesc')}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+
+          {/* TAB 2: General */}
+          {activeTab === 'general' && (
+            <>
+              <div className="md-settings-group">
+                {/* Language Selector */}
+                <div className="md-setting-row md-setting-row--stack">
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.language')}
+                  </span>
+                  <SegmentedButton
+                    ariaLabel={t(locale, 'settings.languageAria')}
+                    options={localeOptions}
+                    value={settings.locale}
+                    onChange={(nextLocale) => {
+                      controller.setLocale(nextLocale);
+                    }}
+                    fullWidth
+                  />
+                </div>
+
+                {/* Navigation Bar Position */}
+                <div className="md-setting-row md-setting-row--stack">
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.navigationBar')}
+                  </span>
+                  <SegmentedButton
+                    ariaLabel={t(locale, 'settings.navigationBarAria')}
+                    options={dockOptions}
+                    value={settings.navPosition}
+                    onChange={(position) => {
+                      controller.setNavPosition(position);
+                    }}
+                    fullWidth
+                  />
+                </div>
+
+                {/* Start Page */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartPageWindowOpen(true);
+                  }}
+                  className="md-setting-row md-setting-row--interactive"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor:
+                          'var(--md-sys-color-secondary-container)',
+                        color: 'var(--md-sys-color-on-secondary-container)',
+                      }}
+                    >
+                      {activeStartPage?.icon}
+                    </span>
+                    <div className="md-setting-info">
+                      <span className="md-setting-name">
+                        {t(locale, 'settings.startPage')}
+                      </span>
+                      <span className="md-setting-desc truncate">
+                        {activeStartPage !== undefined
+                          ? t(locale, activeStartPage.labelKey)
+                          : settings.startPage}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-flex shrink-0"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  >
+                    <ChevronRightIcon size={20} />
+                  </span>
+                </button>
+
+                {/* Mobile-Only PWA Install Row */}
+                {installState.isMobile &&
+                  (installState.isStandalone ? (
+                    <div className="md-setting-row opacity-75">
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor:
+                              'var(--md-sys-color-primary-container)',
+                            color: 'var(--md-sys-color-on-primary-container)',
+                          }}
+                        >
+                          <SmartphoneIcon size={20} />
+                        </span>
+                        <div className="md-setting-info">
+                          <span className="md-setting-name">
+                            {t(locale, 'settings.addToHomeScreen')}
+                          </span>
+                          <span className="md-setting-desc">
+                            {t(locale, 'settings.addedToHomeScreen')}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className="inline-flex shrink-0"
+                        style={{ color: 'var(--md-sys-color-primary)' }}
+                      >
+                        <CheckIcon size={18} />
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleInstallClick();
+                      }}
+                      className="md-setting-row md-setting-row--interactive"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor:
+                              'var(--md-sys-color-primary-container)',
+                            color: 'var(--md-sys-color-on-primary-container)',
+                          }}
+                        >
+                          <SmartphoneIcon size={20} />
+                        </span>
+                        <div className="md-setting-info">
+                          <span className="md-setting-name">
+                            {t(locale, 'settings.addToHomeScreen')}
+                          </span>
+                          <span className="md-setting-desc">
+                            {installState.canPromptNatively
+                              ? t(locale, 'settings.installStandaloneDesc')
+                              : t(locale, 'settings.installManualDesc')}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className="inline-flex shrink-0"
+                        style={{
+                          color: 'var(--md-sys-color-on-surface-variant)',
+                        }}
+                      >
+                        <ChevronRightIcon size={20} />
+                      </span>
+                    </button>
+                  ))}
+
+                {/* Export / Import */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBackupWindowOpen(true);
+                  }}
+                  className="md-setting-row md-setting-row--interactive"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor:
+                          'var(--md-sys-color-tertiary-container)',
+                        color: 'var(--md-sys-color-on-tertiary-container)',
+                      }}
+                    >
+                      <TransferIcon size={20} />
+                    </span>
+                    <div className="md-setting-info">
+                      <span className="md-setting-name">
+                        {t(locale, 'settings.exportImport')}
+                      </span>
+                      <span className="md-setting-desc">
+                        {t(locale, 'settings.exportImportDesc')}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-flex shrink-0"
+                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  >
+                    <ChevronRightIcon size={20} />
+                  </span>
+                </button>
+              </div>
+
+              {installState.isMobile &&
+                showInstallHint &&
+                !installState.isStandalone && (
+                  <div role="status" className="md-status-banner">
+                    <span className="md-title-small">
+                      {t(locale, 'settings.installHintTitle')}
+                    </span>
+                    <span className="md-body-small">
+                      {getManualInstallInstruction(
+                        locale,
+                        installState.platform,
+                      )}
+                    </span>
+                  </div>
+                )}
+            </>
+          )}
+
+          {/* TAB 3: Sound */}
+          {activeTab === 'sound' && (
+            <div className="md-settings-group">
+              {/* Alarm Tone */}
+              <div className="md-setting-row flex-wrap sm:flex-nowrap">
+                <div className="md-setting-info">
+                  <label
+                    htmlFor="deax-alarm-sound-select"
+                    className="md-setting-name"
+                  >
+                    {t(locale, 'settings.alarmTone')}
+                  </label>
+                  <span className="md-setting-desc">
+                    {t(locale, 'settings.alarmToneDesc')}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="relative">
+                    <select
+                      id="deax-alarm-sound-select"
+                      value={settings.alarmSoundId}
+                      onChange={(event) => {
+                        const selected = SOUND_PRESET_IDS.find(
+                          (id) => id === event.target.value,
+                        );
+                        if (selected !== undefined) {
+                          controller.setAlarmSoundId(selected);
+                        }
+                      }}
+                      className="md-select-input h-10 appearance-none pl-3.5 pr-9 text-sm font-semibold cursor-pointer"
+                    >
+                      {SOUND_PRESET_IDS.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {t(locale, SOUND_LABEL_KEYS[preset])}
+                        </option>
+                      ))}
+                    </select>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex"
+                      style={{
+                        color: 'var(--md-sys-color-on-surface-variant)',
+                      }}
+                    >
+                      <ChevronDownIcon size={16} />
+                    </span>
+                  </div>
+
+                  <IconButton
+                    icon={<VolumeIcon size={18} />}
+                    label={t(locale, 'settings.previewAlarmAria')}
+                    variant="tonal"
+                    size="sm"
+                    onClick={() => {
+                      alertService.previewSound(settings.alarmSoundId);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Timer & Pomodoro Tone */}
+              <div className="md-setting-row flex-wrap sm:flex-nowrap">
+                <div className="md-setting-info">
+                  <label
+                    htmlFor="deax-timer-sound-select"
+                    className="md-setting-name"
+                  >
+                    {t(locale, 'settings.timerTone')}
+                  </label>
+                  <span className="md-setting-desc">
+                    {t(locale, 'settings.timerToneDesc')}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="relative">
+                    <select
+                      id="deax-timer-sound-select"
+                      value={settings.timerSoundId}
+                      onChange={(event) => {
+                        const selected = SOUND_PRESET_IDS.find(
+                          (id) => id === event.target.value,
+                        );
+                        if (selected !== undefined) {
+                          controller.setTimerSoundId(selected);
+                        }
+                      }}
+                      className="md-select-input h-10 appearance-none pl-3.5 pr-9 text-sm font-semibold cursor-pointer"
+                    >
+                      {SOUND_PRESET_IDS.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {t(locale, SOUND_LABEL_KEYS[preset])}
+                        </option>
+                      ))}
+                    </select>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex"
+                      style={{
+                        color: 'var(--md-sys-color-on-surface-variant)',
+                      }}
+                    >
+                      <ChevronDownIcon size={16} />
+                    </span>
+                  </div>
+
+                  <IconButton
+                    icon={<VolumeIcon size={18} />}
+                    label={t(locale, 'settings.previewTimerAria')}
+                    variant="tonal"
+                    size="sm"
+                    onClick={() => {
+                      alertService.previewSound(settings.timerSoundId);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Gradual Volume Ramp */}
+              <div className="md-setting-row">
+                <Switch
+                  checked={settings.graduallyIncreaseSound}
+                  onCheckedChange={(enabled) => {
+                    controller.setGraduallyIncreaseSound(enabled);
+                  }}
+                  label={t(locale, 'settings.gradualVolume')}
+                  description={t(locale, 'settings.gradualVolumeDesc')}
+                />
+              </div>
+
+              {/* Browser Notifications */}
+              <div className="md-setting-row">
+                <div className="md-setting-info">
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.browserNotifications')}
+                  </span>
+                  <span className="md-setting-desc">
+                    {formatPermissionStatus(
+                      locale,
+                      alertState.notificationPermission,
+                    )}
+                  </span>
+                </div>
+
+                {alertState.notificationPermission === 'default' && (
+                  <Button
+                    variant="tonal"
+                    size="sm"
+                    leadingIcon={<BellIcon size={16} />}
+                    onClick={() => {
+                      void alertService.requestNotificationPermission();
+                    }}
+                  >
+                    {t(locale, 'settings.enable')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: About */}
+          {activeTab === 'about' && (
+            <div className="md-settings-group">
+              <div className="md-setting-row md-setting-row--stack gap-3 py-5">
+                <span className="md-title-large">
                   {t(locale, 'common.appName')}
                 </span>
-                <p className="md-setting-desc m-0 leading-relaxed">
+                <p
+                  className="md-body-medium m-0 whitespace-pre-line leading-relaxed"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
                   {t(locale, 'settings.aboutDescription')}
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-0.5 text-sm">
+              <div className="md-setting-row text-sm">
                 <span
                   style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                 >
@@ -273,506 +837,7 @@ export function SettingsWindow({
                 </a>
               </div>
             </div>
-          </section>
-
-          {/* Section 2: Appearance */}
-          <section
-            className="md-settings-section"
-            aria-label={t(locale, 'settings.section.appearanceAria')}
-          >
-            <h3 className="md-settings-section-title">
-              {t(locale, 'settings.section.appearance')}
-            </h3>
-
-            {/* Theme Mode */}
-            <div className="md-setting-row md-setting-row--stack">
-              <div className="md-setting-info">
-                <span className="md-setting-name">
-                  {t(locale, 'settings.theme')}
-                </span>
-                <span className="md-setting-desc">
-                  {t(locale, 'settings.themeDesc')}
-                </span>
-              </div>
-              <SegmentedButton
-                ariaLabel={t(locale, 'settings.themeModeAria')}
-                options={themeOptions}
-                value={settings.themeMode}
-                onChange={(mode) => {
-                  controller.setThemeMode(mode);
-                }}
-                fullWidth
-              />
-            </div>
-
-            {/* Quick Palette Swatches (6 primary presets) */}
-            <div
-              role="radiogroup"
-              aria-label={t(locale, 'settings.quickPalettesAria')}
-              className="md-theme-swatches"
-            >
-              {QUICK_PALETTES.map((palette) => {
-                const selected =
-                  settings.customAccentHex === null &&
-                  settings.paletteId === palette.id;
-                return (
-                  <button
-                    key={palette.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    data-active={selected ? 'true' : 'false'}
-                    onClick={() => {
-                      controller.setPaletteId(palette.id);
-                    }}
-                    className="md-swatch-btn"
-                  >
-                    <span
-                      className="md-swatch-circle"
-                      style={{ backgroundColor: palette.primary }}
-                    />
-                    <span>{t(locale, palette.labelKey)}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Color Scheme Sub-Window */}
-            <button
-              type="button"
-              onClick={() => {
-                setColorWindowOpen(true);
-              }}
-              className="md-setting-row md-setting-row--interactive"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor:
-                      settings.customAccentHex ??
-                      activePalette?.primary ??
-                      'var(--md-sys-color-primary-container)',
-                    color: '#FFFFFF',
-                  }}
-                >
-                  <PaletteIcon size={20} />
-                </span>
-                <div className="md-setting-info">
-                  <span className="md-setting-name">
-                    {t(locale, 'settings.colorScheme')}
-                  </span>
-                  <span className="md-setting-desc">
-                    {settings.customAccentHex !== null
-                      ? t(locale, 'settings.colorSchemeDescCustom', {
-                          hex: settings.customAccentHex,
-                        })
-                      : t(locale, 'settings.colorSchemeDesc')}
-                  </span>
-                </div>
-              </div>
-              <span
-                className="inline-flex shrink-0"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-              >
-                <ChevronRightIcon size={20} />
-              </span>
-            </button>
-          </section>
-
-          {/* Section 3: Interface & Layout */}
-          <section
-            className="md-settings-section"
-            aria-label={t(locale, 'settings.section.interfaceAria')}
-          >
-            <h3 className="md-settings-section-title">
-              {t(locale, 'settings.section.interface')}
-            </h3>
-
-            {/* Language Selector (English | Русский) */}
-            <div className="md-setting-row md-setting-row--stack">
-              <div className="md-setting-info">
-                <span className="md-setting-name">
-                  {t(locale, 'settings.language')}
-                </span>
-                <span className="md-setting-desc">
-                  {t(locale, 'settings.languageDesc')}
-                </span>
-              </div>
-              <SegmentedButton
-                ariaLabel={t(locale, 'settings.languageAria')}
-                options={localeOptions}
-                value={settings.locale}
-                onChange={(nextLocale) => {
-                  controller.setLocale(nextLocale);
-                }}
-                fullWidth
-              />
-            </div>
-
-            {/* Navigation Bar Dock Position */}
-            <div className="md-setting-row md-setting-row--stack">
-              <div className="md-setting-info">
-                <span className="md-setting-name">
-                  {t(locale, 'settings.navigationBar')}
-                </span>
-                <span className="md-setting-desc">
-                  {t(locale, 'settings.navigationBarDesc')}
-                </span>
-              </div>
-              <SegmentedButton
-                ariaLabel={t(locale, 'settings.navigationBarAria')}
-                options={dockOptions}
-                value={settings.navPosition}
-                onChange={(position) => {
-                  controller.setNavPosition(position);
-                }}
-                fullWidth
-              />
-            </div>
-
-            {/* Start Page Sub-Window */}
-            <button
-              type="button"
-              onClick={() => {
-                setStartPageWindowOpen(true);
-              }}
-              className="md-setting-row md-setting-row--interactive"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: 'var(--md-sys-color-secondary-container)',
-                    color: 'var(--md-sys-color-on-secondary-container)',
-                  }}
-                >
-                  {activeStartPage?.icon}
-                </span>
-                <div className="md-setting-info">
-                  <span className="md-setting-name">
-                    {t(locale, 'settings.startPage')}
-                  </span>
-                  <span className="md-setting-desc truncate">
-                    {activeStartPage !== undefined
-                      ? t(locale, activeStartPage.labelKey)
-                      : settings.startPage}
-                  </span>
-                </div>
-              </div>
-              <span
-                className="inline-flex shrink-0"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-              >
-                <ChevronRightIcon size={20} />
-              </span>
-            </button>
-
-            {/* Animations Switch */}
-            <div className="md-setting-row">
-              <Switch
-                checked={settings.animationsEnabled}
-                onCheckedChange={(enabled) => {
-                  controller.setAnimationsEnabled(enabled);
-                }}
-                label={t(locale, 'settings.expressiveMotion')}
-                description={t(locale, 'settings.expressiveMotionDesc')}
-              />
-            </div>
-
-            {/* Mobile-Only PWA Install Row: Add to Home Screen */}
-            {installState.isMobile && (
-              <div className="flex flex-col gap-2">
-                {installState.isStandalone ? (
-                  <div className="md-setting-row opacity-75">
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                        style={{
-                          backgroundColor:
-                            'var(--md-sys-color-primary-container)',
-                          color: 'var(--md-sys-color-on-primary-container)',
-                        }}
-                      >
-                        <SmartphoneIcon size={20} />
-                      </span>
-                      <div className="md-setting-info">
-                        <span className="md-setting-name">
-                          {t(locale, 'settings.addToHomeScreen')}
-                        </span>
-                        <span className="md-setting-desc">
-                          {t(locale, 'settings.addedToHomeScreen')}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className="inline-flex shrink-0"
-                      style={{ color: 'var(--md-sys-color-primary)' }}
-                    >
-                      <CheckIcon size={18} />
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleInstallClick();
-                    }}
-                    className="md-setting-row md-setting-row--interactive"
-                  >
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                        style={{
-                          backgroundColor:
-                            'var(--md-sys-color-primary-container)',
-                          color: 'var(--md-sys-color-on-primary-container)',
-                        }}
-                      >
-                        <SmartphoneIcon size={20} />
-                      </span>
-                      <div className="md-setting-info">
-                        <span className="md-setting-name">
-                          {t(locale, 'settings.addToHomeScreen')}
-                        </span>
-                        <span className="md-setting-desc">
-                          {installState.canPromptNatively
-                            ? t(locale, 'settings.installStandaloneDesc')
-                            : t(locale, 'settings.installManualDesc')}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className="inline-flex shrink-0"
-                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                    >
-                      <ChevronRightIcon size={20} />
-                    </span>
-                  </button>
-                )}
-
-                {showInstallHint && !installState.isStandalone && (
-                  <div role="status" className="md-status-banner">
-                    <span className="md-title-small">
-                      {t(locale, 'settings.installHintTitle')}
-                    </span>
-                    <span className="md-body-small">
-                      {getManualInstallInstruction(
-                        locale,
-                        installState.platform,
-                      )}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* Section 4: Sound & Alerts */}
-          <section
-            className="md-settings-section"
-            aria-label={t(locale, 'settings.section.soundAria')}
-          >
-            <h3 className="md-settings-section-title">
-              {t(locale, 'settings.section.sound')}
-            </h3>
-
-            {/* Alarm Sound Row */}
-            <div className="md-setting-row flex-wrap sm:flex-nowrap">
-              <div className="md-setting-info">
-                <label
-                  htmlFor="deax-alarm-sound-select"
-                  className="md-setting-name"
-                >
-                  {t(locale, 'settings.alarmTone')}
-                </label>
-                <span className="md-setting-desc">
-                  {t(locale, 'settings.alarmToneDesc')}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="relative">
-                  <select
-                    id="deax-alarm-sound-select"
-                    value={settings.alarmSoundId}
-                    onChange={(event) => {
-                      const selected = SOUND_PRESET_IDS.find(
-                        (id) => id === event.target.value,
-                      );
-                      if (selected !== undefined) {
-                        controller.setAlarmSoundId(selected);
-                      }
-                    }}
-                    className="md-select-input h-10 appearance-none pl-3.5 pr-9 text-sm font-semibold cursor-pointer"
-                  >
-                    {SOUND_PRESET_IDS.map((preset) => (
-                      <option key={preset} value={preset}>
-                        {t(locale, SOUND_LABEL_KEYS[preset])}
-                      </option>
-                    ))}
-                  </select>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex"
-                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                  >
-                    <ChevronDownIcon size={16} />
-                  </span>
-                </div>
-
-                <IconButton
-                  icon={<VolumeIcon size={18} />}
-                  label={t(locale, 'settings.previewAlarmAria')}
-                  variant="tonal"
-                  size="sm"
-                  onClick={() => {
-                    alertService.previewSound(settings.alarmSoundId);
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Timer & Pomodoro Sound Row */}
-            <div className="md-setting-row flex-wrap sm:flex-nowrap">
-              <div className="md-setting-info">
-                <label
-                  htmlFor="deax-timer-sound-select"
-                  className="md-setting-name"
-                >
-                  {t(locale, 'settings.timerTone')}
-                </label>
-                <span className="md-setting-desc">
-                  {t(locale, 'settings.timerToneDesc')}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="relative">
-                  <select
-                    id="deax-timer-sound-select"
-                    value={settings.timerSoundId}
-                    onChange={(event) => {
-                      const selected = SOUND_PRESET_IDS.find(
-                        (id) => id === event.target.value,
-                      );
-                      if (selected !== undefined) {
-                        controller.setTimerSoundId(selected);
-                      }
-                    }}
-                    className="md-select-input h-10 appearance-none pl-3.5 pr-9 text-sm font-semibold cursor-pointer"
-                  >
-                    {SOUND_PRESET_IDS.map((preset) => (
-                      <option key={preset} value={preset}>
-                        {t(locale, SOUND_LABEL_KEYS[preset])}
-                      </option>
-                    ))}
-                  </select>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex"
-                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                  >
-                    <ChevronDownIcon size={16} />
-                  </span>
-                </div>
-
-                <IconButton
-                  icon={<VolumeIcon size={18} />}
-                  label={t(locale, 'settings.previewTimerAria')}
-                  variant="tonal"
-                  size="sm"
-                  onClick={() => {
-                    alertService.previewSound(settings.timerSoundId);
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Gradual Volume Ramp */}
-            <div className="md-setting-row">
-              <Switch
-                checked={settings.graduallyIncreaseSound}
-                onCheckedChange={(enabled) => {
-                  controller.setGraduallyIncreaseSound(enabled);
-                }}
-                label={t(locale, 'settings.gradualVolume')}
-                description={t(locale, 'settings.gradualVolumeDesc')}
-              />
-            </div>
-
-            {/* Browser Notifications */}
-            <div className="md-setting-row">
-              <div className="md-setting-info">
-                <span className="md-setting-name">
-                  {t(locale, 'settings.browserNotifications')}
-                </span>
-                <span className="md-setting-desc">
-                  {formatPermissionStatus(
-                    locale,
-                    alertState.notificationPermission,
-                  )}
-                </span>
-              </div>
-
-              {alertState.notificationPermission === 'default' && (
-                <Button
-                  variant="tonal"
-                  size="sm"
-                  leadingIcon={<BellIcon size={16} />}
-                  onClick={() => {
-                    void alertService.requestNotificationPermission();
-                  }}
-                >
-                  {t(locale, 'settings.enable')}
-                </Button>
-              )}
-            </div>
-          </section>
-
-          {/* Section 5: Data & Backup */}
-          <section
-            className="md-settings-section"
-            aria-label={t(locale, 'settings.section.dataAria')}
-          >
-            <h3 className="md-settings-section-title">
-              {t(locale, 'settings.section.data')}
-            </h3>
-
-            <button
-              type="button"
-              onClick={() => {
-                setBackupWindowOpen(true);
-              }}
-              className="md-setting-row md-setting-row--interactive"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: 'var(--md-sys-color-tertiary-container)',
-                    color: 'var(--md-sys-color-on-tertiary-container)',
-                  }}
-                >
-                  <TransferIcon size={20} />
-                </span>
-                <div className="md-setting-info">
-                  <span className="md-setting-name">
-                    {t(locale, 'settings.exportImport')}
-                  </span>
-                  <span className="md-setting-desc">
-                    {t(locale, 'settings.exportImportDesc')}
-                  </span>
-                </div>
-              </div>
-              <span
-                className="inline-flex shrink-0"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-              >
-                <ChevronRightIcon size={20} />
-              </span>
-            </button>
-          </section>
+          )}
         </div>
       </ModalWindow>
 

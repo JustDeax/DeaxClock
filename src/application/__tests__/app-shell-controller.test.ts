@@ -233,6 +233,28 @@ describe('application/AppShellController', () => {
       themeSurface.appliedHistory[themeSurface.appliedHistory.length - 1]?.locale,
     ).toBe('en');
 
+    // AMOLED theme mode resolves to 'amoled' and ignores OS light/dark changes
+    controller.setThemeMode('amoled');
+    themeSurface.emitSystemDark(true);
+    themeSurface.emitSystemDark(false);
+    expect(controller.getSnapshot().settings.themeMode).toBe('amoled');
+    expect(controller.getSnapshot().resolvedTheme).toBe('amoled');
+    expect(
+      themeSurface.appliedHistory[themeSurface.appliedHistory.length - 1]
+        ?.resolvedTheme,
+    ).toBe('amoled');
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toContain(
+      '"themeMode":"amoled"',
+    );
+
+    // Snowfall toggle defaults to false and persists cleanly
+    expect(controller.getSnapshot().settings.snowfallEnabled).toBe(false);
+    controller.setSnowfallEnabled(true);
+    expect(controller.getSnapshot().settings.snowfallEnabled).toBe(true);
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toContain(
+      '"snowfallEnabled":true',
+    );
+
     controller.dispose();
   });
 });

@@ -40,7 +40,9 @@ export function SegmentedButton<TValue extends string>({
             className="md-segmented__item"
           >
             {option.icon !== undefined && (
-              <span className="inline-flex shrink-0">{option.icon}</span>
+              <span className="md-segmented__icon inline-flex shrink-0">
+                {option.icon}
+              </span>
             )}
             <span>{option.label}</span>
           </button>

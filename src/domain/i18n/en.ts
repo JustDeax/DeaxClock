@@ -216,13 +216,22 @@ export const en = {
   // Settings
   'settings.title': 'Settings',
   'settings.resetDefaults': 'Reset defaults',
+  'settings.tabsAria': 'Settings categories',
+  'settings.tab.appearance': 'Appearance',
+  'settings.tab.general': 'General',
+  'settings.tab.sound': 'Sound',
+  'settings.tab.about': 'About',
   'settings.section.about': 'About',
   'settings.section.aboutAria': 'About Deax Clock',
   'settings.aboutDescription':
-    'A 100% client-side Material Design 3 clock suite built to run entirely in your browser with zero backend. Includes World Clock, Countdown Timer with saved presets, customizable Pomodoro cycles, a precision Stopwatch with laps, and persistent Alarms with synthesized Web Audio alerts. Focus analytics stay privately in IndexedDB alongside JSON Export/Import backup and full theme customization.',
+    'Deax Clock is a fast, distraction-free Material Design 3 clock suite built to run 100% locally in your browser with zero backend or accounts. It brings together five focused tools: World Clock with live global city search and offline IANA fallback, a Countdown Timer with reorderable saved presets, customizable Pomodoro work and break cycles, a centisecond Stopwatch with split laps, and persistent Alarms powered by synthesized Web Audio alerts.\n\nYour focus history and productivity analytics stay privately on your device in IndexedDB, with one-click JSON Export and Import for full offline backups. Customize every detail with Light, Dark, and pure black AMOLED themes, 12 Material 3 palettes, custom HEX accents, and local color extraction from any image.',
   'settings.author': 'Author',
-  'settings.section.appearance': 'Appearance — Material 3 Expressive',
+  'settings.section.appearance': 'Appearance',
   'settings.section.appearanceAria': 'Appearance',
+  'settings.section.specialEvents': 'Special Events',
+  'settings.section.specialEventsAria': 'Special events',
+  'settings.snowfall': 'Snowfall',
+  'settings.snowfallDesc': 'Gentle winter snow across the screen',
   'settings.theme': 'Theme',
   'settings.themeDesc':
     'Follow system appearance or lock light / dark palette',
@@ -230,8 +239,11 @@ export const en = {
   'settings.theme.system': 'System',
   'settings.theme.light': 'Light',
   'settings.theme.dark': 'Dark',
+  'settings.theme.amoled': 'AMOLED',
   'settings.quickPalettesAria': 'Quick color palettes',
   'settings.colorScheme': 'Color Scheme',
+  'settings.colorSchemeActive': '{{palette}} · More colors & image import',
+  'settings.colorSchemeCustomShort': 'Custom {{hex}} · Palettes & image',
   'settings.colorSchemeDesc':
     'More preset colors · Custom color · Color from image',
   'settings.colorSchemeDescCustom':

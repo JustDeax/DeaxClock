@@ -63,12 +63,15 @@ export function deriveAccentTokens(
 ): Readonly<Record<(typeof CUSTOM_ACCENT_PROPS)[number], string>> {
   const base = parseHexRgb(hex);
   const white: Rgb = { r: 255, g: 255, b: 255 };
-  const darkInk: Rgb = { r: 16, g: 18, b: 24 };
+  const darkInk: Rgb =
+    theme === 'amoled'
+      ? { r: 0, g: 0, b: 0 }
+      : { r: 16, g: 18, b: 24 };
 
-  if (theme === 'dark') {
+  if (theme === 'dark' || theme === 'amoled') {
     const primary = mixRgb(base, white, 0.35);
     const onPrimary = relativeLuminance(primary) > 0.45 ? darkInk : white;
-    const container = mixRgb(base, darkInk, 0.42);
+    const container = mixRgb(base, darkInk, theme === 'amoled' ? 0.5 : 0.42);
     const onContainer = mixRgb(base, white, 0.82);
     return {
       '--md-sys-color-primary': toHex(primary),
@@ -102,7 +105,8 @@ export class DomThemeApplier implements ThemeSurfacePort {
     root.dataset['theme'] = state.resolvedTheme;
     root.dataset['palette'] = state.paletteId;
     root.dataset['motion'] = state.animationsEnabled ? 'full' : 'reduced';
-    root.style.colorScheme = state.resolvedTheme;
+    root.style.colorScheme =
+      state.resolvedTheme === 'light' ? 'light' : 'dark';
 
     if (
       state.customAccentHex !== null &&

@@ -31,6 +31,7 @@ export {
   SkipNextIcon,
   SlidersIcon,
   SmartphoneIcon,
+  SnowflakeIcon,
   SnoozeIcon,
   StatsIcon,
   StopwatchIcon,
@@ -85,3 +86,8 @@ export {
 export { Chip, type ChipProps, type ChipVariant } from './Chip';
 export { SearchInput, type SearchInputProps } from './SearchInput';
 export { DragHandle, type DragHandleProps } from './DragHandle';
+export {
+  SnowfallOverlay,
+  type SnowfallOverlayProps,
+  type SnowfallTone,
+} from './SnowfallOverlay';

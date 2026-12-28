@@ -135,14 +135,22 @@ describe('infrastructure/IndexedDbSessionRepository fallback', () => {
 });
 
 describe('infrastructure/DomThemeApplier accent tokens', () => {
-  it('derives accessible light and dark M3 primary tokens from custom hex colors', () => {
+  it('derives accessible light, dark, and AMOLED M3 primary tokens from custom hex colors', () => {
     const lightTokens = deriveAccentTokens('#1E88E5', 'light');
     const darkTokens = deriveAccentTokens('#1E88E5', 'dark');
+    const amoledTokens = deriveAccentTokens('#1E88E5', 'amoled');
 
     expect(lightTokens['--md-sys-color-primary']).toMatch(/^#[0-9A-F]{6}$/);
     expect(darkTokens['--md-sys-color-primary']).toMatch(/^#[0-9A-F]{6}$/);
+    expect(amoledTokens['--md-sys-color-primary']).toMatch(/^#[0-9A-F]{6}$/);
+    expect(amoledTokens['--md-sys-color-primary-container']).toMatch(
+      /^#[0-9A-F]{6}$/,
+    );
     expect(lightTokens['--md-sys-color-primary']).not.toBe(
       darkTokens['--md-sys-color-primary'],
+    );
+    expect(amoledTokens['--md-sys-color-primary-container']).not.toBe(
+      darkTokens['--md-sys-color-primary-container'],
     );
   });
 

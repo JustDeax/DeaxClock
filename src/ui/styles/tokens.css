@@ -1,6 +1,6 @@
 /* ==========================================================================
    Material Design 3 Expressive Design Tokens — Single Source of Truth
-   Theme switching:   [data-theme='light' | 'dark'] on <html>
+   Theme switching:   [data-theme='light' | 'dark' | 'amoled'] on <html>
    Palette switching: [data-palette='indigo' | 'teal' | 'sage' | 'rose' | 'amber' | 'violet' | 'ocean' | 'emerald' | 'coral' | 'crimson' | 'lavender' | 'slate'] on <html>
    Motion control:    [data-motion='full' | 'reduced'] & @media (prefers-reduced-motion: reduce)
    ========================================================================== */
@@ -171,7 +171,8 @@
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root[data-theme='amoled'] {
   color-scheme: dark;
   --md-sys-color-error: #FFB4AB;
   --md-sys-color-on-error: #690005;
@@ -225,7 +226,9 @@
 }
 
 :root[data-theme='dark'],
-:root[data-theme='dark'][data-palette='indigo'] {
+:root[data-theme='amoled'],
+:root[data-theme='dark'][data-palette='indigo'],
+:root[data-theme='amoled'][data-palette='indigo'] {
   --md-sys-color-primary: #B4C5FF;
   --md-sys-color-on-primary: #0F2969;
   --md-sys-color-primary-container: #2A4182;
@@ -300,7 +303,8 @@
   --md-sys-color-inverse-primary: #80D5D4;
 }
 
-:root[data-theme='dark'][data-palette='teal'] {
+:root[data-theme='dark'][data-palette='teal'],
+:root[data-theme='amoled'][data-palette='teal'] {
   --md-sys-color-primary: #80D5D4;
   --md-sys-color-on-primary: #003737;
   --md-sys-color-primary-container: #004F50;
@@ -375,7 +379,8 @@
   --md-sys-color-inverse-primary: #A6D39A;
 }
 
-:root[data-theme='dark'][data-palette='sage'] {
+:root[data-theme='dark'][data-palette='sage'],
+:root[data-theme='amoled'][data-palette='sage'] {
   --md-sys-color-primary: #A6D39A;
   --md-sys-color-on-primary: #12380F;
   --md-sys-color-primary-container: #295024;
@@ -450,7 +455,8 @@
   --md-sys-color-inverse-primary: #FFB59A;
 }
 
-:root[data-theme='dark'][data-palette='rose'] {
+:root[data-theme='dark'][data-palette='rose'],
+:root[data-theme='amoled'][data-palette='rose'] {
   --md-sys-color-primary: #FFB59A;
   --md-sys-color-on-primary: #571F08;
   --md-sys-color-primary-container: #74341C;
@@ -525,7 +531,8 @@
   --md-sys-color-inverse-primary: #F2C05A;
 }
 
-:root[data-theme='dark'][data-palette='amber'] {
+:root[data-theme='dark'][data-palette='amber'],
+:root[data-theme='amoled'][data-palette='amber'] {
   --md-sys-color-primary: #F2C05A;
   --md-sys-color-on-primary: #422D00;
   --md-sys-color-primary-container: #5E4200;
@@ -600,7 +607,8 @@
   --md-sys-color-inverse-primary: #F3B0E1;
 }
 
-:root[data-theme='dark'][data-palette='violet'] {
+:root[data-theme='dark'][data-palette='violet'],
+:root[data-theme='amoled'][data-palette='violet'] {
   --md-sys-color-primary: #F3B0E1;
   --md-sys-color-on-primary: #4E1C44;
   --md-sys-color-primary-container: #68335C;
@@ -675,7 +683,8 @@
   --md-sys-color-inverse-primary: #96CCFF;
 }
 
-:root[data-theme='dark'][data-palette='ocean'] {
+:root[data-theme='dark'][data-palette='ocean'],
+:root[data-theme='amoled'][data-palette='ocean'] {
   --md-sys-color-primary: #96CCFF;
   --md-sys-color-on-primary: #003352;
   --md-sys-color-primary-container: #004A75;
@@ -750,7 +759,8 @@
   --md-sys-color-inverse-primary: #6CDBAC;
 }
 
-:root[data-theme='dark'][data-palette='emerald'] {
+:root[data-theme='dark'][data-palette='emerald'],
+:root[data-theme='amoled'][data-palette='emerald'] {
   --md-sys-color-primary: #6CDBAC;
   --md-sys-color-on-primary: #003826;
   --md-sys-color-primary-container: #005138;
@@ -825,7 +835,8 @@
   --md-sys-color-inverse-primary: #FFB4A0;
 }
 
-:root[data-theme='dark'][data-palette='coral'] {
+:root[data-theme='dark'][data-palette='coral'],
+:root[data-theme='amoled'][data-palette='coral'] {
   --md-sys-color-primary: #FFB4A0;
   --md-sys-color-on-primary: #601402;
   --md-sys-color-primary-container: #8B1E02;
@@ -900,7 +911,8 @@
   --md-sys-color-inverse-primary: #FFB2BE;
 }
 
-:root[data-theme='dark'][data-palette='crimson'] {
+:root[data-theme='dark'][data-palette='crimson'],
+:root[data-theme='amoled'][data-palette='crimson'] {
   --md-sys-color-primary: #FFB2BE;
   --md-sys-color-on-primary: #660024;
   --md-sys-color-primary-container: #881234;
@@ -975,7 +987,8 @@
   --md-sys-color-inverse-primary: #CABFFF;
 }
 
-:root[data-theme='dark'][data-palette='lavender'] {
+:root[data-theme='dark'][data-palette='lavender'],
+:root[data-theme='amoled'][data-palette='lavender'] {
   --md-sys-color-primary: #CABFFF;
   --md-sys-color-on-primary: #2F1A81;
   --md-sys-color-primary-container: #463598;
@@ -1050,7 +1063,8 @@
   --md-sys-color-inverse-primary: #AECAE2;
 }
 
-:root[data-theme='dark'][data-palette='slate'] {
+:root[data-theme='dark'][data-palette='slate'],
+:root[data-theme='amoled'][data-palette='slate'] {
   --md-sys-color-primary: #AECAE2;
   --md-sys-color-on-primary: #173041;
   --md-sys-color-primary-container: #2F4658;
@@ -1084,6 +1098,30 @@
   --md-sys-color-inverse-surface: #E0E4E8;
   --md-sys-color-inverse-on-surface: #191D20;
   --md-sys-color-inverse-primary: #465D71;
+}
+
+/* ==========================================================================
+   AMOLED Pure Black Surface Overrides (Applies cleanly across all 12 palettes)
+   ========================================================================== */
+:root[data-theme='amoled'],
+:root[data-theme='amoled'][data-palette] {
+  color-scheme: dark;
+  --md-sys-color-background: #000000;
+  --md-sys-color-on-background: #F2F2F5;
+  --md-sys-color-surface: #000000;
+  --md-sys-color-on-surface: #F2F2F5;
+  --md-sys-color-surface-variant: #232329;
+  --md-sys-color-on-surface-variant: #B5B5C0;
+
+  --md-sys-color-surface-container-lowest: #000000;
+  --md-sys-color-surface-container-low: #0A0A0C;
+  --md-sys-color-surface-container: #121215;
+  --md-sys-color-surface-container-high: #1A1A1E;
+  --md-sys-color-surface-container-highest: #232329;
+
+  --md-sys-color-outline-variant: #2A2A32;
+  --md-sys-color-inverse-on-surface: #0A0A0C;
+  --md-sys-color-scrim: rgba(0, 0, 0, 0.78);
 }
 
 /* ==========================================================================

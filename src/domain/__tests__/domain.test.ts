@@ -4,6 +4,7 @@ import {
   PALETTE_IDS,
   SCHEMA_VERSION,
   SUPPORTED_LOCALES,
+  THEME_MODES,
   clampInteger,
   err,
   isAppLocale,
@@ -13,6 +14,7 @@ import {
   isPaletteId,
   isPanelId,
   isTabId,
+  isThemeMode,
   mapResult,
   ok,
   padTwoDigits,
@@ -76,31 +78,47 @@ describe('domain/shared', () => {
 });
 
 describe('domain/settings', () => {
-  it('resolves theme mode based on OS preference', () => {
+  it('resolves theme mode based on OS preference including AMOLED', () => {
+    expect(THEME_MODES).toEqual(['system', 'light', 'dark', 'amoled']);
+    expect(isThemeMode('amoled')).toBe(true);
     expect(resolveTheme('system', true)).toBe('dark');
     expect(resolveTheme('system', false)).toBe('light');
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
+    expect(resolveTheme('amoled', true)).toBe('amoled');
+    expect(resolveTheme('amoled', false)).toBe('amoled');
   });
 
-  it('validates settings with safe fallbacks and rejects incompatible schemas', () => {
+  it('validates settings with safe fallbacks, AMOLED mode, snowfallEnabled, and rejects incompatible schemas', () => {
     const valid = validateAppSettings({
       schemaVersion: SCHEMA_VERSION,
-      themeMode: 'dark',
+      themeMode: 'amoled',
       paletteId: 'teal',
       navPosition: 'left',
       startPage: 'timer',
       animationsEnabled: false,
+      snowfallEnabled: true,
     });
 
     expect(valid.ok).toBe(true);
     if (valid.ok) {
-      expect(valid.value.themeMode).toBe('dark');
+      expect(valid.value.themeMode).toBe('amoled');
       expect(valid.value.paletteId).toBe('teal');
       expect(valid.value.navPosition).toBe('left');
       expect(valid.value.startPage).toBe('timer');
       expect(valid.value.animationsEnabled).toBe(false);
+      expect(valid.value.snowfallEnabled).toBe(true);
       expect(valid.value.alarmSoundId).toBe(DEFAULT_APP_SETTINGS.alarmSoundId);
+    }
+
+    // Legacy payload without snowfallEnabled falls back safely to false
+    const legacy = validateAppSettings({
+      schemaVersion: SCHEMA_VERSION,
+      themeMode: 'dark',
+    });
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) {
+      expect(legacy.value.snowfallEnabled).toBe(false);
     }
 
     const wrongVersion = validateAppSettings({ schemaVersion: 99 });
@@ -204,11 +222,16 @@ describe('domain/settings', () => {
 });
 
 describe('domain/backup', () => {
-  it('validates backup payload schema and collections including locale', () => {
+  it('validates backup payload schema and collections including locale, AMOLED, and snowfall', () => {
     const validPayload = validateBackupPayload({
       schemaVersion: SCHEMA_VERSION,
       exportedAt: 1_700_000_000_000,
-      settings: { ...DEFAULT_APP_SETTINGS, locale: 'ru' },
+      settings: {
+        ...DEFAULT_APP_SETTINGS,
+        locale: 'ru',
+        themeMode: 'amoled',
+        snowfallEnabled: true,
+      },
       worldClocks: [],
       savedTimers: [],
       alarms: [],
@@ -218,6 +241,8 @@ describe('domain/backup', () => {
     expect(validPayload.ok).toBe(true);
     if (validPayload.ok) {
       expect(validPayload.value.settings.locale).toBe('ru');
+      expect(validPayload.value.settings.themeMode).toBe('amoled');
+      expect(validPayload.value.settings.snowfallEnabled).toBe(true);
     }
 
     const invalidPayload = validateBackupPayload({

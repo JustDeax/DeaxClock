@@ -386,3 +386,13 @@ export function SmartphoneIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function SnowflakeIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <path d="M12 2v20M2 12h20" />
+      <path d="m4.93 4.93 14.14 14.14M19.07 4.93 4.93 19.07" />
+      <path d="m9.5 4.5 2.5 2.5 2.5-2.5M9.5 19.5 12 17l2.5 2.5M4.5 9.5 7 12l-2.5 2.5M19.5 9.5 17 12l2.5 2.5" />
+    </svg>
+  );
+}

@@ -13,10 +13,10 @@ import {
   type ValidationError,
 } from '../shared';
 
-export const THEME_MODES = ['system', 'light', 'dark'] as const;
+export const THEME_MODES = ['system', 'light', 'dark', 'amoled'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
 
-export type ResolvedTheme = 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark' | 'amoled';
 
 export const PALETTE_IDS = [
   'indigo',
@@ -55,6 +55,7 @@ export interface AppSettings {
   readonly startPage: TabId;
   readonly navPosition: DockPosition;
   readonly animationsEnabled: boolean;
+  readonly snowfallEnabled: boolean;
   readonly alarmSoundId: SoundPresetId;
   readonly timerSoundId: SoundPresetId;
   readonly graduallyIncreaseSound: boolean;
@@ -69,6 +70,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   startPage: 'world-clock',
   navPosition: 'bottom',
   animationsEnabled: true,
+  snowfallEnabled: false,
   alarmSoundId: 'chime',
   timerSoundId: 'bell',
   graduallyIncreaseSound: true,
@@ -169,6 +171,11 @@ export function validateAppSettings(
       ? raw['animationsEnabled']
       : DEFAULT_APP_SETTINGS.animationsEnabled;
 
+  const snowfallEnabled =
+    typeof raw['snowfallEnabled'] === 'boolean'
+      ? raw['snowfallEnabled']
+      : DEFAULT_APP_SETTINGS.snowfallEnabled;
+
   const alarmSoundId = isSoundPresetId(raw['alarmSoundId'])
     ? raw['alarmSoundId']
     : DEFAULT_APP_SETTINGS.alarmSoundId;
@@ -191,6 +198,7 @@ export function validateAppSettings(
     startPage,
     navPosition,
     animationsEnabled,
+    snowfallEnabled,
     alarmSoundId,
     timerSoundId,
     graduallyIncreaseSound,

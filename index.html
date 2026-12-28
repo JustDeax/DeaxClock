@@ -84,6 +84,7 @@
               if (
                 parsed.themeMode === 'light' ||
                 parsed.themeMode === 'dark' ||
+                parsed.themeMode === 'amoled' ||
                 parsed.themeMode === 'system'
               ) {
                 themeMode = parsed.themeMode;
@@ -119,7 +120,7 @@
         root.dataset.theme = resolvedTheme;
         root.dataset.palette = paletteId;
         root.dataset.motion = motion;
-        root.style.colorScheme = resolvedTheme;
+        root.style.colorScheme = resolvedTheme === 'light' ? 'light' : 'dark';
         if (customAccentHex) {
           root.style.setProperty('--md-sys-color-primary', customAccentHex);
         }

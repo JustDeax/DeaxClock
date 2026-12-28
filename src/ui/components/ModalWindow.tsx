@@ -10,6 +10,7 @@ export interface ModalWindowProps {
   readonly onClose: () => void;
   readonly title: string;
   readonly subtitle?: string;
+  readonly subHeader?: ReactNode;
   readonly closeLabel?: string;
   readonly size?: ModalWindowSize;
   readonly children: ReactNode;
@@ -27,6 +28,7 @@ export function ModalWindow({
   onClose,
   title,
   subtitle,
+  subHeader,
   closeLabel,
   size = 'md',
   children,
@@ -98,6 +100,10 @@ export function ModalWindow({
             onClick={onClose}
           />
         </header>
+
+        {subHeader !== undefined && (
+          <div className="shrink-0 px-6 pb-3">{subHeader}</div>
+        )}
 
         <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6">{children}</div>
 

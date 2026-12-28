@@ -34,6 +34,7 @@ import {
   MoonIcon,
   PomodoroIcon,
   SettingsIcon,
+  SnowfallOverlay,
   StatsIcon,
   StopwatchIcon,
   SunIcon,
@@ -227,6 +228,7 @@ export function AppShell({ container }: AppShellProps) {
 
   const { activeTab, activePanel, settings, resolvedTheme } = state;
   const { locale } = settings;
+  const isDarkSurface = resolvedTheme === 'dark' || resolvedTheme === 'amoled';
 
   useEffect(() => {
     const measureChipFit = (): void => {
@@ -399,23 +401,21 @@ export function AppShell({ container }: AppShellProps) {
           <div ref={actionsRef} className="flex items-center gap-1 sm:gap-2 shrink-0">
             <IconButton
               icon={
-                resolvedTheme === 'dark' ? (
+                isDarkSurface ? (
                   <SunIcon size={20} />
                 ) : (
                   <MoonIcon size={20} />
                 )
               }
               label={
-                resolvedTheme === 'dark'
+                isDarkSurface
                   ? t(locale, 'shell.switchToLight')
                   : t(locale, 'shell.switchToDark')
               }
               variant="standard"
               size="md"
               onClick={() => {
-                controller.setThemeMode(
-                  resolvedTheme === 'dark' ? 'light' : 'dark',
-                );
+                controller.setThemeMode(isDarkSurface ? 'light' : 'dark');
               }}
             />
 
@@ -449,6 +449,12 @@ export function AppShell({ container }: AppShellProps) {
           </div>
         </main>
       </div>
+
+      {/* Ambient Seasonal Snowfall Overlay (above stage, beneath modals & alerts) */}
+      <SnowfallOverlay
+        enabled={settings.snowfallEnabled}
+        tone={resolvedTheme}
+      />
 
       {/* Shell Modal Windows */}
       <SettingsWindow
