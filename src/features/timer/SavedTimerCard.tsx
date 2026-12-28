@@ -2,15 +2,20 @@ import { useState, type KeyboardEvent } from 'react';
 import { formatDurationHms, type SavedTimer } from '../../application';
 import {
   Button,
+  DragHandle,
   EditIcon,
   IconButton,
   PlayIcon,
   TrashIcon,
+  type ReorderHandleProps,
+  type ReorderItemProps,
 } from '../../ui';
 
 export interface SavedTimerCardProps {
   readonly timer: SavedTimer;
   readonly isActive: boolean;
+  readonly itemProps?: ReorderItemProps;
+  readonly handleProps?: ReorderHandleProps;
   readonly onStart: (id: string) => void;
   readonly onRename: (id: string, nextName: string) => void;
   readonly onDelete: (id: string) => void;
@@ -19,6 +24,8 @@ export interface SavedTimerCardProps {
 export function SavedTimerCard({
   timer,
   isActive,
+  itemProps,
+  handleProps,
   onStart,
   onRename,
   onDelete,
@@ -52,7 +59,9 @@ export function SavedTimerCard({
 
   return (
     <article
-      className="md-city-card flex flex-col justify-between gap-4"
+      {...itemProps}
+      draggable={editing ? false : itemProps?.draggable}
+      className="md-city-card md-reorder-item flex flex-col justify-between gap-4"
       style={
         isActive
           ? {
@@ -62,7 +71,8 @@ export function SavedTimerCard({
           : undefined
       }
     >
-      <div className="flex items-start justify-between gap-2">
+      {/* Top Row: Name + Drag Handle & Delete */}
+      <div className="flex items-center justify-between gap-2">
         {editing ? (
           <input
             type="text"
@@ -92,20 +102,24 @@ export function SavedTimerCard({
           </button>
         )}
 
-        <IconButton
-          icon={<TrashIcon size={17} />}
-          label={`Delete ${timer.name}`}
-          variant="standard"
-          size="sm"
-          onClick={() => {
-            onDelete(timer.id);
-          }}
-        />
+        <div className="flex shrink-0 items-center gap-0.5">
+          {handleProps !== undefined && <DragHandle {...handleProps} />}
+          <IconButton
+            icon={<TrashIcon size={17} />}
+            label={`Delete ${timer.name}`}
+            variant="standard"
+            size="sm"
+            onClick={() => {
+              onDelete(timer.id);
+            }}
+          />
+        </div>
       </div>
 
-      <div className="flex items-end justify-between gap-3">
+      {/* Centered Time + Centered Start Button on Next Row */}
+      <div className="flex flex-col items-center gap-4 pt-1">
         <span
-          className="md-city-time md-tabular-nums"
+          className="md-city-time md-tabular-nums text-center"
           style={{ color: 'inherit' }}
         >
           {formatDurationHms(timer.durationMs)}
@@ -113,11 +127,12 @@ export function SavedTimerCard({
 
         <Button
           variant={isActive ? 'filled' : 'tonal'}
-          size="sm"
-          leadingIcon={<PlayIcon size={15} />}
+          size="md"
+          leadingIcon={<PlayIcon size={16} />}
           onClick={() => {
             onStart(timer.id);
           }}
+          className="min-w-[8.5rem]"
         >
           Start
         </Button>

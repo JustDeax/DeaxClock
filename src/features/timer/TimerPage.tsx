@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
@@ -13,6 +13,7 @@ import {
   PlayIcon,
   PlusIcon,
   ResetIcon,
+  useGridReorder,
   type CircularProgressTone,
 } from '../../ui';
 import { AddSavedTimerWindow } from './AddSavedTimerWindow';
@@ -21,19 +22,6 @@ import { SavedTimerCard } from './SavedTimerCard';
 export interface TimerPageProps {
   readonly controller: TimerController;
 }
-
-const QUICK_PRESETS: readonly {
-  readonly label: string;
-  readonly durationMs: DurationMs;
-}[] = [
-  { label: '1m', durationMs: 60_000 },
-  { label: '3m', durationMs: 180_000 },
-  { label: '5m', durationMs: 300_000 },
-  { label: '10m', durationMs: 600_000 },
-  { label: '15m', durationMs: 900_000 },
-  { label: '30m', durationMs: 1_800_000 },
-  { label: '1h', durationMs: 3_600_000 },
-];
 
 function getRingTone(
   status: 'idle' | 'running' | 'paused' | 'finished',
@@ -77,6 +65,18 @@ export function TimerPage({ controller }: TimerPageProps) {
   const isPaused = state.status === 'paused';
   const isFinished = state.status === 'finished';
 
+  const savedTimerIds = useMemo(
+    () => state.savedTimers.map((timer) => timer.id),
+    [state.savedTimers],
+  );
+
+  const reorder = useGridReorder({
+    ids: savedTimerIds,
+    onReorder: (orderedIds) => {
+      controller.reorderSavedTimers(orderedIds);
+    },
+  });
+
   const canStart =
     isRunning ||
     (isPaused && snapshot.remainingMs > 0) ||
@@ -98,7 +98,7 @@ export function TimerPage({ controller }: TimerPageProps) {
       className="md-animate-page flex flex-1 flex-col gap-8"
     >
       {isIdle ? (
-        /* Idle Setup Stage: Seamless Barrel Picker + Quick Presets + Hero Start + Saved Timers */
+        /* Idle Setup Stage: Seamless Barrel Picker + Hero Start + Saved Timers */
         <div
           className={`md-center-stage ${state.savedTimers.length > 0 ? 'md-center-stage--top' : ''}`}
         >
@@ -156,31 +156,6 @@ export function TimerPage({ controller }: TimerPageProps) {
             />
           </div>
 
-          {/* Quick Duration Preset Chips */}
-          <div
-            role="group"
-            aria-label="Quick duration presets"
-            className="flex flex-wrap items-center justify-center gap-2"
-          >
-            {QUICK_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                data-selected={
-                  state.configuredDurationMs === preset.durationMs
-                    ? 'true'
-                    : 'false'
-                }
-                onClick={() => {
-                  controller.setDurationMs(preset.durationMs);
-                }}
-                className="md-preset-chip md-tabular-nums"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
           {/* Hero Start Action */}
           <div className="md-controls-row">
             <Button
@@ -195,7 +170,7 @@ export function TimerPage({ controller }: TimerPageProps) {
             </Button>
           </div>
 
-          {/* Compact Saved Timers Section (No dashed borders) */}
+          {/* Compact Saved Timers Section (Reorderable, No dashed borders) */}
           <section
             aria-labelledby="saved-timers-heading"
             className="mt-2 flex w-full max-w-[920px] flex-col gap-4 pb-4"
@@ -231,6 +206,12 @@ export function TimerPage({ controller }: TimerPageProps) {
                     key={saved.id}
                     timer={saved}
                     isActive={state.activeSavedTimerId === saved.id}
+                    itemProps={reorder.getItemProps(saved.id)}
+                    handleProps={
+                      reorder.canReorder
+                        ? reorder.getHandleProps(saved.id, saved.name)
+                        : undefined
+                    }
                     onStart={(id) => {
                       controller.startSavedTimer(id);
                     }}

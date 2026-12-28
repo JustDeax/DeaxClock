@@ -1,12 +1,16 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import type { WorldClockController } from '../../application';
+import {
+  WORLD_CITIES,
+  type WorldClockController,
+} from '../../application';
 import {
   Button,
   Chip,
-  GlobeIcon,
+  DragHandle,
   IconButton,
   PlusIcon,
   TrashIcon,
+  useGridReorder,
 } from '../../ui';
 import { AddCityWindow } from './AddCityWindow';
 
@@ -57,6 +61,20 @@ function splitClockHoursMinutes(
   return [String(hours).padStart(2, '0'), String(minutes).padStart(2, '0')];
 }
 
+function formatLocalLocationLabel(timeZone: string): string {
+  const matchedCity = WORLD_CITIES.find((city) => city.timeZone === timeZone);
+  if (matchedCity !== undefined) {
+    return `${matchedCity.city}, ${matchedCity.country}`;
+  }
+  const segments = timeZone.split('/').filter((part) => part.length > 0);
+  if (segments.length >= 2) {
+    const cityPart = (segments[segments.length - 1] ?? '').replace(/_/g, ' ');
+    const regionPart = (segments[0] ?? '').replace(/_/g, ' ');
+    return `${cityPart}, ${regionPart}`;
+  }
+  return timeZone.replace(/_/g, ' ');
+}
+
 export function WorldClockPage({ controller }: WorldClockPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
@@ -90,20 +108,38 @@ export function WorldClockPage({ controller }: WorldClockPageProps) {
     [view.snapshots, currentSnap],
   );
 
+  const otherClockIds = useMemo(
+    () => otherSnaps.map((snap) => snap.item.id),
+    [otherSnaps],
+  );
+
+  const reorder = useGridReorder({
+    ids: otherClockIds,
+    onReorder: (orderedIds) => {
+      controller.reorderClocks(orderedIds);
+    },
+  });
+
   const localOffsetMinutes = currentSnap?.utcOffsetMinutes ?? 0;
+  const localLocationLabel = useMemo(
+    () => formatLocalLocationLabel(view.localTimeZone),
+    [view.localTimeZone],
+  );
 
   return (
     <section
       aria-label="World Clock"
-      className="md-animate-page flex flex-1 flex-col gap-10"
+      className="md-animate-page flex flex-1 flex-col gap-8"
     >
       {/* Hero Local Clock Stage directly on surface */}
       {currentSnap !== null && (
         <div
-          className={`md-center-stage ${otherSnaps.length > 0 ? 'py-4 sm:py-8' : ''}`}
+          className={`md-center-stage ${otherSnaps.length > 0 ? 'md-center-stage--top' : ''}`}
         >
-          <div className="md-clock-date-pill">
+          <div className="md-clock-date-pill flex-wrap justify-center text-center">
             <span>{currentSnap.formattedDate}</span>
+            <span aria-hidden="true">·</span>
+            <span>{localLocationLabel}</span>
             <span aria-hidden="true">·</span>
             <span>{currentSnap.utcOffsetLabel}</span>
           </div>
@@ -137,98 +173,114 @@ export function WorldClockPage({ controller }: WorldClockPageProps) {
             })()}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <div className="md-meta-card">
-              <span
-                className="inline-flex items-center"
-                style={{ color: 'var(--md-sys-color-primary)' }}
+          {/* World Clock Section (Always Visible, Matching Saved Timers Layout) */}
+          <section
+            aria-labelledby="world-clock-list-heading"
+            className="mt-2 flex w-full max-w-[920px] flex-col gap-4 pb-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2
+                id="world-clock-list-heading"
+                className="md-title-medium m-0"
+                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
               >
-                <GlobeIcon size={18} />
-              </span>
-              <strong>{view.localTimeZone}</strong>
+                World Clock
+                {otherSnaps.length > 0 ? ` (${otherSnaps.length})` : ''}
+              </h2>
+
+              <Button
+                variant="tonal"
+                size="sm"
+                leadingIcon={<PlusIcon size={16} />}
+                onClick={() => {
+                  setAddWindowOpen(true);
+                }}
+              >
+                Add City
+              </Button>
             </div>
 
-            <Button
-              variant="tonal"
-              size="md"
-              leadingIcon={<PlusIcon size={18} />}
-              onClick={() => {
-                setAddWindowOpen(true);
-              }}
-            >
-              Add City
-            </Button>
-          </div>
-        </div>
-      )}
+            {otherSnaps.length > 0 && (
+              <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {otherSnaps.map((snap) => {
+                  const { item } = snap;
+                  const dayDiffLabel = formatDayDiffLabel(snap.dayDifference);
+                  const relOffsetLabel = formatRelativeOffsetLabel(
+                    snap.utcOffsetMinutes,
+                    localOffsetMinutes,
+                  );
+                  const subtitle =
+                    item.country.length > 0
+                      ? `${item.country} · ${snap.utcOffsetLabel}`
+                      : snap.utcOffsetLabel;
 
-      {/* Added World Cities Seamless Grid */}
-      {otherSnaps.length > 0 && (
-        <div className="grid w-full grid-cols-1 gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
-          {otherSnaps.map((snap) => {
-            const { item } = snap;
-            const dayDiffLabel = formatDayDiffLabel(snap.dayDifference);
-            const relOffsetLabel = formatRelativeOffsetLabel(
-              snap.utcOffsetMinutes,
-              localOffsetMinutes,
-            );
-            const subtitle =
-              item.country.length > 0
-                ? `${item.country} · ${snap.utcOffsetLabel}`
-                : snap.utcOffsetLabel;
-
-            return (
-              <article
-                key={item.id}
-                className="md-city-card flex flex-col justify-between gap-5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h2 className="md-title-large m-0 truncate">
-                      {item.label}
-                    </h2>
-                    <p
-                      className="md-body-small m-0 mt-1 truncate"
-                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  return (
+                    <article
+                      key={item.id}
+                      {...reorder.getItemProps(item.id)}
+                      className="md-city-card md-reorder-item flex flex-col justify-between gap-5"
                     >
-                      {subtitle}
-                    </p>
-                  </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="md-title-large m-0 truncate">
+                            {item.label}
+                          </h3>
+                          <p
+                            className="md-body-small m-0 mt-1 truncate"
+                            style={{
+                              color: 'var(--md-sys-color-on-surface-variant)',
+                            }}
+                          >
+                            {subtitle}
+                          </p>
+                        </div>
 
-                  <IconButton
-                    icon={<TrashIcon size={18} />}
-                    label={`Remove ${item.label}`}
-                    variant="standard"
-                    size="sm"
-                    onClick={() => {
-                      controller.removeClock(item.id);
-                    }}
-                  />
-                </div>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          {reorder.canReorder && (
+                            <DragHandle
+                              {...reorder.getHandleProps(item.id, item.label)}
+                            />
+                          )}
+                          <IconButton
+                            icon={<TrashIcon size={18} />}
+                            label={`Remove ${item.label}`}
+                            variant="standard"
+                            size="sm"
+                            onClick={() => {
+                              controller.removeClock(item.id);
+                            }}
+                          />
+                        </div>
+                      </div>
 
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="flex items-baseline gap-1">
-                    <span className="md-city-time md-tabular-nums">
-                      {snap.formattedTime}
-                    </span>
-                    <span
-                      className="md-title-medium md-tabular-nums"
-                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                    >
-                      :{snap.formattedSeconds}
-                    </span>
-                  </div>
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="flex items-baseline gap-1">
+                          <span className="md-city-time md-tabular-nums">
+                            {snap.formattedTime}
+                          </span>
+                          <span
+                            className="md-title-medium md-tabular-nums"
+                            style={{
+                              color: 'var(--md-sys-color-on-surface-variant)',
+                            }}
+                          >
+                            :{snap.formattedSeconds}
+                          </span>
+                        </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Chip variant="primary">{relOffsetLabel}</Chip>
-                    {dayDiffLabel !== null && (
-                      <Chip variant="tertiary">{dayDiffLabel}</Chip>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Chip variant="primary">{relOffsetLabel}</Chip>
+                          {dayDiffLabel !== null && (
+                            <Chip variant="tertiary">{dayDiffLabel}</Chip>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 

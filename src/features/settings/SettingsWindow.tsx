@@ -4,7 +4,9 @@ import {
   type AlertService,
   type AppShellController,
   type AppShellState,
+  type BackupService,
   type DockPosition,
+  type FileTransferPort,
   type ImageColorExtractorPort,
   type SoundPresetId,
   type ThemeMode,
@@ -23,8 +25,10 @@ import {
   SegmentedButton,
   SunIcon,
   Switch,
+  TransferIcon,
   VolumeIcon,
 } from '../../ui';
+import { BackupWindow } from '../backup/BackupWindow';
 import {
   ColorSchemeWindow,
   PALETTE_DESCRIPTORS,
@@ -41,6 +45,8 @@ export interface SettingsWindowProps {
   readonly controller: AppShellController;
   readonly alertService: AlertService;
   readonly imageColorExtractor: ImageColorExtractorPort;
+  readonly backupService: BackupService;
+  readonly fileTransfer: FileTransferPort;
 }
 
 const THEME_OPTIONS: readonly {
@@ -71,6 +77,42 @@ const SOUND_LABELS: Readonly<Record<SoundPresetId, string>> = {
   gentle: 'Gentle Rise',
 };
 
+const QUICK_PALETTES = PALETTE_DESCRIPTORS.slice(0, 6);
+
+const ABOUT_CAPABILITIES: readonly {
+  readonly title: string;
+  readonly detail: string;
+}[] = [
+  {
+    title: 'World Clock',
+    detail: 'Live local hero display with customizable global time zones',
+  },
+  {
+    title: 'Countdown Timer',
+    detail: 'Tactile barrel picker, saved timer presets, and progress ring',
+  },
+  {
+    title: 'Pomodoro',
+    detail: 'Configurable focus, short break, and long break work cycles',
+  },
+  {
+    title: 'Stopwatch',
+    detail: 'Centisecond precision with live split and total lap tracking',
+  },
+  {
+    title: 'Alarms',
+    detail: 'Persistent one-time & daily alarms with Web Audio tones and notifications',
+  },
+  {
+    title: 'Analytics & Backup',
+    detail: 'Private IndexedDB focus statistics and schema-validated JSON Export / Import',
+  },
+  {
+    title: 'Material Design 3',
+    detail: 'Light/Dark themes, 12 palettes, custom HEX accents, and image color extraction',
+  },
+];
+
 function formatPermissionStatus(
   permission: 'default' | 'granted' | 'denied' | 'unsupported',
 ): string {
@@ -93,6 +135,8 @@ export function SettingsWindow({
   controller,
   alertService,
   imageColorExtractor,
+  backupService,
+  fileTransfer,
 }: SettingsWindowProps) {
   const alertState = useSyncExternalStore(
     alertService.subscribe,
@@ -100,6 +144,7 @@ export function SettingsWindow({
   );
   const [colorWindowOpen, setColorWindowOpen] = useState(false);
   const [startPageWindowOpen, setStartPageWindowOpen] = useState(false);
+  const [backupWindowOpen, setBackupWindowOpen] = useState(false);
 
   const { settings } = state;
   const activePalette = PALETTE_DESCRIPTORS.find(
@@ -113,13 +158,17 @@ export function SettingsWindow({
     alertService.stopSound();
     setColorWindowOpen(false);
     setStartPageWindowOpen(false);
+    setBackupWindowOpen(false);
     onClose();
   };
+
+  const anySubWindowOpen =
+    colorWindowOpen || startPageWindowOpen || backupWindowOpen;
 
   return (
     <>
       <ModalWindow
-        open={open && !colorWindowOpen && !startPageWindowOpen}
+        open={open && !anySubWindowOpen}
         onClose={handleClose}
         title="Settings"
         size="md"
@@ -142,7 +191,61 @@ export function SettingsWindow({
         }
       >
         <div className="flex flex-col gap-6">
-          {/* Section 1: Appearance */}
+          {/* Section 1 (Top): About Deax Clock */}
+          <section className="md-settings-section" aria-label="About Deax Clock">
+            <h3 className="md-settings-section-title">About</h3>
+
+            <div className="md-setting-row md-setting-row--stack">
+              <div className="md-setting-info">
+                <span className="md-setting-name">Deax Clock</span>
+                <span className="md-setting-desc">
+                  100% client-side static Material Design 3 clock suite. Runs
+                  entirely locally in your browser with zero backend and zero
+                  external servers.
+                </span>
+              </div>
+
+              <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
+                {ABOUT_CAPABILITIES.map((cap) => (
+                  <li
+                    key={cap.title}
+                    className="flex flex-col gap-0.5 rounded-[14px] px-3 py-2"
+                    style={{
+                      backgroundColor: 'var(--md-sys-color-surface-container)',
+                    }}
+                  >
+                    <span className="text-xs font-bold">{cap.title}</span>
+                    <span
+                      className="text-xs leading-snug"
+                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      {cap.detail}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="flex items-center justify-between pt-1 text-sm">
+                <span
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  Author
+                </span>
+                <a
+                  href="https://github.com/JustDeax"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4"
+                  style={{ color: 'var(--md-sys-color-primary)' }}
+                >
+                  <span>JustDeax</span>
+                  <ExternalLinkIcon size={13} />
+                </a>
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Appearance */}
           <section className="md-settings-section" aria-label="Appearance">
             <h3 className="md-settings-section-title">
               Appearance — Material 3 Expressive
@@ -167,13 +270,13 @@ export function SettingsWindow({
               />
             </div>
 
-            {/* Quick Palette Swatches */}
+            {/* Quick Palette Swatches (6 primary presets) */}
             <div
               role="radiogroup"
-              aria-label="Color palette"
+              aria-label="Quick color palettes"
               className="md-theme-swatches"
             >
-              {PALETTE_DESCRIPTORS.map((palette) => {
+              {QUICK_PALETTES.map((palette) => {
                 const selected =
                   settings.customAccentHex === null &&
                   settings.paletteId === palette.id;
@@ -199,7 +302,7 @@ export function SettingsWindow({
               })}
             </div>
 
-            {/* Advanced Color Scheme Sub-Window */}
+            {/* Color Scheme Sub-Window (All 12 palettes + Custom HEX + Image Extraction) */}
             <button
               type="button"
               onClick={() => {
@@ -213,21 +316,19 @@ export function SettingsWindow({
                   style={{
                     backgroundColor:
                       settings.customAccentHex ??
+                      activePalette?.primary ??
                       'var(--md-sys-color-primary-container)',
-                    color:
-                      settings.customAccentHex !== null
-                        ? '#FFFFFF'
-                        : 'var(--md-sys-color-on-primary-container)',
+                    color: '#FFFFFF',
                   }}
                 >
                   <PaletteIcon size={20} />
                 </span>
                 <div className="md-setting-info">
                   <span className="md-setting-name">Color Scheme</span>
-                  <span className="md-setting-desc truncate">
+                  <span className="md-setting-desc">
                     {settings.customAccentHex !== null
-                      ? `Custom seed · ${settings.customAccentHex}`
-                      : `${activePalette?.label ?? settings.paletteId} · Custom HEX or image import`}
+                      ? `Custom color · ${settings.customAccentHex} · More preset colors · Color from image`
+                      : 'More preset colors · Custom color · Color from image'}
                   </span>
                 </div>
               </div>
@@ -240,23 +341,23 @@ export function SettingsWindow({
             </button>
           </section>
 
-          {/* Section 2: Navigation & Behavior */}
+          {/* Section 3: Interface & Layout */}
           <section
             className="md-settings-section"
-            aria-label="Navigation and behavior"
+            aria-label="Interface and layout"
           >
             <h3 className="md-settings-section-title">Interface &amp; Layout</h3>
 
-            {/* Navigation Dock Position */}
+            {/* Navigation Bar Dock Position */}
             <div className="md-setting-row md-setting-row--stack">
               <div className="md-setting-info">
-                <span className="md-setting-name">Navigation Rail</span>
+                <span className="md-setting-name">Navigation Bar</span>
                 <span className="md-setting-desc">
                   Dock position on desktop screens
                 </span>
               </div>
               <SegmentedButton
-                ariaLabel="Navigation dock position"
+                ariaLabel="Navigation bar position"
                 options={DOCK_OPTIONS}
                 value={settings.navPosition}
                 onChange={(position) => {
@@ -312,7 +413,7 @@ export function SettingsWindow({
             </div>
           </section>
 
-          {/* Section 3: Sound & Alerts */}
+          {/* Section 4: Sound & Alerts */}
           <section className="md-settings-section" aria-label="Sound and alerts">
             <h3 className="md-settings-section-title">Sound &amp; Alerts</h3>
 
@@ -464,38 +565,42 @@ export function SettingsWindow({
             </div>
           </section>
 
-          {/* Section 4: About */}
-          <section className="md-settings-section" aria-label="About Deax Clock">
-            <h3 className="md-settings-section-title">About</h3>
+          {/* Section 5: Data & Backup */}
+          <section className="md-settings-section" aria-label="Data and backup">
+            <h3 className="md-settings-section-title">Data &amp; Backup</h3>
 
-            <div className="md-setting-row md-setting-row--stack">
-              <div className="md-setting-info">
-                <span className="md-setting-name">Deax Clock</span>
-                <span className="md-setting-desc">
-                  100% client-side Material Design 3 clock suite. All timers,
-                  alarms, synthesized audio, and focus history stay locally on
-                  your device.
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between pt-1 text-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setBackupWindowOpen(true);
+              }}
+              className="md-setting-row md-setting-row--interactive"
+            >
+              <div className="flex min-w-0 items-center gap-3.5">
                 <span
-                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: 'var(--md-sys-color-tertiary-container)',
+                    color: 'var(--md-sys-color-on-tertiary-container)',
+                  }}
                 >
-                  Author
+                  <TransferIcon size={20} />
                 </span>
-                <a
-                  href="https://github.com/JustDeax"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold no-underline hover:underline"
-                  style={{ color: 'var(--md-sys-color-primary)' }}
-                >
-                  <span>JustDeax</span>
-                  <ExternalLinkIcon size={13} />
-                </a>
+                <div className="md-setting-info">
+                  <span className="md-setting-name">Export / Import</span>
+                  <span className="md-setting-desc">
+                    Backup or restore settings, timers, alarms, and statistics as
+                    JSON
+                  </span>
+                </div>
               </div>
-            </div>
+              <span
+                className="inline-flex shrink-0"
+                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+              >
+                <ChevronRightIcon size={20} />
+              </span>
+            </button>
           </section>
         </div>
       </ModalWindow>
@@ -526,6 +631,15 @@ export function SettingsWindow({
         onSelect={(tab) => {
           controller.setStartPage(tab);
         }}
+      />
+
+      <BackupWindow
+        open={open && backupWindowOpen}
+        onClose={() => {
+          setBackupWindowOpen(false);
+        }}
+        backupService={backupService}
+        fileTransfer={fileTransfer}
       />
     </>
   );

@@ -1,8 +1,9 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import type {
-  AlarmController,
-  AlarmItem,
-  AlertService,
+import {
+  formatAlarmTime,
+  type AlarmController,
+  type AlarmItem,
+  type AlertService,
 } from '../../application';
 import {
   AlarmIcon,
@@ -10,6 +11,7 @@ import {
   Button,
   PlusIcon,
   VolumeIcon,
+  useGridReorder,
 } from '../../ui';
 import { AlarmCard } from './AlarmCard';
 import { AlarmEditorWindow } from './AlarmEditorWindow';
@@ -31,6 +33,18 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingAlarm, setEditingAlarm] = useState<AlarmItem | null>(null);
+
+  const alarmIds = useMemo(
+    () => view.items.map(({ alarm }) => alarm.id),
+    [view.items],
+  );
+
+  const reorder = useGridReorder({
+    ids: alarmIds,
+    onReorder: (orderedIds) => {
+      controller.reorderAlarms(orderedIds);
+    },
+  });
 
   const hasArmedAlarms = view.items.some(({ alarm }) => alarm.status !== 'off');
   const needsAudioUnlock =
@@ -160,7 +174,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
         </div>
       )}
 
-      {/* Expressive Empty State or Seamless Alarm Cards Grid */}
+      {/* Expressive Empty State or Seamless Reorderable Alarm Cards Grid */}
       {view.items.length === 0 ? (
         <div className="md-empty-state my-auto">
           <div className="md-empty-state-icon">
@@ -184,27 +198,39 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
-          {view.items.map(({ alarm, countdown }) => (
-            <AlarmCard
-              key={alarm.id}
-              alarm={alarm}
-              countdown={countdown}
-              isRinging={view.ringingAlarm?.id === alarm.id}
-              onChangeStatus={(id, status) => {
-                controller.setAlarmStatus(id, status);
-              }}
-              onEdit={openEditWindow}
-              onDelete={(id) => {
-                controller.deleteAlarm(id);
-              }}
-              onSnooze={() => {
-                controller.snoozeRinging(10);
-              }}
-              onDismiss={() => {
-                controller.dismissRinging();
-              }}
-            />
-          ))}
+          {view.items.map(({ alarm, countdown }) => {
+            const label =
+              alarm.label.length > 0
+                ? alarm.label
+                : formatAlarmTime(alarm.hours, alarm.minutes);
+            return (
+              <AlarmCard
+                key={alarm.id}
+                alarm={alarm}
+                countdown={countdown}
+                isRinging={view.ringingAlarm?.id === alarm.id}
+                itemProps={reorder.getItemProps(alarm.id)}
+                handleProps={
+                  reorder.canReorder
+                    ? reorder.getHandleProps(alarm.id, label)
+                    : undefined
+                }
+                onChangeStatus={(id, status) => {
+                  controller.setAlarmStatus(id, status);
+                }}
+                onEdit={openEditWindow}
+                onDelete={(id) => {
+                  controller.deleteAlarm(id);
+                }}
+                onSnooze={() => {
+                  controller.snoozeRinging(10);
+                }}
+                onDismiss={() => {
+                  controller.dismissRinging();
+                }}
+              />
+            );
+          })}
         </div>
       )}
 

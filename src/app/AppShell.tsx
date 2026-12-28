@@ -1,4 +1,12 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
@@ -27,7 +35,6 @@ import {
   StatsIcon,
   StopwatchIcon,
   SunIcon,
-  TransferIcon,
   type NavigationItem,
 } from '../ui';
 import type { AppContainer } from './container';
@@ -45,6 +52,9 @@ const TAB_TITLES: Readonly<Record<TabId, string>> = {
   stopwatch: 'Stopwatch',
   alarm: 'Alarm',
 };
+
+const DEFAULT_CHIP_MIN_WIDTH = 168;
+const CHIP_HYSTERESIS_PX = 16;
 
 interface NavBadgeProps<TState> {
   readonly store: ExternalStore<TState>;
@@ -71,6 +81,8 @@ interface GlobalStatusChipProps {
   readonly container: AppContainer;
   readonly activeTab: TabId;
   readonly onSelectTab: (tab: TabId) => void;
+  readonly visible: boolean;
+  readonly chipRef: RefObject<HTMLButtonElement | null>;
 }
 
 function compactHms(hours: number, minutes: number, seconds: number): string {
@@ -82,6 +94,8 @@ function GlobalStatusChip({
   container,
   activeTab,
   onSelectTab,
+  visible,
+  chipRef,
 }: GlobalStatusChipProps) {
   const timerLabel = useSyncExternalStore(container.timer.subscribe, () => {
     const view = container.timer.getSnapshot();
@@ -128,18 +142,19 @@ function GlobalStatusChip({
     label = stopwatchLabel;
   }
 
-  if (targetTab === null || label === null) {
+  if (!visible || targetTab === null || label === null) {
     return null;
   }
 
   return (
     <button
+      ref={chipRef}
       type="button"
       onClick={() => {
         onSelectTab(targetTab);
       }}
       title={`Jump to ${TAB_TITLES[targetTab]}`}
-      className="md-status-chip"
+      className="md-status-chip self-center shrink-0"
     >
       <span aria-hidden="true" className="md-status-chip__dot" />
       <span className="md-tabular-nums">{label}</span>
@@ -171,6 +186,67 @@ export function AppShell({ container }: AppShellProps) {
   const controller = container.appShell;
   const state = useAppShell(controller);
   useKeyboardShortcuts(controller);
+
+  const headerRef = useRef<HTMLElement | null>(null);
+  const brandRef = useRef<HTMLDivElement | null>(null);
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const chipRef = useRef<HTMLButtonElement | null>(null);
+  const lastChipWidthRef = useRef<number>(DEFAULT_CHIP_MIN_WIDTH);
+  const [chipFits, setChipFits] = useState(true);
+
+  const { activeTab, activePanel, settings, resolvedTheme } = state;
+
+  useEffect(() => {
+    const measureChipFit = (): void => {
+      const header = headerRef.current;
+      const brand = brandRef.current;
+      const actions = actionsRef.current;
+      if (header === null || brand === null || actions === null) {
+        return;
+      }
+
+      const chipEl = chipRef.current;
+      if (chipEl !== null && chipEl.offsetWidth > 0) {
+        lastChipWidthRef.current = Math.max(
+          chipEl.offsetWidth,
+          DEFAULT_CHIP_MIN_WIDTH - 24,
+        );
+      }
+
+      const style = window.getComputedStyle(header);
+      const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+      const padRight = Number.parseFloat(style.paddingRight) || 0;
+      const innerWidth = header.clientWidth - padLeft - padRight;
+      const usedWidth = brand.offsetWidth + actions.offsetWidth + 32;
+      const available = innerWidth - usedWidth;
+      const requiredWidth = lastChipWidthRef.current;
+
+      setChipFits((prev) => {
+        if (prev) {
+          return available >= requiredWidth;
+        }
+        return available >= requiredWidth + CHIP_HYSTERESIS_PX;
+      });
+    };
+
+    measureChipFit();
+
+    if (typeof ResizeObserver === 'function' && headerRef.current !== null) {
+      const observer = new ResizeObserver(measureChipFit);
+      observer.observe(headerRef.current);
+      if (brandRef.current !== null) {
+        observer.observe(brandRef.current);
+      }
+      return () => {
+        observer.disconnect();
+      };
+    }
+
+    window.addEventListener('resize', measureChipFit);
+    return () => {
+      window.removeEventListener('resize', measureChipFit);
+    };
+  }, [activeTab]);
 
   const navItems: readonly NavigationItem<TabId>[] = useMemo(
     () => [
@@ -233,11 +309,9 @@ export function AppShell({ container }: AppShellProps) {
     [container.alarm, container.pomodoro, container.stopwatch, container.timer],
   );
 
-  const { activeTab, activePanel, settings, resolvedTheme } = state;
-
   return (
     <div className="md-app-shell" data-dock={settings.navPosition}>
-      {/* Seamless M3 Expressive Navigation Rail / Bar */}
+      {/* Seamless M3 Expressive Navigation Bar */}
       <FloatingNavigation
         items={navItems}
         activeId={activeTab}
@@ -250,20 +324,35 @@ export function AppShell({ container }: AppShellProps) {
 
       {/* Main Workspace (Top Bar + Independent Scrollable Stage) */}
       <div className="md-workspace">
-        <header className="md-top-bar">
+        <header ref={headerRef} className="md-top-bar">
           <div className="md-view-title">
-            <span className="truncate">{TAB_TITLES[activeTab]}</span>
+            <div
+              ref={brandRef}
+              className="flex min-w-0 items-baseline gap-2"
+            >
+              <span className="truncate">{TAB_TITLES[activeTab]}</span>
+              <a
+                href="https://github.com/JustDeax"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="md-author-link"
+              >
+                JustDeax
+              </a>
+            </div>
             <GlobalStatusChip
               container={container}
               activeTab={activeTab}
               onSelectTab={(tab) => {
                 controller.setActiveTab(tab);
               }}
+              visible={chipFits}
+              chipRef={chipRef}
             />
           </div>
 
-          {/* Clean 44x44 Circular Icon Controls */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Clean 44x44 Circular Icon Controls (Theme, Statistics, Settings) */}
+          <div ref={actionsRef} className="flex items-center gap-1 sm:gap-2 shrink-0">
             <IconButton
               icon={
                 resolvedTheme === 'dark' ? (
@@ -298,22 +387,11 @@ export function AppShell({ container }: AppShellProps) {
             />
 
             <IconButton
-              icon={<TransferIcon size={20} />}
-              label="Export / Import"
-              variant="standard"
-              size="md"
-              selected={activePanel === 'backup'}
-              onClick={() => {
-                controller.togglePanel('backup');
-              }}
-            />
-
-            <IconButton
               icon={<SettingsIcon size={20} />}
               label="Settings"
               variant="tonal"
               size="md"
-              selected={activePanel === 'settings'}
+              selected={activePanel === 'settings' || activePanel === 'backup'}
               onClick={() => {
                 controller.togglePanel('settings');
               }}
@@ -338,6 +416,8 @@ export function AppShell({ container }: AppShellProps) {
         controller={controller}
         alertService={container.alertService}
         imageColorExtractor={container.imageColorExtractor}
+        backupService={container.backupService}
+        fileTransfer={container.fileTransfer}
       />
 
       <StatisticsWindow

@@ -7,17 +7,22 @@ import {
 import {
   Button,
   Chip,
+  DragHandle,
   EditIcon,
   IconButton,
   SegmentedButton,
   SnoozeIcon,
   TrashIcon,
+  type ReorderHandleProps,
+  type ReorderItemProps,
 } from '../../ui';
 
 export interface AlarmCardProps {
   readonly alarm: AlarmItem;
   readonly countdown: AlarmCountdown | null;
   readonly isRinging: boolean;
+  readonly itemProps?: ReorderItemProps;
+  readonly handleProps?: ReorderHandleProps;
   readonly onChangeStatus: (id: string, status: AlarmStatus) => void;
   readonly onEdit: (alarm: AlarmItem) => void;
   readonly onDelete: (id: string) => void;
@@ -38,6 +43,8 @@ export function AlarmCard({
   alarm,
   countdown,
   isRinging,
+  itemProps,
+  handleProps,
   onChangeStatus,
   onEdit,
   onDelete,
@@ -49,6 +56,7 @@ export function AlarmCard({
 
   const cardClass = [
     'md-alarm-card',
+    'md-reorder-item',
     isRinging ? 'md-alarm-card--ringing' : '',
     isDisabled ? 'md-alarm-card--disabled' : '',
   ]
@@ -56,7 +64,7 @@ export function AlarmCard({
     .join(' ');
 
   return (
-    <article className={cardClass}>
+    <article {...itemProps} className={cardClass}>
       {/* Time & Subtitle */}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -122,26 +130,34 @@ export function AlarmCard({
         />
       )}
 
-      {/* Compact Bottom Edit / Delete Controls */}
-      <div className="flex items-center justify-end gap-1 pt-0.5">
-        <IconButton
-          icon={<EditIcon size={18} />}
-          label={`Edit alarm ${timeText}`}
-          variant="standard"
-          size="sm"
-          onClick={() => {
-            onEdit(alarm);
-          }}
-        />
-        <IconButton
-          icon={<TrashIcon size={18} />}
-          label={`Delete alarm ${timeText}`}
-          variant="standard"
-          size="sm"
-          onClick={() => {
-            onDelete(alarm.id);
-          }}
-        />
+      {/* Compact Bottom Drag Handle + Edit / Delete Controls */}
+      <div
+        className={`flex items-center gap-1 pt-0.5 ${
+          handleProps !== undefined ? 'justify-between' : 'justify-end'
+        }`}
+      >
+        {handleProps !== undefined && <DragHandle {...handleProps} />}
+
+        <div className="flex items-center gap-1">
+          <IconButton
+            icon={<EditIcon size={18} />}
+            label={`Edit alarm ${timeText}`}
+            variant="standard"
+            size="sm"
+            onClick={() => {
+              onEdit(alarm);
+            }}
+          />
+          <IconButton
+            icon={<TrashIcon size={18} />}
+            label={`Delete alarm ${timeText}`}
+            variant="standard"
+            size="sm"
+            onClick={() => {
+              onDelete(alarm.id);
+            }}
+          />
+        </div>
       </div>
     </article>
   );

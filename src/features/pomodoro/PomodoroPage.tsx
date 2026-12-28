@@ -193,54 +193,59 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
         </div>
       </CircularProgress>
 
-      {/* Hero Controls Row: Reset | Morphing Start/Pause | Next Phase | Intervals */}
-      <div className="md-controls-row">
-        <Button
-          variant="surface"
-          size="circle"
-          aria-label="Reset current phase"
-          title="Reset phase"
-          disabled={state.status === 'idle'}
-          leadingIcon={<ResetIcon size={22} />}
-          onClick={() => {
-            controller.resetPhase();
-          }}
-        />
+      {/* Hero Controls Row + Full-Width Customize Button Underneath (hidden while running) */}
+      <div className="inline-flex flex-col items-stretch gap-3">
+        <div className="md-controls-row md-controls-row--nowrap">
+          <Button
+            variant="surface"
+            size="circle"
+            aria-label="Reset current phase"
+            title="Reset phase"
+            disabled={state.status === 'idle'}
+            leadingIcon={<ResetIcon size={22} />}
+            onClick={() => {
+              controller.resetPhase();
+            }}
+          />
 
-        <Button
-          variant="hero"
-          running={isRunning}
-          leadingIcon={
-            isRunning ? <PauseIcon size={24} /> : <PlayIcon size={24} />
-          }
-          onClick={() => {
-            controller.toggleStartPause();
-          }}
-        >
-          {isRunning ? 'Pause' : isPaused ? 'Resume' : 'Start'}
-        </Button>
+          <Button
+            variant="hero"
+            running={isRunning}
+            leadingIcon={
+              isRunning ? <PauseIcon size={24} /> : <PlayIcon size={24} />
+            }
+            onClick={() => {
+              controller.toggleStartPause();
+            }}
+          >
+            {isRunning ? 'Pause' : isPaused ? 'Resume' : 'Start'}
+          </Button>
 
-        <Button
-          variant="tonal"
-          size="circle"
-          aria-label="Skip to next phase"
-          title="Next phase"
-          leadingIcon={<SkipNextIcon size={22} />}
-          onClick={() => {
-            controller.nextPhase();
-          }}
-        />
+          <Button
+            variant="tonal"
+            size="circle"
+            aria-label="Skip to next phase"
+            title="Next phase"
+            leadingIcon={<SkipNextIcon size={22} />}
+            onClick={() => {
+              controller.nextPhase();
+            }}
+          />
+        </div>
 
-        <Button
-          variant="surface"
-          size="md"
-          leadingIcon={<SlidersIcon size={18} />}
-          onClick={() => {
-            setIntervalsOpen(true);
-          }}
-        >
-          Intervals
-        </Button>
+        {!isRunning && (
+          <Button
+            variant="surface"
+            size="lg"
+            fullWidth
+            leadingIcon={<SlidersIcon size={19} />}
+            onClick={() => {
+              setIntervalsOpen(true);
+            }}
+          >
+            Customize
+          </Button>
+        )}
       </div>
 
       {/* Compact Session Totals Meta Cards */}

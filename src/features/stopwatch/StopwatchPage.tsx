@@ -74,7 +74,7 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
     return { minDelta, maxDelta };
   }, [state.laps]);
 
-  const hasLapsPanel = snapshot.currentLap !== null;
+  const hasLapsPanel = state.laps.length > 0 && snapshot.currentLap !== null;
 
   return (
     <section
@@ -138,8 +138,8 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
         />
       </div>
 
-      {/* Compact Laps Panel */}
-      {snapshot.currentLap !== null && (
+      {/* Compact Laps Panel (only once at least one lap is recorded) */}
+      {hasLapsPanel && snapshot.currentLap !== null && (
         <div
           aria-label="Recorded laps"
           className="md-laps-panel md-tabular-nums"
