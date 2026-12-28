@@ -1,5 +1,6 @@
 export * from './shared';
 export * from './settings';
+export * from './i18n';
 export * from './world-clock';
 export * from './timer';
 export * from './pomodoro';

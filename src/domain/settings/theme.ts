@@ -34,6 +34,9 @@ export const PALETTE_IDS = [
 ] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 
+export const SUPPORTED_LOCALES = ['en', 'ru'] as const;
+export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
+
 export const SOUND_PRESET_IDS = [
   'chime',
   'bell',
@@ -45,6 +48,7 @@ export type SoundPresetId = (typeof SOUND_PRESET_IDS)[number];
 
 export interface AppSettings {
   readonly schemaVersion: SchemaVersion;
+  readonly locale: AppLocale;
   readonly themeMode: ThemeMode;
   readonly paletteId: PaletteId;
   readonly customAccentHex: string | null;
@@ -58,6 +62,7 @@ export interface AppSettings {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   schemaVersion: SCHEMA_VERSION,
+  locale: 'en',
   themeMode: 'system',
   paletteId: 'indigo',
   customAccentHex: null,
@@ -68,6 +73,23 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   timerSoundId: 'bell',
   graduallyIncreaseSound: true,
 };
+
+export function isAppLocale(value: unknown): value is AppLocale {
+  return (
+    typeof value === 'string' &&
+    (SUPPORTED_LOCALES as readonly string[]).includes(value)
+  );
+}
+
+export function resolveSystemLocale(
+  rawLanguage: string | null | undefined,
+): AppLocale {
+  if (typeof rawLanguage !== 'string') {
+    return 'en';
+  }
+  const primary = rawLanguage.trim().toLowerCase().split(/[-_]/)[0];
+  return primary === 'ru' ? 'ru' : 'en';
+}
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value);
@@ -96,6 +118,7 @@ export function resolveTheme(
 
 export function validateAppSettings(
   raw: unknown,
+  fallbackLocale: AppLocale = DEFAULT_APP_SETTINGS.locale,
 ): Result<AppSettings, ValidationError> {
   if (!isPlainObject(raw)) {
     return err({
@@ -114,6 +137,8 @@ export function validateAppSettings(
       field: 'schemaVersion',
     });
   }
+
+  const locale = isAppLocale(raw['locale']) ? raw['locale'] : fallbackLocale;
 
   const themeMode = isThemeMode(raw['themeMode'])
     ? raw['themeMode']
@@ -159,6 +184,7 @@ export function validateAppSettings(
 
   return ok({
     schemaVersion: SCHEMA_VERSION,
+    locale,
     themeMode,
     paletteId,
     customAccentHex,

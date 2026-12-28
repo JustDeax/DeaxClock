@@ -1,7 +1,9 @@
 import {
   formatAlarmTime,
   formatDurationHms,
+  t,
   type AlarmItem,
+  type AppLocale,
   type AppSettings,
   type DurationMs,
   type PomodoroPhase,
@@ -66,14 +68,14 @@ export interface AlertService extends ExternalStore<AlertViewState> {
   notifyAlarmsTriggered(alarms: readonly AlarmItem[]): void;
 }
 
-function formatPhaseLabel(phase: PomodoroPhase): string {
+function formatPhaseLabel(locale: AppLocale, phase: PomodoroPhase): string {
   switch (phase) {
     case 'work':
-      return 'Work';
+      return t(locale, 'pomodoro.phase.work');
     case 'short-break':
-      return 'Short Break';
+      return t(locale, 'pomodoro.phase.shortBreak');
     case 'long-break':
-      return 'Long Break';
+      return t(locale, 'pomodoro.phase.longBreak');
   }
 }
 
@@ -212,11 +214,16 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
 
       playConfiguredSound(settings.timerSoundId, false);
 
+      const { locale } = settings;
       const title =
         event.label !== null && event.label.length > 0
-          ? `Timer finished: ${event.label}`
-          : 'Timer finished';
-      const body = `Completed ${formatDurationHms(event.durationMs)} countdown.`;
+          ? t(locale, 'notify.timerFinishedTitleWithLabel', {
+              label: event.label,
+            })
+          : t(locale, 'notify.timerFinishedTitle');
+      const body = t(locale, 'notify.timerFinishedBody', {
+        duration: formatDurationHms(event.durationMs),
+      });
 
       void notifications.notify({
         title,
@@ -238,12 +245,15 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
 
       playConfiguredSound(settings.timerSoundId, false);
 
-      const finishedLabel = formatPhaseLabel(event.completedPhase);
-      const nextLabel = formatPhaseLabel(event.nextPhase);
+      const { locale } = settings;
+      const finishedLabel = formatPhaseLabel(locale, event.completedPhase);
+      const nextLabel = formatPhaseLabel(locale, event.nextPhase);
 
       void notifications.notify({
-        title: `Pomodoro: ${finishedLabel} complete`,
-        body: `Up next: ${nextLabel}.`,
+        title: t(locale, 'notify.pomodoroCompleteTitle', {
+          phase: finishedLabel,
+        }),
+        body: t(locale, 'notify.pomodoroCompleteBody', { phase: nextLabel }),
         tag: 'deax-clock-pomodoro',
       });
     },
@@ -270,14 +280,18 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
 
       playConfiguredSound(settings.alarmSoundId, true);
 
+      const { locale } = settings;
       const title =
         first.label.length > 0
-          ? `Alarm ${formattedTime} — ${first.label}`
-          : `Alarm ${formattedTime}`;
+          ? t(locale, 'notify.alarmTitleWithLabel', {
+              time: formattedTime,
+              label: first.label,
+            })
+          : t(locale, 'notify.alarmTitle', { time: formattedTime });
       const body =
         alarms.length > 1
-          ? `${alarms.length} alarms triggered.`
-          : 'Tap to dismiss or snooze.';
+          ? t(locale, 'notify.alarmBodyMultiple', { count: alarms.length })
+          : t(locale, 'notify.alarmBodySingle');
 
       void notifications.notify({
         title,

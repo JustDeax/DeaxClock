@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   durationPartsToMs,
   splitDurationMs,
+  t,
+  type AppLocale,
   type DurationMs,
 } from '../../application';
 import { Barrel, Button, ModalWindow } from '../../ui';
@@ -10,6 +12,7 @@ export interface AddSavedTimerWindowProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly initialDurationMs: DurationMs;
+  readonly locale: AppLocale;
   readonly onSave: (input: {
     readonly id: string;
     readonly name: string;
@@ -31,6 +34,7 @@ export function AddSavedTimerWindow({
   open,
   onClose,
   initialDurationMs,
+  locale,
   onSave,
 }: AddSavedTimerWindowProps) {
   const [name, setName] = useState('');
@@ -60,23 +64,29 @@ export function AddSavedTimerWindow({
     }
     onSave({
       id: generateTimerId(),
-      name: name.trim() || 'Timer',
+      name: name.trim() || t(locale, 'timer.defaultName'),
       durationMs: totalDurationMs,
     });
     onClose();
   };
 
+  const modalTitle = t(locale, 'timer.newModalTitle');
+  const hoursLabel = t(locale, 'common.hours');
+  const minutesLabel = t(locale, 'common.minutes');
+  const secondsLabel = t(locale, 'common.seconds');
+
   return (
     <ModalWindow
       open={open}
       onClose={onClose}
-      title="New Saved Timer"
-      subtitle="Create a reusable preset timer"
+      title={modalTitle}
+      subtitle={t(locale, 'timer.newModalSubtitle')}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="sm"
       footer={
         <>
           <Button variant="surface" size="md" onClick={onClose}>
-            Cancel
+            {t(locale, 'common.cancel')}
           </Button>
           <Button
             variant="filled"
@@ -84,7 +94,7 @@ export function AddSavedTimerWindow({
             disabled={!canSave}
             onClick={handleSave}
           >
-            Save Timer
+            {t(locale, 'timer.saveTimer')}
           </Button>
         </>
       }
@@ -92,14 +102,14 @@ export function AddSavedTimerWindow({
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <label htmlFor="saved-timer-name" className="md-title-small">
-            Name
+            {t(locale, 'timer.nameLabel')}
           </label>
           <input
             id="saved-timer-name"
             type="text"
             value={name}
             maxLength={48}
-            placeholder="e.g. Tea, Workout, Stretch..."
+            placeholder={t(locale, 'timer.namePlaceholder')}
             onChange={(event) => {
               setName(event.target.value);
             }}
@@ -114,7 +124,13 @@ export function AddSavedTimerWindow({
             max={99}
             active
             size="md"
-            label="Hours"
+            label={hoursLabel}
+            decreaseLabel={t(locale, 'common.decreaseUnit', {
+              label: hoursLabel,
+            })}
+            increaseLabel={t(locale, 'common.increaseUnit', {
+              label: hoursLabel,
+            })}
             onChange={setHours}
           />
           <span className="md-time-sep pb-5" aria-hidden="true">
@@ -126,7 +142,13 @@ export function AddSavedTimerWindow({
             max={59}
             active
             size="md"
-            label="Minutes"
+            label={minutesLabel}
+            decreaseLabel={t(locale, 'common.decreaseUnit', {
+              label: minutesLabel,
+            })}
+            increaseLabel={t(locale, 'common.increaseUnit', {
+              label: minutesLabel,
+            })}
             onChange={setMinutes}
           />
           <span className="md-time-sep pb-5" aria-hidden="true">
@@ -138,7 +160,13 @@ export function AddSavedTimerWindow({
             max={59}
             active
             size="md"
-            label="Seconds"
+            label={secondsLabel}
+            decreaseLabel={t(locale, 'common.decreaseUnit', {
+              label: secondsLabel,
+            })}
+            increaseLabel={t(locale, 'common.increaseUnit', {
+              label: secondsLabel,
+            })}
             onChange={setSeconds}
           />
         </div>

@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
 import {
   formatAlarmTime,
+  t,
   type AlarmCountdown,
   type AlarmItem,
   type AlarmStatus,
+  type AppLocale,
 } from '../../application';
 import {
   Button,
@@ -21,6 +24,7 @@ export interface AlarmCardProps {
   readonly alarm: AlarmItem;
   readonly countdown: AlarmCountdown | null;
   readonly isRinging: boolean;
+  readonly locale: AppLocale;
   readonly itemProps?: ReorderItemProps;
   readonly handleProps?: ReorderHandleProps;
   readonly onChangeStatus: (id: string, status: AlarmStatus) => void;
@@ -30,19 +34,11 @@ export interface AlarmCardProps {
   readonly onDismiss: () => void;
 }
 
-const STATUS_OPTIONS: readonly {
-  readonly value: AlarmStatus;
-  readonly label: string;
-}[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'once', label: 'Once' },
-  { value: 'always', label: 'Always' },
-];
-
 export function AlarmCard({
   alarm,
   countdown,
   isRinging,
+  locale,
   itemProps,
   handleProps,
   onChangeStatus,
@@ -53,6 +49,15 @@ export function AlarmCard({
 }: AlarmCardProps) {
   const timeText = formatAlarmTime(alarm.hours, alarm.minutes);
   const isDisabled = alarm.status === 'off' && !isRinging;
+
+  const statusOptions = useMemo(
+    (): readonly { readonly value: AlarmStatus; readonly label: string }[] => [
+      { value: 'off', label: t(locale, 'alarm.status.off') },
+      { value: 'once', label: t(locale, 'alarm.status.once') },
+      { value: 'always', label: t(locale, 'alarm.status.always') },
+    ],
+    [locale],
+  );
 
   const cardClass = [
     'md-alarm-card',
@@ -71,11 +76,13 @@ export function AlarmCard({
           <span className="md-alarm-time md-tabular-nums">{timeText}</span>
 
           {isRinging ? (
-            <Chip variant="tertiary">Ringing</Chip>
+            <Chip variant="tertiary">{t(locale, 'alarm.ringingBadge')}</Chip>
           ) : countdown !== null ? (
-            <Chip variant="primary">In {countdown.formatted}</Chip>
+            <Chip variant="primary">
+              {t(locale, 'alarm.inCountdown', { time: countdown.formatted })}
+            </Chip>
           ) : (
-            <Chip>Off</Chip>
+            <Chip>{t(locale, 'alarm.status.off')}</Chip>
           )}
         </div>
 
@@ -90,10 +97,10 @@ export function AlarmCard({
           {alarm.label.length > 0
             ? alarm.label
             : alarm.status === 'always'
-              ? 'Repeats daily'
+              ? t(locale, 'alarm.repeatsDaily')
               : alarm.status === 'once'
-                ? 'One-time alarm'
-                : 'Disabled'}
+                ? t(locale, 'alarm.oneTime')
+                : t(locale, 'alarm.disabled')}
         </p>
       </div>
 
@@ -107,7 +114,7 @@ export function AlarmCard({
             onClick={onSnooze}
             className="flex-1"
           >
-            Snooze 10m
+            {t(locale, 'alarm.snoozeShort')}
           </Button>
           <Button
             variant="filled"
@@ -115,13 +122,13 @@ export function AlarmCard({
             onClick={onDismiss}
             className="flex-1"
           >
-            Stop
+            {t(locale, 'common.stop')}
           </Button>
         </div>
       ) : (
         <SegmentedButton
-          ariaLabel={`Alarm status for ${timeText}`}
-          options={STATUS_OPTIONS}
+          ariaLabel={t(locale, 'alarm.statusAria', { time: timeText })}
+          options={statusOptions}
           value={alarm.status}
           onChange={(nextStatus) => {
             onChangeStatus(alarm.id, nextStatus);
@@ -141,7 +148,7 @@ export function AlarmCard({
         <div className="flex items-center gap-1">
           <IconButton
             icon={<EditIcon size={18} />}
-            label={`Edit alarm ${timeText}`}
+            label={t(locale, 'alarm.editAria', { time: timeText })}
             variant="standard"
             size="sm"
             onClick={() => {
@@ -150,7 +157,7 @@ export function AlarmCard({
           />
           <IconButton
             icon={<TrashIcon size={18} />}
-            label={`Delete alarm ${timeText}`}
+            label={t(locale, 'alarm.deleteAria', { time: timeText })}
             variant="standard"
             size="sm"
             onClick={() => {

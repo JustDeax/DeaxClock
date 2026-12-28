@@ -1,6 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import {
   formatStopwatchTime,
+  t,
+  type AppLocale,
   type DurationMs,
   type StopwatchController,
 } from '../../application';
@@ -14,6 +16,7 @@ import {
 
 export interface StopwatchPageProps {
   readonly controller: StopwatchController;
+  readonly locale: AppLocale;
 }
 
 function padTwo(value: number): string {
@@ -28,7 +31,7 @@ function formatLapTime(ms: DurationMs): string {
   return `${main}.${padTwo(parts.centiseconds)}`;
 }
 
-export function StopwatchPage({ controller }: StopwatchPageProps) {
+export function StopwatchPage({ controller, locale }: StopwatchPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -78,7 +81,7 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
 
   return (
     <section
-      aria-label="Stopwatch"
+      aria-label={t(locale, 'stopwatch.sectionAria')}
       className={`md-animate-page md-center-stage ${
         hasLapsPanel ? 'md-center-stage--top' : ''
       }`}
@@ -87,7 +90,7 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
       <div
         role="timer"
         aria-live="off"
-        aria-label="Stopwatch elapsed time"
+        aria-label={t(locale, 'stopwatch.elapsedAria')}
         className={`md-sw-display md-tabular-nums ${snapshot.isBlinking ? 'md-animate-pause-blink' : ''}`}
       >
         <span
@@ -103,8 +106,8 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
         <Button
           variant="surface"
           size="circle"
-          aria-label="Reset stopwatch"
-          title="Reset"
+          aria-label={t(locale, 'stopwatch.resetAria')}
+          title={t(locale, 'common.reset')}
           disabled={!canReset}
           leadingIcon={<ResetIcon size={22} />}
           onClick={() => {
@@ -122,14 +125,18 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
             controller.toggleStartPause();
           }}
         >
-          {isRunning ? 'Pause' : isPaused ? 'Resume' : 'Start'}
+          {isRunning
+            ? t(locale, 'common.pause')
+            : isPaused
+              ? t(locale, 'common.resume')
+              : t(locale, 'common.start')}
         </Button>
 
         <Button
           variant="tonal"
           size="circle"
-          aria-label="Record lap"
-          title="Lap"
+          aria-label={t(locale, 'stopwatch.recordLapAria')}
+          title={t(locale, 'stopwatch.lapTitle')}
           disabled={!canLap}
           leadingIcon={<FlagIcon size={22} />}
           onClick={() => {
@@ -141,13 +148,13 @@ export function StopwatchPage({ controller }: StopwatchPageProps) {
       {/* Compact Laps Panel (only once at least one lap is recorded) */}
       {hasLapsPanel && snapshot.currentLap !== null && (
         <div
-          aria-label="Recorded laps"
+          aria-label={t(locale, 'stopwatch.recordedLapsAria')}
           className="md-laps-panel md-tabular-nums"
         >
           <div className="md-laps-head">
-            <span>Lap</span>
-            <span>Split</span>
-            <span>Total</span>
+            <span>{t(locale, 'stopwatch.col.lap')}</span>
+            <span>{t(locale, 'stopwatch.col.split')}</span>
+            <span>{t(locale, 'stopwatch.col.total')}</span>
           </div>
 
           {/* Live Current Lap */}

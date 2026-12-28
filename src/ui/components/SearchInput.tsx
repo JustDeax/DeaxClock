@@ -6,6 +6,7 @@ export interface SearchInputProps {
   readonly onChange: (value: string) => void;
   readonly placeholder?: string;
   readonly ariaLabel?: string;
+  readonly clearLabel?: string;
   readonly autoFocus?: boolean;
 }
 
@@ -14,6 +15,7 @@ export function SearchInput({
   onChange,
   placeholder = 'Search...',
   ariaLabel = 'Search',
+  clearLabel = 'Clear search',
   autoFocus = false,
 }: SearchInputProps) {
   return (
@@ -39,7 +41,7 @@ export function SearchInput({
       {value.length > 0 && (
         <IconButton
           icon={<CloseIcon size={18} />}
-          label="Clear search"
+          label={clearLabel}
           variant="standard"
           size="sm"
           onClick={() => {

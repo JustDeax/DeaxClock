@@ -1,7 +1,9 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   SOUND_PRESET_IDS,
+  t,
   type AlertService,
+  type AppLocale,
   type AppShellController,
   type AppShellState,
   type BackupService,
@@ -12,6 +14,7 @@ import {
   type InstallPromptPort,
   type SoundPresetId,
   type ThemeMode,
+  type TranslationKey,
 } from '../../application';
 import {
   BellIcon,
@@ -54,59 +57,43 @@ export interface SettingsWindowProps {
   readonly installPrompt: InstallPromptPort;
 }
 
-const THEME_OPTIONS: readonly {
-  readonly value: ThemeMode;
-  readonly label: string;
-  readonly icon: ReactNode;
-}[] = [
-  { value: 'system', label: 'System', icon: <MonitorIcon size={16} /> },
-  { value: 'light', label: 'Light', icon: <SunIcon size={16} /> },
-  { value: 'dark', label: 'Dark', icon: <MoonIcon size={16} /> },
-];
-
-const DOCK_OPTIONS: readonly {
-  readonly value: DockPosition;
-  readonly label: string;
-}[] = [
-  { value: 'bottom', label: 'Bottom' },
-  { value: 'left', label: 'Left' },
-  { value: 'right', label: 'Right' },
-  { value: 'top', label: 'Top' },
-];
-
-const SOUND_LABELS: Readonly<Record<SoundPresetId, string>> = {
-  chime: 'Chime',
-  bell: 'Crystal Bell',
-  pulse: 'Digital Pulse',
-  marimba: 'Warm Marimba',
-  gentle: 'Gentle Rise',
+const SOUND_LABEL_KEYS: Readonly<Record<SoundPresetId, TranslationKey>> = {
+  chime: 'settings.sound.chime',
+  bell: 'settings.sound.bell',
+  pulse: 'settings.sound.pulse',
+  marimba: 'settings.sound.marimba',
+  gentle: 'settings.sound.gentle',
 };
 
 const QUICK_PALETTES = PALETTE_DESCRIPTORS.slice(0, 6);
 
 function formatPermissionStatus(
+  locale: AppLocale,
   permission: 'default' | 'granted' | 'denied' | 'unsupported',
 ): string {
   switch (permission) {
     case 'granted':
-      return 'Enabled in browser';
+      return t(locale, 'settings.permission.granted');
     case 'denied':
-      return 'Blocked in browser settings';
+      return t(locale, 'settings.permission.denied');
     case 'unsupported':
-      return 'Not supported in this browser';
+      return t(locale, 'settings.permission.unsupported');
     case 'default':
-      return 'Allow alerts when tab is in background';
+      return t(locale, 'settings.permission.default');
   }
 }
 
-function getManualInstallInstruction(platform: InstallPlatform): string {
+function getManualInstallInstruction(
+  locale: AppLocale,
+  platform: InstallPlatform,
+): string {
   switch (platform) {
     case 'ios':
-      return 'Tap Share → Add to Home Screen';
+      return t(locale, 'settings.installHintIos');
     case 'android':
-      return 'Open browser menu (⋮) → Add to Home Screen / Install app';
+      return t(locale, 'settings.installHintAndroid');
     case 'other':
-      return 'Open browser menu → Add to Home Screen / Install app';
+      return t(locale, 'settings.installHintOther');
   }
 }
 
@@ -135,6 +122,57 @@ export function SettingsWindow({
   const [showInstallHint, setShowInstallHint] = useState(false);
 
   const { settings } = state;
+  const { locale } = settings;
+
+  const themeOptions = useMemo(
+    (): readonly {
+      readonly value: ThemeMode;
+      readonly label: string;
+      readonly icon: ReactNode;
+    }[] => [
+      {
+        value: 'system',
+        label: t(locale, 'settings.theme.system'),
+        icon: <MonitorIcon size={16} />,
+      },
+      {
+        value: 'light',
+        label: t(locale, 'settings.theme.light'),
+        icon: <SunIcon size={16} />,
+      },
+      {
+        value: 'dark',
+        label: t(locale, 'settings.theme.dark'),
+        icon: <MoonIcon size={16} />,
+      },
+    ],
+    [locale],
+  );
+
+  const localeOptions = useMemo(
+    (): readonly {
+      readonly value: AppLocale;
+      readonly label: string;
+    }[] => [
+      { value: 'en', label: t(locale, 'settings.locale.en') },
+      { value: 'ru', label: t(locale, 'settings.locale.ru') },
+    ],
+    [locale],
+  );
+
+  const dockOptions = useMemo(
+    (): readonly {
+      readonly value: DockPosition;
+      readonly label: string;
+    }[] => [
+      { value: 'bottom', label: t(locale, 'settings.dock.bottom') },
+      { value: 'left', label: t(locale, 'settings.dock.left') },
+      { value: 'right', label: t(locale, 'settings.dock.right') },
+      { value: 'top', label: t(locale, 'settings.dock.top') },
+    ],
+    [locale],
+  );
+
   const activePalette = PALETTE_DESCRIPTORS.find(
     (p) => p.id === settings.paletteId,
   );
@@ -169,13 +207,15 @@ export function SettingsWindow({
 
   const anySubWindowOpen =
     colorWindowOpen || startPageWindowOpen || backupWindowOpen;
+  const modalTitle = t(locale, 'settings.title');
 
   return (
     <>
       <ModalWindow
         open={open && !anySubWindowOpen}
         onClose={handleClose}
-        title="Settings"
+        title={modalTitle}
+        closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
         size="md"
         footer={
           <>
@@ -187,30 +227,31 @@ export function SettingsWindow({
               }}
               className="mr-auto"
             >
-              Reset defaults
+              {t(locale, 'settings.resetDefaults')}
             </Button>
             <Button variant="filled" size="md" onClick={handleClose}>
-              Done
+              {t(locale, 'common.done')}
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-6">
           {/* Section 1 (Top): Compact Text About */}
-          <section className="md-settings-section" aria-label="About Deax Clock">
-            <h3 className="md-settings-section-title">About</h3>
+          <section
+            className="md-settings-section"
+            aria-label={t(locale, 'settings.section.aboutAria')}
+          >
+            <h3 className="md-settings-section-title">
+              {t(locale, 'settings.section.about')}
+            </h3>
 
             <div className="md-setting-row md-setting-row--stack">
               <div className="md-setting-info gap-1.5">
-                <span className="md-setting-name">Deax Clock</span>
+                <span className="md-setting-name">
+                  {t(locale, 'common.appName')}
+                </span>
                 <p className="md-setting-desc m-0 leading-relaxed">
-                  A 100% client-side Material Design 3 clock suite built to run
-                  entirely in your browser with zero backend. Includes World
-                  Clock, Countdown Timer with saved presets, customizable
-                  Pomodoro cycles, a precision Stopwatch with laps, and
-                  persistent Alarms with synthesized Web Audio alerts. Focus
-                  analytics stay privately in IndexedDB alongside JSON
-                  Export/Import backup and full theme customization.
+                  {t(locale, 'settings.aboutDescription')}
                 </p>
               </div>
 
@@ -218,7 +259,7 @@ export function SettingsWindow({
                 <span
                   style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                 >
-                  Author
+                  {t(locale, 'settings.author')}
                 </span>
                 <a
                   href="https://github.com/JustDeax"
@@ -235,22 +276,27 @@ export function SettingsWindow({
           </section>
 
           {/* Section 2: Appearance */}
-          <section className="md-settings-section" aria-label="Appearance">
+          <section
+            className="md-settings-section"
+            aria-label={t(locale, 'settings.section.appearanceAria')}
+          >
             <h3 className="md-settings-section-title">
-              Appearance — Material 3 Expressive
+              {t(locale, 'settings.section.appearance')}
             </h3>
 
             {/* Theme Mode */}
             <div className="md-setting-row md-setting-row--stack">
               <div className="md-setting-info">
-                <span className="md-setting-name">Theme</span>
+                <span className="md-setting-name">
+                  {t(locale, 'settings.theme')}
+                </span>
                 <span className="md-setting-desc">
-                  Follow system appearance or lock light / dark palette
+                  {t(locale, 'settings.themeDesc')}
                 </span>
               </div>
               <SegmentedButton
-                ariaLabel="Theme mode"
-                options={THEME_OPTIONS}
+                ariaLabel={t(locale, 'settings.themeModeAria')}
+                options={themeOptions}
                 value={settings.themeMode}
                 onChange={(mode) => {
                   controller.setThemeMode(mode);
@@ -262,7 +308,7 @@ export function SettingsWindow({
             {/* Quick Palette Swatches (6 primary presets) */}
             <div
               role="radiogroup"
-              aria-label="Quick color palettes"
+              aria-label={t(locale, 'settings.quickPalettesAria')}
               className="md-theme-swatches"
             >
               {QUICK_PALETTES.map((palette) => {
@@ -285,7 +331,7 @@ export function SettingsWindow({
                       className="md-swatch-circle"
                       style={{ backgroundColor: palette.primary }}
                     />
-                    <span>{palette.label}</span>
+                    <span>{t(locale, palette.labelKey)}</span>
                   </button>
                 );
               })}
@@ -313,11 +359,15 @@ export function SettingsWindow({
                   <PaletteIcon size={20} />
                 </span>
                 <div className="md-setting-info">
-                  <span className="md-setting-name">Color Scheme</span>
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.colorScheme')}
+                  </span>
                   <span className="md-setting-desc">
                     {settings.customAccentHex !== null
-                      ? `Custom color · ${settings.customAccentHex} · More preset colors · Color from image`
-                      : 'More preset colors · Custom color · Color from image'}
+                      ? t(locale, 'settings.colorSchemeDescCustom', {
+                          hex: settings.customAccentHex,
+                        })
+                      : t(locale, 'settings.colorSchemeDesc')}
                   </span>
                 </div>
               </div>
@@ -333,21 +383,46 @@ export function SettingsWindow({
           {/* Section 3: Interface & Layout */}
           <section
             className="md-settings-section"
-            aria-label="Interface and layout"
+            aria-label={t(locale, 'settings.section.interfaceAria')}
           >
-            <h3 className="md-settings-section-title">Interface &amp; Layout</h3>
+            <h3 className="md-settings-section-title">
+              {t(locale, 'settings.section.interface')}
+            </h3>
+
+            {/* Language Selector (English | Русский) */}
+            <div className="md-setting-row md-setting-row--stack">
+              <div className="md-setting-info">
+                <span className="md-setting-name">
+                  {t(locale, 'settings.language')}
+                </span>
+                <span className="md-setting-desc">
+                  {t(locale, 'settings.languageDesc')}
+                </span>
+              </div>
+              <SegmentedButton
+                ariaLabel={t(locale, 'settings.languageAria')}
+                options={localeOptions}
+                value={settings.locale}
+                onChange={(nextLocale) => {
+                  controller.setLocale(nextLocale);
+                }}
+                fullWidth
+              />
+            </div>
 
             {/* Navigation Bar Dock Position */}
             <div className="md-setting-row md-setting-row--stack">
               <div className="md-setting-info">
-                <span className="md-setting-name">Navigation Bar</span>
+                <span className="md-setting-name">
+                  {t(locale, 'settings.navigationBar')}
+                </span>
                 <span className="md-setting-desc">
-                  Dock position on desktop screens
+                  {t(locale, 'settings.navigationBarDesc')}
                 </span>
               </div>
               <SegmentedButton
-                ariaLabel="Navigation bar position"
-                options={DOCK_OPTIONS}
+                ariaLabel={t(locale, 'settings.navigationBarAria')}
+                options={dockOptions}
                 value={settings.navPosition}
                 onChange={(position) => {
                   controller.setNavPosition(position);
@@ -375,9 +450,13 @@ export function SettingsWindow({
                   {activeStartPage?.icon}
                 </span>
                 <div className="md-setting-info">
-                  <span className="md-setting-name">Start Page</span>
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.startPage')}
+                  </span>
                   <span className="md-setting-desc truncate">
-                    {activeStartPage?.label ?? settings.startPage}
+                    {activeStartPage !== undefined
+                      ? t(locale, activeStartPage.labelKey)
+                      : settings.startPage}
                   </span>
                 </div>
               </div>
@@ -396,8 +475,8 @@ export function SettingsWindow({
                 onCheckedChange={(enabled) => {
                   controller.setAnimationsEnabled(enabled);
                 }}
-                label="Expressive motion"
-                description="Spring transitions and morphing controls"
+                label={t(locale, 'settings.expressiveMotion')}
+                description={t(locale, 'settings.expressiveMotionDesc')}
               />
             </div>
 
@@ -419,10 +498,10 @@ export function SettingsWindow({
                       </span>
                       <div className="md-setting-info">
                         <span className="md-setting-name">
-                          Add to Home Screen
+                          {t(locale, 'settings.addToHomeScreen')}
                         </span>
                         <span className="md-setting-desc">
-                          Already added to home screen
+                          {t(locale, 'settings.addedToHomeScreen')}
                         </span>
                       </div>
                     </div>
@@ -454,12 +533,12 @@ export function SettingsWindow({
                       </span>
                       <div className="md-setting-info">
                         <span className="md-setting-name">
-                          Add to Home Screen
+                          {t(locale, 'settings.addToHomeScreen')}
                         </span>
                         <span className="md-setting-desc">
                           {installState.canPromptNatively
-                            ? 'Install Deax Clock as a standalone app'
-                            : 'Launch Deax Clock directly from your home screen'}
+                            ? t(locale, 'settings.installStandaloneDesc')
+                            : t(locale, 'settings.installManualDesc')}
                         </span>
                       </div>
                     </div>
@@ -475,10 +554,13 @@ export function SettingsWindow({
                 {showInstallHint && !installState.isStandalone && (
                   <div role="status" className="md-status-banner">
                     <span className="md-title-small">
-                      How to add to Home Screen
+                      {t(locale, 'settings.installHintTitle')}
                     </span>
                     <span className="md-body-small">
-                      {getManualInstallInstruction(installState.platform)}
+                      {getManualInstallInstruction(
+                        locale,
+                        installState.platform,
+                      )}
                     </span>
                   </div>
                 )}
@@ -487,8 +569,13 @@ export function SettingsWindow({
           </section>
 
           {/* Section 4: Sound & Alerts */}
-          <section className="md-settings-section" aria-label="Sound and alerts">
-            <h3 className="md-settings-section-title">Sound &amp; Alerts</h3>
+          <section
+            className="md-settings-section"
+            aria-label={t(locale, 'settings.section.soundAria')}
+          >
+            <h3 className="md-settings-section-title">
+              {t(locale, 'settings.section.sound')}
+            </h3>
 
             {/* Alarm Sound Row */}
             <div className="md-setting-row flex-wrap sm:flex-nowrap">
@@ -497,10 +584,10 @@ export function SettingsWindow({
                   htmlFor="deax-alarm-sound-select"
                   className="md-setting-name"
                 >
-                  Alarm tone
+                  {t(locale, 'settings.alarmTone')}
                 </label>
                 <span className="md-setting-desc">
-                  Synthesized offline chime
+                  {t(locale, 'settings.alarmToneDesc')}
                 </span>
               </div>
 
@@ -521,7 +608,7 @@ export function SettingsWindow({
                   >
                     {SOUND_PRESET_IDS.map((preset) => (
                       <option key={preset} value={preset}>
-                        {SOUND_LABELS[preset]}
+                        {t(locale, SOUND_LABEL_KEYS[preset])}
                       </option>
                     ))}
                   </select>
@@ -536,7 +623,7 @@ export function SettingsWindow({
 
                 <IconButton
                   icon={<VolumeIcon size={18} />}
-                  label="Preview alarm tone"
+                  label={t(locale, 'settings.previewAlarmAria')}
                   variant="tonal"
                   size="sm"
                   onClick={() => {
@@ -553,10 +640,10 @@ export function SettingsWindow({
                   htmlFor="deax-timer-sound-select"
                   className="md-setting-name"
                 >
-                  Timer &amp; Pomodoro tone
+                  {t(locale, 'settings.timerTone')}
                 </label>
                 <span className="md-setting-desc">
-                  Played when countdown completes
+                  {t(locale, 'settings.timerToneDesc')}
                 </span>
               </div>
 
@@ -577,7 +664,7 @@ export function SettingsWindow({
                   >
                     {SOUND_PRESET_IDS.map((preset) => (
                       <option key={preset} value={preset}>
-                        {SOUND_LABELS[preset]}
+                        {t(locale, SOUND_LABEL_KEYS[preset])}
                       </option>
                     ))}
                   </select>
@@ -592,7 +679,7 @@ export function SettingsWindow({
 
                 <IconButton
                   icon={<VolumeIcon size={18} />}
-                  label="Preview timer tone"
+                  label={t(locale, 'settings.previewTimerAria')}
                   variant="tonal"
                   size="sm"
                   onClick={() => {
@@ -609,17 +696,22 @@ export function SettingsWindow({
                 onCheckedChange={(enabled) => {
                   controller.setGraduallyIncreaseSound(enabled);
                 }}
-                label="Gradually increase volume"
-                description="Start alerts softly and ramp volume smoothly"
+                label={t(locale, 'settings.gradualVolume')}
+                description={t(locale, 'settings.gradualVolumeDesc')}
               />
             </div>
 
             {/* Browser Notifications */}
             <div className="md-setting-row">
               <div className="md-setting-info">
-                <span className="md-setting-name">Browser notifications</span>
+                <span className="md-setting-name">
+                  {t(locale, 'settings.browserNotifications')}
+                </span>
                 <span className="md-setting-desc">
-                  {formatPermissionStatus(alertState.notificationPermission)}
+                  {formatPermissionStatus(
+                    locale,
+                    alertState.notificationPermission,
+                  )}
                 </span>
               </div>
 
@@ -632,15 +724,20 @@ export function SettingsWindow({
                     void alertService.requestNotificationPermission();
                   }}
                 >
-                  Enable
+                  {t(locale, 'settings.enable')}
                 </Button>
               )}
             </div>
           </section>
 
           {/* Section 5: Data & Backup */}
-          <section className="md-settings-section" aria-label="Data and backup">
-            <h3 className="md-settings-section-title">Data &amp; Backup</h3>
+          <section
+            className="md-settings-section"
+            aria-label={t(locale, 'settings.section.dataAria')}
+          >
+            <h3 className="md-settings-section-title">
+              {t(locale, 'settings.section.data')}
+            </h3>
 
             <button
               type="button"
@@ -660,10 +757,11 @@ export function SettingsWindow({
                   <TransferIcon size={20} />
                 </span>
                 <div className="md-setting-info">
-                  <span className="md-setting-name">Export / Import</span>
+                  <span className="md-setting-name">
+                    {t(locale, 'settings.exportImport')}
+                  </span>
                   <span className="md-setting-desc">
-                    Backup or restore settings, timers, alarms, and statistics as
-                    JSON
+                    {t(locale, 'settings.exportImportDesc')}
                   </span>
                 </div>
               </div>
@@ -686,6 +784,7 @@ export function SettingsWindow({
         }}
         activePaletteId={settings.paletteId}
         customAccentHex={settings.customAccentHex}
+        locale={locale}
         onSelectPalette={(paletteId) => {
           controller.setPaletteId(paletteId);
         }}
@@ -701,6 +800,7 @@ export function SettingsWindow({
           setStartPageWindowOpen(false);
         }}
         value={settings.startPage}
+        locale={locale}
         onSelect={(tab) => {
           controller.setStartPage(tab);
         }}
@@ -713,6 +813,7 @@ export function SettingsWindow({
         }}
         backupService={backupService}
         fileTransfer={fileTransfer}
+        locale={locale}
       />
     </>
   );

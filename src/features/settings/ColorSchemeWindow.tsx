@@ -1,36 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   isHexColor,
+  t,
+  type AppLocale,
   type ImageColorExtractorPort,
   type PaletteId,
+  type TranslationKey,
 } from '../../application';
-import {
-  Button,
-  ImageIcon,
-  ModalWindow,
-} from '../../ui';
+import { Button, ImageIcon, ModalWindow } from '../../ui';
 
 export interface PaletteDescriptor {
   readonly id: PaletteId;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
   readonly primary: string;
   readonly container: string;
   readonly surface: string;
 }
 
 export const PALETTE_DESCRIPTORS: readonly PaletteDescriptor[] = [
-  { id: 'indigo', label: 'Indigo', primary: '#5A73C8', container: '#DBE1FF', surface: '#F9F9FF' },
-  { id: 'teal', label: 'Teal', primary: '#168F8E', container: '#9CF1F0', surface: '#F4FBFA' },
-  { id: 'sage', label: 'Sage', primary: '#5C9452', container: '#C2F0B4', surface: '#F7FBF2' },
-  { id: 'rose', label: 'Rose', primary: '#C9684A', container: '#FFDBCE', surface: '#FFF8F6' },
-  { id: 'amber', label: 'Amber', primary: '#C9901E', container: '#FFDF9E', surface: '#FFF8F1' },
-  { id: 'violet', label: 'Violet', primary: '#A86499', container: '#FFD7F3', surface: '#FFF7FA' },
-  { id: 'ocean', label: 'Ocean', primary: '#2485C7', container: '#CCE5FF', surface: '#F7F9FF' },
-  { id: 'emerald', label: 'Emerald', primary: '#1C9A6E', container: '#89F8C7', surface: '#F4FBF6' },
-  { id: 'coral', label: 'Coral', primary: '#E66445', container: '#FFDBD1', surface: '#FFF8F6' },
-  { id: 'crimson', label: 'Crimson', primary: '#D14767', container: '#FFD9DF', surface: '#FFF8F8' },
-  { id: 'lavender', label: 'Lavender', primary: '#836FE0', container: '#E6DEFF', surface: '#FAF8FF' },
-  { id: 'slate', label: 'Slate', primary: '#617B91', container: '#C9E6FF', surface: '#F7F9FB' },
+  { id: 'indigo', labelKey: 'palette.indigo', primary: '#5A73C8', container: '#DBE1FF', surface: '#F9F9FF' },
+  { id: 'teal', labelKey: 'palette.teal', primary: '#168F8E', container: '#9CF1F0', surface: '#F4FBFA' },
+  { id: 'sage', labelKey: 'palette.sage', primary: '#5C9452', container: '#C2F0B4', surface: '#F7FBF2' },
+  { id: 'rose', labelKey: 'palette.rose', primary: '#C9684A', container: '#FFDBCE', surface: '#FFF8F6' },
+  { id: 'amber', labelKey: 'palette.amber', primary: '#C9901E', container: '#FFDF9E', surface: '#FFF8F1' },
+  { id: 'violet', labelKey: 'palette.violet', primary: '#A86499', container: '#FFD7F3', surface: '#FFF7FA' },
+  { id: 'ocean', labelKey: 'palette.ocean', primary: '#2485C7', container: '#CCE5FF', surface: '#F7F9FF' },
+  { id: 'emerald', labelKey: 'palette.emerald', primary: '#1C9A6E', container: '#89F8C7', surface: '#F4FBF6' },
+  { id: 'coral', labelKey: 'palette.coral', primary: '#E66445', container: '#FFDBD1', surface: '#FFF8F6' },
+  { id: 'crimson', labelKey: 'palette.crimson', primary: '#D14767', container: '#FFD9DF', surface: '#FFF8F8' },
+  { id: 'lavender', labelKey: 'palette.lavender', primary: '#836FE0', container: '#E6DEFF', surface: '#FAF8FF' },
+  { id: 'slate', labelKey: 'palette.slate', primary: '#617B91', container: '#C9E6FF', surface: '#F7F9FB' },
 ];
 
 export interface ColorSchemeWindowProps {
@@ -38,6 +37,7 @@ export interface ColorSchemeWindowProps {
   readonly onClose: () => void;
   readonly activePaletteId: PaletteId;
   readonly customAccentHex: string | null;
+  readonly locale: AppLocale;
   readonly onSelectPalette: (paletteId: PaletteId) => void;
   readonly onSelectCustomAccent: (hex: string | null) => void;
   readonly imageColorExtractor: ImageColorExtractorPort;
@@ -48,6 +48,7 @@ export function ColorSchemeWindow({
   onClose,
   activePaletteId,
   customAccentHex,
+  locale,
   onSelectPalette,
   onSelectCustomAccent,
   imageColorExtractor,
@@ -80,7 +81,10 @@ export function ColorSchemeWindow({
     if (file === null) {
       return;
     }
-    setImageStatus({ kind: 'loading', message: 'Extracting vibrant color...' });
+    setImageStatus({
+      kind: 'loading',
+      message: t(locale, 'colorScheme.extracting'),
+    });
     const result = await imageColorExtractor.extractAccentHex(file);
     if (!result.ok) {
       setImageStatus({ kind: 'error', message: result.error.message });
@@ -90,29 +94,40 @@ export function ColorSchemeWindow({
     onSelectCustomAccent(result.value);
     setImageStatus({
       kind: 'success',
-      message: `Applied ${result.value} extracted from "${file.name}"`,
+      message: t(locale, 'colorScheme.appliedFromImage', {
+        hex: result.value,
+        name: file.name,
+      }),
     });
   };
+
+  const modalTitle = t(locale, 'colorScheme.title');
 
   return (
     <ModalWindow
       open={open}
       onClose={onClose}
-      title="Color Scheme"
+      title={modalTitle}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="md"
       footer={
         <Button variant="filled" size="md" onClick={onClose}>
-          Done
+          {t(locale, 'common.done')}
         </Button>
       }
     >
       <div className="flex flex-col gap-6">
         {/* Built-in Expressive Palettes */}
-        <section className="md-settings-section" aria-label="Built-in palettes">
-          <h3 className="md-settings-section-title">Material 3 Palettes</h3>
+        <section
+          className="md-settings-section"
+          aria-label={t(locale, 'colorScheme.palettesAria')}
+        >
+          <h3 className="md-settings-section-title">
+            {t(locale, 'colorScheme.palettesSection')}
+          </h3>
           <div
             role="radiogroup"
-            aria-label="Material Design 3 color palettes"
+            aria-label={t(locale, 'colorScheme.palettesRadioAria')}
             className="md-theme-swatches"
           >
             {PALETTE_DESCRIPTORS.map((palette) => {
@@ -136,7 +151,7 @@ export function ColorSchemeWindow({
                     className="md-swatch-circle"
                     style={{ backgroundColor: palette.primary }}
                   />
-                  <span>{palette.label}</span>
+                  <span>{t(locale, palette.labelKey)}</span>
                 </button>
               );
             })}
@@ -144,16 +159,25 @@ export function ColorSchemeWindow({
         </section>
 
         {/* Custom Seed Accent & Image Extraction */}
-        <section className="md-settings-section" aria-label="Custom accent">
-          <h3 className="md-settings-section-title">Custom Seed Color</h3>
+        <section
+          className="md-settings-section"
+          aria-label={t(locale, 'colorScheme.customAria')}
+        >
+          <h3 className="md-settings-section-title">
+            {t(locale, 'colorScheme.customSection')}
+          </h3>
 
           <div className="md-setting-row flex-wrap sm:flex-nowrap">
             <div className="md-setting-info">
-              <span className="md-setting-name">HEX Accent</span>
+              <span className="md-setting-name">
+                {t(locale, 'colorScheme.hexAccent')}
+              </span>
               <span className="md-setting-desc">
                 {customAccentHex !== null
-                  ? `Active custom seed ${customAccentHex}`
-                  : 'Pick any custom seed color'}
+                  ? t(locale, 'colorScheme.hexActiveDesc', {
+                      hex: customAccentHex,
+                    })
+                  : t(locale, 'colorScheme.hexPickDesc')}
               </span>
             </div>
 
@@ -163,11 +187,11 @@ export function ColorSchemeWindow({
                 style={{
                   backgroundColor: isValidDraft ? normalizedDraft : '#5A73C8',
                 }}
-                title="Pick custom accent color"
+                title={t(locale, 'colorScheme.pickColorTitle')}
               >
                 <input
                   type="color"
-                  aria-label="Choose custom accent color"
+                  aria-label={t(locale, 'colorScheme.pickColorAria')}
                   value={isValidDraft ? normalizedDraft : '#5A73C8'}
                   onChange={(event) => {
                     const nextHex = event.target.value.toUpperCase();
@@ -182,7 +206,7 @@ export function ColorSchemeWindow({
                 type="text"
                 value={hexDraft}
                 maxLength={7}
-                aria-label="Custom hex color code"
+                aria-label={t(locale, 'colorScheme.hexInputAria')}
                 placeholder="#5A73C8"
                 onChange={(event) => {
                   const raw = event.target.value;
@@ -204,7 +228,7 @@ export function ColorSchemeWindow({
                     setImageStatus({ kind: 'idle', message: '' });
                   }}
                 >
-                  Clear
+                  {t(locale, 'common.clear')}
                 </Button>
               )}
             </div>
@@ -212,9 +236,11 @@ export function ColorSchemeWindow({
 
           <div className="md-setting-row flex-wrap sm:flex-nowrap">
             <div className="md-setting-info">
-              <span className="md-setting-name">Import from image</span>
+              <span className="md-setting-name">
+                {t(locale, 'colorScheme.importImage')}
+              </span>
               <span className="md-setting-desc">
-                Extract a dominant Material You accent locally
+                {t(locale, 'colorScheme.importImageDesc')}
               </span>
             </div>
 
@@ -222,7 +248,7 @@ export function ColorSchemeWindow({
               ref={fileInputRef}
               type="file"
               accept="image/*"
-              aria-label="Import accent color from image"
+              aria-label={t(locale, 'colorScheme.importImageAria')}
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 void handleImageFileChange(file);
@@ -240,7 +266,9 @@ export function ColorSchemeWindow({
                 fileInputRef.current?.click();
               }}
             >
-              {imageStatus.kind === 'loading' ? 'Analyzing...' : 'Choose Image'}
+              {imageStatus.kind === 'loading'
+                ? t(locale, 'colorScheme.analyzing')
+                : t(locale, 'colorScheme.chooseImage')}
             </Button>
           </div>
 

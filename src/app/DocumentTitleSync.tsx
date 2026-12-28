@@ -3,51 +3,61 @@ import {
   durationPartsToMs,
   formatAlarmTime,
   formatDurationHms,
+  t,
   type AlarmController,
+  type AppLocale,
+  type AppShellController,
   type PomodoroController,
   type PomodoroPhase,
   type TimerController,
 } from '../application';
 
 export interface DocumentTitleSyncProps {
+  readonly appShell: AppShellController;
   readonly timer: TimerController;
   readonly pomodoro: PomodoroController;
   readonly alarm: AlarmController;
 }
 
-const DEFAULT_TITLE = 'Deax Clock';
-
-function shortPhaseLabel(phase: PomodoroPhase): string {
+function shortPhaseLabel(locale: AppLocale, phase: PomodoroPhase): string {
   switch (phase) {
     case 'work':
-      return 'Work';
+      return t(locale, 'pomodoro.phase.work');
     case 'short-break':
-      return 'Break';
+      return t(locale, 'pomodoro.phase.shortBreakShort');
     case 'long-break':
-      return 'Long Break';
+      return t(locale, 'pomodoro.phase.longBreak');
   }
 }
 
-function selectAlarmTitle(alarm: AlarmController): string | null {
+function selectAlarmTitle(
+  alarm: AlarmController,
+  locale: AppLocale,
+): string | null {
   const { ringingAlarm } = alarm.getSnapshot();
   if (ringingAlarm === null) {
     return null;
   }
+  const app = t(locale, 'common.appName');
   const time = formatAlarmTime(ringingAlarm.hours, ringingAlarm.minutes);
   return ringingAlarm.label.length > 0
-    ? `Alarm ${time} · ${ringingAlarm.label} — ${DEFAULT_TITLE}`
-    : `Alarm ${time} — ${DEFAULT_TITLE}`;
+    ? t(locale, 'title.alarmWithLabel', { time, label: ringingAlarm.label, app })
+    : t(locale, 'title.alarm', { time, app });
 }
 
-function selectTimerTitle(timer: TimerController): string | null {
+function selectTimerTitle(
+  timer: TimerController,
+  locale: AppLocale,
+): string | null {
   const { state, snapshot } = timer.getSnapshot();
   if (state.status === 'idle') {
     return null;
   }
+  const app = t(locale, 'common.appName');
   if (state.status === 'finished') {
     return state.activeLabel !== null && state.activeLabel.length > 0
-      ? `Done: ${state.activeLabel} — ${DEFAULT_TITLE}`
-      : `Time's up! — ${DEFAULT_TITLE}`;
+      ? t(locale, 'title.timerDoneWithLabel', { label: state.activeLabel, app })
+      : t(locale, 'title.timerDone', { app });
   }
 
   const formatted = formatDurationHms(durationPartsToMs(snapshot.displayParts));
@@ -55,56 +65,70 @@ function selectTimerTitle(timer: TimerController): string | null {
     snapshot.displayParts.hours === 0 ? formatted.slice(3) : formatted;
 
   if (state.status === 'paused') {
-    return `Paused ${compact} — ${DEFAULT_TITLE}`;
+    return t(locale, 'title.timerPaused', { time: compact, app });
   }
   return state.activeLabel !== null && state.activeLabel.length > 0
-    ? `${compact} · ${state.activeLabel} — ${DEFAULT_TITLE}`
-    : `${compact} — ${DEFAULT_TITLE}`;
+    ? t(locale, 'title.timerRunningWithLabel', {
+        time: compact,
+        label: state.activeLabel,
+        app,
+      })
+    : t(locale, 'title.timerRunning', { time: compact, app });
 }
 
-function selectPomodoroTitle(pomodoro: PomodoroController): string | null {
+function selectPomodoroTitle(
+  pomodoro: PomodoroController,
+  locale: AppLocale,
+): string | null {
   const { state, snapshot } = pomodoro.getSnapshot();
   if (state.status === 'idle') {
     return null;
   }
 
+  const app = t(locale, 'common.appName');
   const formatted = formatDurationHms(durationPartsToMs(snapshot.displayParts));
   const compact =
     snapshot.displayParts.hours === 0 ? formatted.slice(3) : formatted;
-  const phase = shortPhaseLabel(state.phase);
+  const phase = shortPhaseLabel(locale, state.phase);
 
   if (state.status === 'paused') {
-    return `Paused ${compact} · ${phase} — ${DEFAULT_TITLE}`;
+    return t(locale, 'title.pomodoroPaused', { time: compact, phase, app });
   }
-  return `${compact} · ${phase} — ${DEFAULT_TITLE}`;
+  return t(locale, 'title.pomodoroRunning', { time: compact, phase, app });
 }
 
 export function DocumentTitleSync({
+  appShell,
   timer,
   pomodoro,
   alarm,
 }: DocumentTitleSyncProps) {
+  const locale = useSyncExternalStore(
+    appShell.subscribe,
+    () => appShell.getSnapshot().settings.locale,
+  );
   const alarmTitle = useSyncExternalStore(
     alarm.subscribe,
-    () => selectAlarmTitle(alarm),
+    () => selectAlarmTitle(alarm, locale),
   );
   const timerTitle = useSyncExternalStore(
     timer.subscribe,
-    () => selectTimerTitle(timer),
+    () => selectTimerTitle(timer, locale),
   );
   const pomodoroTitle = useSyncExternalStore(
     pomodoro.subscribe,
-    () => selectPomodoroTitle(pomodoro),
+    () => selectPomodoroTitle(pomodoro, locale),
   );
 
-  const nextTitle = alarmTitle ?? timerTitle ?? pomodoroTitle ?? DEFAULT_TITLE;
+  const defaultTitle = t(locale, 'common.appName');
+  const nextTitle = alarmTitle ?? timerTitle ?? pomodoroTitle ?? defaultTitle;
 
   useEffect(() => {
     document.title = nextTitle;
     return () => {
-      document.title = DEFAULT_TITLE;
+      document.title = defaultTitle;
     };
-  }, [nextTitle]);
+  }, [nextTitle, defaultTitle]);
 
   return null;
 }

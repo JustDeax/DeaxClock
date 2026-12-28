@@ -2,7 +2,10 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
+  t,
+  type AppLocale,
   type DurationMs,
+  type SavedTimer,
   type TimerController,
 } from '../../application';
 import {
@@ -21,6 +24,7 @@ import { SavedTimerCard } from './SavedTimerCard';
 
 export interface TimerPageProps {
   readonly controller: TimerController;
+  readonly locale: AppLocale;
 }
 
 function getRingTone(
@@ -51,7 +55,31 @@ function formatCompactDuration(ms: DurationMs): string {
   return full.startsWith('00:') ? full.slice(3) : full;
 }
 
-export function TimerPage({ controller }: TimerPageProps) {
+function getLocalizedPresetName(
+  id: string | null,
+  rawName: string,
+  locale: AppLocale,
+): string {
+  if (id === 'default-quick-break' && rawName === 'Quick Break') {
+    return t(locale, 'timer.preset.quickBreak');
+  }
+  if (id === 'default-focus-sprint' && rawName === 'Focus Sprint') {
+    return t(locale, 'timer.preset.focusSprint');
+  }
+  if (id === 'default-deep-work' && rawName === 'Deep Work') {
+    return t(locale, 'timer.preset.deepWork');
+  }
+  return rawName;
+}
+
+function getSavedTimerDisplayName(
+  timer: SavedTimer,
+  locale: AppLocale,
+): string {
+  return getLocalizedPresetName(timer.id, timer.name, locale);
+}
+
+export function TimerPage({ controller, locale }: TimerPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -82,19 +110,30 @@ export function TimerPage({ controller }: TimerPageProps) {
     (isPaused && snapshot.remainingMs > 0) ||
     state.configuredDurationMs > 0;
 
+  const localizedActiveLabel =
+    state.activeLabel !== null
+      ? getLocalizedPresetName(state.activeSavedTimerId, state.activeLabel, locale)
+      : null;
+
   const ringSubtitle = isFinished
-    ? "Time's up!"
+    ? t(locale, 'timer.timesUp')
     : isPaused
-      ? state.activeLabel !== null
-        ? `${state.activeLabel} · Paused`
-        : 'Paused'
-      : state.activeLabel !== null
-        ? state.activeLabel
-        : `of ${formatCompactDuration(state.configuredDurationMs)}`;
+      ? localizedActiveLabel !== null
+        ? t(locale, 'timer.pausedWithLabel', { label: localizedActiveLabel })
+        : t(locale, 'timer.paused')
+      : localizedActiveLabel !== null
+        ? localizedActiveLabel
+        : t(locale, 'timer.ofDuration', {
+            duration: formatCompactDuration(state.configuredDurationMs),
+          });
+
+  const hoursLabel = t(locale, 'common.hours');
+  const minutesLabel = t(locale, 'common.minutes');
+  const secondsLabel = t(locale, 'common.seconds');
 
   return (
     <section
-      aria-label="Timer"
+      aria-label={t(locale, 'timer.sectionAria')}
       className="md-animate-page flex flex-1 flex-col gap-8"
     >
       {isIdle ? (
@@ -108,7 +147,13 @@ export function TimerPage({ controller }: TimerPageProps) {
               min={0}
               max={99}
               active={snapshot.barrelsActive}
-              label="Hours"
+              label={hoursLabel}
+              decreaseLabel={t(locale, 'common.decreaseUnit', {
+                label: hoursLabel,
+              })}
+              increaseLabel={t(locale, 'common.increaseUnit', {
+                label: hoursLabel,
+              })}
               size="lg"
               onChange={(nextHours) => {
                 controller.setDurationParts({
@@ -126,7 +171,13 @@ export function TimerPage({ controller }: TimerPageProps) {
               min={0}
               max={59}
               active={snapshot.barrelsActive}
-              label="Minutes"
+              label={minutesLabel}
+              decreaseLabel={t(locale, 'common.decreaseUnit', {
+                label: minutesLabel,
+              })}
+              increaseLabel={t(locale, 'common.increaseUnit', {
+                label: minutesLabel,
+              })}
               size="lg"
               onChange={(nextMinutes) => {
                 controller.setDurationParts({
@@ -144,7 +195,13 @@ export function TimerPage({ controller }: TimerPageProps) {
               min={0}
               max={59}
               active={snapshot.barrelsActive}
-              label="Seconds"
+              label={secondsLabel}
+              decreaseLabel={t(locale, 'common.decreaseUnit', {
+                label: secondsLabel,
+              })}
+              increaseLabel={t(locale, 'common.increaseUnit', {
+                label: secondsLabel,
+              })}
               size="lg"
               onChange={(nextSeconds) => {
                 controller.setDurationParts({
@@ -166,7 +223,7 @@ export function TimerPage({ controller }: TimerPageProps) {
                 controller.toggleStartPause();
               }}
             >
-              Start
+              {t(locale, 'common.start')}
             </Button>
           </div>
 
@@ -181,7 +238,7 @@ export function TimerPage({ controller }: TimerPageProps) {
                 className="md-title-medium m-0"
                 style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
               >
-                Saved Timers
+                {t(locale, 'timer.savedTimers')}
                 {state.savedTimers.length > 0
                   ? ` (${state.savedTimers.length})`
                   : ''}
@@ -195,34 +252,44 @@ export function TimerPage({ controller }: TimerPageProps) {
                   setAddModalOpen(true);
                 }}
               >
-                Add Timer
+                {t(locale, 'timer.addTimer')}
               </Button>
             </div>
 
             {state.savedTimers.length > 0 && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {state.savedTimers.map((saved) => (
-                  <SavedTimerCard
-                    key={saved.id}
-                    timer={saved}
-                    isActive={state.activeSavedTimerId === saved.id}
-                    itemProps={reorder.getItemProps(saved.id)}
-                    handleProps={
-                      reorder.canReorder
-                        ? reorder.getHandleProps(saved.id, saved.name)
-                        : undefined
-                    }
-                    onStart={(id) => {
-                      controller.startSavedTimer(id);
-                    }}
-                    onRename={(id, nextName) => {
-                      controller.renameSavedTimer(id, nextName);
-                    }}
-                    onDelete={(id) => {
-                      controller.deleteSavedTimer(id);
-                    }}
-                  />
-                ))}
+                {state.savedTimers.map((saved) => {
+                  const displayName = getSavedTimerDisplayName(saved, locale);
+                  return (
+                    <SavedTimerCard
+                      key={saved.id}
+                      timer={saved}
+                      displayName={displayName}
+                      locale={locale}
+                      isActive={state.activeSavedTimerId === saved.id}
+                      itemProps={reorder.getItemProps(saved.id)}
+                      handleProps={
+                        reorder.canReorder
+                          ? reorder.getHandleProps(saved.id, displayName, {
+                              ariaLabel: t(locale, 'common.reorderAria', {
+                                item: displayName,
+                              }),
+                              title: t(locale, 'common.reorderTitle'),
+                            })
+                          : undefined
+                      }
+                      onStart={(id) => {
+                        controller.startSavedTimer(id);
+                      }}
+                      onRename={(id, nextName) => {
+                        controller.renameSavedTimer(id, nextName);
+                      }}
+                      onDelete={(id) => {
+                        controller.deleteSavedTimer(id);
+                      }}
+                    />
+                  );
+                })}
               </div>
             )}
           </section>
@@ -234,7 +301,7 @@ export function TimerPage({ controller }: TimerPageProps) {
             progress={snapshot.progress}
             strokeWidth={10}
             tone={getRingTone(state.status)}
-            ariaLabel="Timer progress"
+            ariaLabel={t(locale, 'timer.progressAria')}
           >
             <span
               role="timer"
@@ -252,8 +319,8 @@ export function TimerPage({ controller }: TimerPageProps) {
             <Button
               variant="surface"
               size="circle"
-              aria-label="Reset timer"
-              title="Reset"
+              aria-label={t(locale, 'timer.resetAria')}
+              title={t(locale, 'common.reset')}
               leadingIcon={<ResetIcon size={22} />}
               onClick={() => {
                 controller.reset();
@@ -271,7 +338,11 @@ export function TimerPage({ controller }: TimerPageProps) {
                 controller.toggleStartPause();
               }}
             >
-              {isRunning ? 'Pause' : isPaused ? 'Resume' : 'Restart'}
+              {isRunning
+                ? t(locale, 'common.pause')
+                : isPaused
+                  ? t(locale, 'common.resume')
+                  : t(locale, 'common.restart')}
             </Button>
           </div>
         </div>
@@ -283,6 +354,7 @@ export function TimerPage({ controller }: TimerPageProps) {
           setAddModalOpen(false);
         }}
         initialDurationMs={state.configuredDurationMs}
+        locale={locale}
         onSave={({ id, name, durationMs }) => {
           controller.addSavedTimer(id, name, durationMs);
         }}

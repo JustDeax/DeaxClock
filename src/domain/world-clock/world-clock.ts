@@ -11,6 +11,7 @@ import {
   type TimestampMs,
   type ValidationError,
 } from '../shared';
+import type { AppLocale } from '../settings/theme';
 import type { CityDefinition, WorldClockItem } from './types';
 
 export const CURRENT_CLOCK_ID = 'current-local' as const;
@@ -60,8 +61,6 @@ interface ZonedParts {
   readonly hour: number;
   readonly minute: number;
   readonly second: number;
-  readonly weekday: string;
-  readonly monthShort: string;
 }
 
 function extractZonedParts(nowMs: TimestampMs, timeZone: string): ZonedParts {
@@ -76,7 +75,6 @@ function extractZonedParts(nowMs: TimestampMs, timeZone: string): ZonedParts {
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-    weekday: 'short',
   });
 
   const parts = formatter.formatToParts(date);
@@ -84,11 +82,6 @@ function extractZonedParts(nowMs: TimestampMs, timeZone: string): ZonedParts {
   for (const part of parts) {
     byType.set(part.type, part.value);
   }
-
-  const monthFormatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: safeTimeZone,
-    month: 'short',
-  });
 
   const rawHour = Number(byType.get('hour') ?? '0');
 
@@ -99,9 +92,27 @@ function extractZonedParts(nowMs: TimestampMs, timeZone: string): ZonedParts {
     hour: rawHour === 24 ? 0 : rawHour,
     minute: Number(byType.get('minute') ?? '0'),
     second: Number(byType.get('second') ?? '0'),
-    weekday: byType.get('weekday') ?? '',
-    monthShort: monthFormatter.format(date),
   };
+}
+
+function formatLocalizedDate(
+  nowMs: TimestampMs,
+  timeZone: string,
+  locale: AppLocale,
+): string {
+  const safeTimeZone = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+  const intlLocale = locale === 'ru' ? 'ru-RU' : 'en-US';
+  const formatted = new Intl.DateTimeFormat(intlLocale, {
+    timeZone: safeTimeZone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(nowMs));
+
+  if (formatted.length === 0) {
+    return formatted;
+  }
+  return formatted.charAt(0).toLocaleUpperCase(intlLocale) + formatted.slice(1);
 }
 
 export function getUtcOffsetMinutes(
@@ -158,6 +169,7 @@ export function getWorldClockSnapshot(
   item: WorldClockItem,
   nowMs: TimestampMs,
   localTimeZone: string,
+  locale: AppLocale = 'en',
 ): WorldClockSnapshot {
   const effectiveTimeZone = item.isCurrentLocal ? localTimeZone : item.timeZone;
   const targetParts = extractZonedParts(nowMs, effectiveTimeZone);
@@ -171,7 +183,7 @@ export function getWorldClockSnapshot(
     seconds: targetParts.second,
     formattedTime: `${padTwoDigits(targetParts.hour)}:${padTwoDigits(targetParts.minute)}`,
     formattedSeconds: padTwoDigits(targetParts.second),
-    formattedDate: `${targetParts.weekday}, ${targetParts.monthShort} ${targetParts.day}`,
+    formattedDate: formatLocalizedDate(nowMs, effectiveTimeZone, locale),
     utcOffsetMinutes,
     utcOffsetLabel: formatUtcOffset(utcOffsetMinutes),
     dayDifference: computeDayDifference(targetParts, localParts),

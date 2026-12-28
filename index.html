@@ -59,12 +59,28 @@
         var paletteId = 'indigo';
         var animationsEnabled = true;
         var customAccentHex = null;
+        var locale = 'en';
+        try {
+          var navLang =
+            (typeof navigator !== 'undefined' &&
+              (navigator.language ||
+                (Array.isArray(navigator.languages) && navigator.languages[0]))) ||
+            '';
+          if (typeof navLang === 'string' && /^ru(?:[-_]|$)/i.test(navLang.trim())) {
+            locale = 'ru';
+          }
+        } catch (langErr) {
+          console.warn('Anti-FOUC language check failed:', langErr);
+        }
 
         try {
           var raw = window.localStorage.getItem(STORAGE_KEY);
           if (raw) {
             var parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object') {
+              if (parsed.locale === 'en' || parsed.locale === 'ru') {
+                locale = parsed.locale;
+              }
               if (
                 parsed.themeMode === 'light' ||
                 parsed.themeMode === 'dark' ||
@@ -99,6 +115,7 @@
           animationsEnabled && !prefersReducedMotion ? 'full' : 'reduced';
 
         var root = document.documentElement;
+        root.lang = locale;
         root.dataset.theme = resolvedTheme;
         root.dataset.palette = paletteId;
         root.dataset.motion = motion;

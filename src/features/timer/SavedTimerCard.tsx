@@ -1,5 +1,10 @@
 import { useState, type KeyboardEvent } from 'react';
-import { formatDurationHms, type SavedTimer } from '../../application';
+import {
+  formatDurationHms,
+  t,
+  type AppLocale,
+  type SavedTimer,
+} from '../../application';
 import {
   Button,
   DragHandle,
@@ -13,6 +18,8 @@ import {
 
 export interface SavedTimerCardProps {
   readonly timer: SavedTimer;
+  readonly displayName: string;
+  readonly locale: AppLocale;
   readonly isActive: boolean;
   readonly itemProps?: ReorderItemProps;
   readonly handleProps?: ReorderHandleProps;
@@ -23,6 +30,8 @@ export interface SavedTimerCardProps {
 
 export function SavedTimerCard({
   timer,
+  displayName,
+  locale,
   isActive,
   itemProps,
   handleProps,
@@ -31,16 +40,16 @@ export function SavedTimerCard({
   onDelete,
 }: SavedTimerCardProps) {
   const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState(timer.name);
+  const [draftName, setDraftName] = useState(displayName);
 
   const beginEdit = (): void => {
-    setDraftName(timer.name);
+    setDraftName(displayName);
     setEditing(true);
   };
 
   const commitEdit = (): void => {
     const trimmed = draftName.trim();
-    if (trimmed.length > 0 && trimmed !== timer.name) {
+    if (trimmed.length > 0 && trimmed !== displayName) {
       onRename(timer.id, trimmed);
     }
     setEditing(false);
@@ -52,7 +61,7 @@ export function SavedTimerCard({
       commitEdit();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      setDraftName(timer.name);
+      setDraftName(displayName);
       setEditing(false);
     }
   };
@@ -79,7 +88,7 @@ export function SavedTimerCard({
             value={draftName}
             autoFocus
             maxLength={48}
-            aria-label="Edit saved timer name"
+            aria-label={t(locale, 'timer.editNameAria')}
             onChange={(event) => {
               setDraftName(event.target.value);
             }}
@@ -91,11 +100,11 @@ export function SavedTimerCard({
           <button
             type="button"
             onClick={beginEdit}
-            title="Click to rename"
+            title={t(locale, 'timer.clickToRename')}
             className="md-state-layer group inline-flex min-w-0 items-center gap-2 rounded-xl border-none bg-transparent px-1 py-0.5 text-left cursor-pointer"
             style={{ color: 'inherit' }}
           >
-            <span className="md-title-medium truncate">{timer.name}</span>
+            <span className="md-title-medium truncate">{displayName}</span>
             <span className="inline-flex shrink-0 opacity-45 transition-opacity group-hover:opacity-100">
               <EditIcon size={14} />
             </span>
@@ -106,7 +115,7 @@ export function SavedTimerCard({
           {handleProps !== undefined && <DragHandle {...handleProps} />}
           <IconButton
             icon={<TrashIcon size={17} />}
-            label={`Delete ${timer.name}`}
+            label={t(locale, 'timer.deleteTimerAria', { name: displayName })}
             variant="standard"
             size="sm"
             onClick={() => {
@@ -134,7 +143,7 @@ export function SavedTimerCard({
           }}
           className="min-w-[8.5rem]"
         >
-          Start
+          {t(locale, 'common.start')}
         </Button>
       </div>
     </article>

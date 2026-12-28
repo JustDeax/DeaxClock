@@ -3,6 +3,7 @@ import {
   ok,
   parseJsonSafe,
   type ActivitySessionRecord,
+  type AppLocale,
   type Result,
   type SoundPresetId,
   type TabId,
@@ -292,6 +293,7 @@ export class FakeNavigationPort implements NavigationLocationPort {
 export class FakeThemeSurfacePort implements ThemeSurfacePort {
   public readonly applied: ThemeSurfaceState[] = [];
   public systemDark = false;
+  public systemLocale: AppLocale = 'en';
 
   public apply(state: ThemeSurfaceState): void {
     this.applied.push(state);
@@ -299,6 +301,10 @@ export class FakeThemeSurfacePort implements ThemeSurfacePort {
 
   public getSystemPrefersDark(): boolean {
     return this.systemDark;
+  }
+
+  public getSystemLocale(): AppLocale {
+    return this.systemLocale;
   }
 
   public subscribeSystemPrefersDark(

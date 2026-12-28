@@ -52,7 +52,7 @@ export function FloatingNavigation<TId extends string>({
           >
             <span className="md-nav-item__indicator">{item.icon}</span>
             {item.badge}
-            <span className="md-nav-item__label truncate max-w-[4.75rem]">
+            <span className="md-nav-item__label truncate max-w-full px-0.5">
               <span className="hidden sm:inline">{item.label}</span>
               <span className="sm:hidden">{item.shortLabel ?? item.label}</span>
             </span>

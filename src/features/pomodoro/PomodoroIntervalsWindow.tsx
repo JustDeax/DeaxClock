@@ -1,6 +1,8 @@
 import {
   durationPartsToMs,
   splitDurationMs,
+  t,
+  type AppLocale,
   type PomodoroConfig,
 } from '../../application';
 import { Barrel, Button, ModalWindow, Switch } from '../../ui';
@@ -10,6 +12,7 @@ export interface PomodoroIntervalsWindowProps {
   readonly onClose: () => void;
   readonly config: PomodoroConfig;
   readonly barrelsActive: boolean;
+  readonly locale: AppLocale;
   readonly onUpdateConfig: (patch: Partial<PomodoroConfig>) => void;
 }
 
@@ -18,26 +21,33 @@ export function PomodoroIntervalsWindow({
   onClose,
   config,
   barrelsActive,
+  locale,
   onUpdateConfig,
 }: PomodoroIntervalsWindowProps) {
   const workParts = splitDurationMs(config.workDurationMs);
   const breakParts = splitDurationMs(config.shortBreakDurationMs);
   const longBreakParts = splitDurationMs(config.longBreakDurationMs);
 
+  const modalTitle = t(locale, 'pomodoro.intervalsModalTitle');
+  const hoursLabel = t(locale, 'common.hours');
+  const minutesLabel = t(locale, 'common.minutes');
+  const cyclesLabel = t(locale, 'common.cycles');
+
   return (
     <ModalWindow
       open={open}
       onClose={onClose}
-      title="Pomodoro Intervals"
+      title={modalTitle}
       subtitle={
         barrelsActive
-          ? 'Customize work and break durations'
-          : 'Pause or reset the active session to adjust durations'
+          ? t(locale, 'pomodoro.intervalsSubtitleActive')
+          : t(locale, 'pomodoro.intervalsSubtitleLocked')
       }
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="md"
       footer={
         <Button variant="filled" size="md" onClick={onClose}>
-          Done
+          {t(locale, 'common.done')}
         </Button>
       }
     >
@@ -45,14 +55,22 @@ export function PomodoroIntervalsWindow({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Work Time */}
           <div className="md-barrel-tray flex flex-col items-center gap-3 p-5">
-            <h3 className="md-title-medium m-0">Work Time</h3>
+            <h3 className="md-title-medium m-0">
+              {t(locale, 'pomodoro.phase.workTime')}
+            </h3>
             <div className="flex items-center gap-2">
               <Barrel
                 value={workParts.hours}
                 min={0}
                 max={99}
                 active={barrelsActive}
-                label="Hours"
+                label={hoursLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: hoursLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: hoursLabel,
+                })}
                 size="md"
                 onChange={(hours) => {
                   onUpdateConfig({
@@ -71,7 +89,13 @@ export function PomodoroIntervalsWindow({
                 min={0}
                 max={59}
                 active={barrelsActive}
-                label="Minutes"
+                label={minutesLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: minutesLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: minutesLabel,
+                })}
                 size="md"
                 onChange={(minutes) => {
                   onUpdateConfig({
@@ -87,14 +111,22 @@ export function PomodoroIntervalsWindow({
 
           {/* Short Break Time */}
           <div className="md-barrel-tray flex flex-col items-center gap-3 p-5">
-            <h3 className="md-title-medium m-0">Break Time</h3>
+            <h3 className="md-title-medium m-0">
+              {t(locale, 'pomodoro.phase.breakTime')}
+            </h3>
             <div className="flex items-center gap-2">
               <Barrel
                 value={breakParts.hours}
                 min={0}
                 max={99}
                 active={barrelsActive}
-                label="Hours"
+                label={hoursLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: hoursLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: hoursLabel,
+                })}
                 size="md"
                 onChange={(hours) => {
                   onUpdateConfig({
@@ -113,7 +145,13 @@ export function PomodoroIntervalsWindow({
                 min={0}
                 max={59}
                 active={barrelsActive}
-                label="Minutes"
+                label={minutesLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: minutesLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: minutesLabel,
+                })}
                 size="md"
                 onChange={(minutes) => {
                   onUpdateConfig({
@@ -135,21 +173,29 @@ export function PomodoroIntervalsWindow({
             onCheckedChange={(enabled) => {
               onUpdateConfig({ longBreakEnabled: enabled });
             }}
-            label="Enable long break"
-            description="Automatically take a longer break after a set number of focus cycles."
+            label={t(locale, 'pomodoro.enableLongBreak')}
+            description={t(locale, 'pomodoro.enableLongBreakDesc')}
           />
 
           {config.longBreakEnabled && (
             <div className="grid grid-cols-1 gap-5 pt-1 sm:grid-cols-2">
               <div className="flex flex-col items-center gap-3">
-                <h3 className="md-title-medium m-0">Long Break</h3>
+                <h3 className="md-title-medium m-0">
+                  {t(locale, 'pomodoro.phase.longBreak')}
+                </h3>
                 <div className="flex items-center gap-2">
                   <Barrel
                     value={longBreakParts.hours}
                     min={0}
                     max={99}
                     active={barrelsActive}
-                    label="Hours"
+                    label={hoursLabel}
+                    decreaseLabel={t(locale, 'common.decreaseUnit', {
+                      label: hoursLabel,
+                    })}
+                    increaseLabel={t(locale, 'common.increaseUnit', {
+                      label: hoursLabel,
+                    })}
                     size="md"
                     onChange={(hours) => {
                       onUpdateConfig({
@@ -168,7 +214,13 @@ export function PomodoroIntervalsWindow({
                     min={0}
                     max={59}
                     active={barrelsActive}
-                    label="Minutes"
+                    label={minutesLabel}
+                    decreaseLabel={t(locale, 'common.decreaseUnit', {
+                      label: minutesLabel,
+                    })}
+                    increaseLabel={t(locale, 'common.increaseUnit', {
+                      label: minutesLabel,
+                    })}
                     size="md"
                     onChange={(minutes) => {
                       onUpdateConfig({
@@ -183,14 +235,22 @@ export function PomodoroIntervalsWindow({
               </div>
 
               <div className="flex flex-col items-center justify-center gap-3">
-                <h3 className="md-title-medium m-0">Cycle Interval</h3>
+                <h3 className="md-title-medium m-0">
+                  {t(locale, 'pomodoro.cycleInterval')}
+                </h3>
                 <div className="flex items-center gap-3">
                   <Barrel
                     value={config.longBreakInterval}
                     min={2}
                     max={12}
                     active={barrelsActive}
-                    label="Cycles"
+                    label={cyclesLabel}
+                    decreaseLabel={t(locale, 'common.decreaseUnit', {
+                      label: cyclesLabel,
+                    })}
+                    increaseLabel={t(locale, 'common.increaseUnit', {
+                      label: cyclesLabel,
+                    })}
                     size="md"
                     formatValue={(val) => String(val)}
                     onChange={(interval) => {
@@ -201,7 +261,7 @@ export function PomodoroIntervalsWindow({
                     className="md-body-small max-w-[8.5rem] pb-5"
                     style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                   >
-                    focus rounds before long break
+                    {t(locale, 'pomodoro.cyclesBeforeLongBreak')}
                   </span>
                 </div>
               </div>

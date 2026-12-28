@@ -11,6 +11,7 @@ export function App({ container }: AppProps) {
   return (
     <>
       <DocumentTitleSync
+        appShell={container.appShell}
         timer={container.timer}
         pomodoro={container.pomodoro}
         alarm={container.alarm}

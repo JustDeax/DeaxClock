@@ -1,12 +1,16 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   formatDurationHms,
+  getIntlLocaleTag,
+  t,
   type ActivitySessionRecord,
+  type AppLocale,
   type DailyBucket,
   type HourlyBucket,
   type SessionSource,
   type StatisticsController,
   type StatisticsRange,
+  type TranslationKey,
 } from '../../application';
 import {
   Button,
@@ -22,22 +26,13 @@ export interface StatisticsWindowProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly controller: StatisticsController;
+  readonly locale: AppLocale;
 }
 
-const RANGE_OPTIONS: readonly {
-  readonly value: StatisticsRange;
-  readonly label: string;
-}[] = [
-  { value: 'day', label: 'Day' },
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-  { value: 'all', label: 'All' },
-];
-
-const SOURCE_LABELS: Readonly<Record<SessionSource, string>> = {
-  pomodoro: 'Pomodoro',
-  timer: 'Timer',
-  stopwatch: 'Stopwatch',
+const SOURCE_LABEL_KEYS: Readonly<Record<SessionSource, TranslationKey>> = {
+  pomodoro: 'nav.pomodoro',
+  timer: 'nav.timer',
+  stopwatch: 'nav.stopwatch',
 };
 
 function formatPeakHour(hour: number | null): string {
@@ -48,7 +43,13 @@ function formatPeakHour(hour: number | null): string {
   return `${padded}:00`;
 }
 
-function DailyBarChart({ buckets }: { readonly buckets: readonly DailyBucket[] }) {
+function DailyBarChart({
+  buckets,
+  locale,
+}: {
+  readonly buckets: readonly DailyBucket[];
+  readonly locale: AppLocale;
+}) {
   const maxDuration = Math.max(
     1,
     ...buckets.map((bucket) => bucket.totalDurationMs),
@@ -67,7 +68,7 @@ function DailyBarChart({ buckets }: { readonly buckets: readonly DailyBucket[] }
       viewBox={`0 0 ${viewWidth} ${viewHeight}`}
       className="h-28 w-full overflow-visible"
       role="img"
-      aria-label="Daily focus duration bar chart"
+      aria-label={t(locale, 'stats.dailyChartAria')}
     >
       {buckets.map((bucket, index) => {
         const ratio = bucket.totalDurationMs / maxDuration;
@@ -90,8 +91,11 @@ function DailyBarChart({ buckets }: { readonly buckets: readonly DailyBucket[] }
               }
             >
               <title>
-                {bucket.dateKey}: {formatDurationHms(bucket.totalDurationMs)} (
-                {bucket.sessionCount} sessions)
+                {t(locale, 'stats.chartTooltip', {
+                  label: bucket.dateKey,
+                  duration: formatDurationHms(bucket.totalDurationMs),
+                  count: bucket.sessionCount,
+                })}
               </title>
             </rect>
           </g>
@@ -104,9 +108,11 @@ function DailyBarChart({ buckets }: { readonly buckets: readonly DailyBucket[] }
 function HourlySparkChart({
   buckets,
   peakHour,
+  locale,
 }: {
   readonly buckets: readonly HourlyBucket[];
   readonly peakHour: number | null;
+  readonly locale: AppLocale;
 }) {
   const maxDuration = Math.max(
     1,
@@ -123,7 +129,7 @@ function HourlySparkChart({
         viewBox={`0 0 ${viewWidth} ${viewHeight}`}
         className="h-[5.25rem] w-full overflow-visible"
         role="img"
-        aria-label="24-hour activity distribution chart"
+        aria-label={t(locale, 'stats.hourlyChartAria')}
       >
         {buckets.map((bucket) => {
           const ratio = bucket.totalDurationMs / maxDuration;
@@ -150,9 +156,11 @@ function HourlySparkChart({
               }
             >
               <title>
-                {formatPeakHour(bucket.hour)}:{' '}
-                {formatDurationHms(bucket.totalDurationMs)} (
-                {bucket.sessionCount} sessions)
+                {t(locale, 'stats.chartTooltip', {
+                  label: formatPeakHour(bucket.hour),
+                  duration: formatDurationHms(bucket.totalDurationMs),
+                  count: bucket.sessionCount,
+                })}
               </title>
             </rect>
           );
@@ -172,12 +180,15 @@ function HourlySparkChart({
   );
 }
 
-function sessionSubtitle(session: ActivitySessionRecord): string {
-  const parts: string[] = [SOURCE_LABELS[session.source]];
+function sessionSubtitle(
+  session: ActivitySessionRecord,
+  locale: AppLocale,
+): string {
+  const parts: string[] = [t(locale, SOURCE_LABEL_KEYS[session.source])];
   if (session.kind === 'pomodoro-break') {
-    parts.push('Break');
+    parts.push(t(locale, 'pomodoro.phase.shortBreakShort'));
   } else if (session.kind === 'pomodoro-work') {
-    parts.push('Work');
+    parts.push(t(locale, 'pomodoro.phase.work'));
   }
   if (session.label !== undefined) {
     parts.push(session.label);
@@ -189,6 +200,7 @@ export function StatisticsWindow({
   open,
   onClose,
   controller,
+  locale,
 }: StatisticsWindowProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
@@ -196,11 +208,27 @@ export function StatisticsWindow({
   );
   const [confirmClear, setConfirmClear] = useState(false);
 
+  const rangeOptions = useMemo(
+    (): readonly {
+      readonly value: StatisticsRange;
+      readonly label: string;
+    }[] => [
+      { value: 'day', label: t(locale, 'stats.range.day') },
+      { value: 'week', label: t(locale, 'stats.range.week') },
+      { value: 'month', label: t(locale, 'stats.range.month') },
+      { value: 'all', label: t(locale, 'stats.range.all') },
+    ],
+    [locale],
+  );
+
   const { summary, sessions } = view;
   const recentSessions = useMemo(
     () => [...sessions].reverse().slice(0, 12),
     [sessions],
   );
+
+  const intlLocale = getIntlLocaleTag(locale);
+  const modalTitle = t(locale, 'stats.title');
 
   const handleClose = (): void => {
     setConfirmClear(false);
@@ -211,7 +239,8 @@ export function StatisticsWindow({
     <ModalWindow
       open={open}
       onClose={handleClose}
-      title="Statistics"
+      title={modalTitle}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="lg"
       footer={
         <>
@@ -226,7 +255,7 @@ export function StatisticsWindow({
                     setConfirmClear(false);
                   }}
                 >
-                  Confirm Clear
+                  {t(locale, 'stats.confirmClear')}
                 </Button>
                 <Button
                   variant="surface"
@@ -235,7 +264,7 @@ export function StatisticsWindow({
                     setConfirmClear(false);
                   }}
                 >
-                  Cancel
+                  {t(locale, 'common.cancel')}
                 </Button>
               </div>
             ) : (
@@ -247,12 +276,12 @@ export function StatisticsWindow({
                 }}
                 className="mr-auto"
               >
-                Clear History
+                {t(locale, 'stats.clearHistory')}
               </Button>
             ))}
 
           <Button variant="filled" size="md" onClick={handleClose}>
-            Done
+            {t(locale, 'common.done')}
           </Button>
         </>
       }
@@ -260,8 +289,8 @@ export function StatisticsWindow({
       <div className="flex flex-col gap-5">
         {/* Seamless Pill Period Switcher */}
         <SegmentedButton
-          ariaLabel="Statistics time range"
-          options={RANGE_OPTIONS}
+          ariaLabel={t(locale, 'stats.rangeAria')}
+          options={rangeOptions}
           value={view.range}
           onChange={(range) => {
             controller.setRange(range);
@@ -272,14 +301,18 @@ export function StatisticsWindow({
         {/* Expressive KPI Tiles */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="md-kpi-tile">
-            <span className="md-kpi-label">Focus Time</span>
+            <span className="md-kpi-label">
+              {t(locale, 'stats.kpi.focusTime')}
+            </span>
             <span className="md-kpi-value md-tabular-nums">
               {formatDurationHms(summary.focusDurationMs)}
             </span>
           </div>
 
           <div className="md-kpi-tile">
-            <span className="md-kpi-label">Sessions</span>
+            <span className="md-kpi-label">
+              {t(locale, 'stats.kpi.sessions')}
+            </span>
             <span className="md-kpi-value md-tabular-nums">
               {summary.sessionCount}
             </span>
@@ -288,21 +321,27 @@ export function StatisticsWindow({
           <div className="md-kpi-tile">
             <span className="md-kpi-label">
               <FlameIcon size={13} />
-              <span>Streak</span>
+              <span>{t(locale, 'stats.kpi.streak')}</span>
             </span>
             <span className="md-kpi-value md-tabular-nums">
-              {summary.streaks.currentStreakDays}d
+              {t(locale, 'stats.kpi.streakDays', {
+                count: summary.streaks.currentStreakDays,
+              })}
             </span>
             <span
               className="md-body-small md-tabular-nums"
               style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
             >
-              Best {summary.streaks.longestStreakDays}d
+              {t(locale, 'stats.kpi.bestStreak', {
+                count: summary.streaks.longestStreakDays,
+              })}
             </span>
           </div>
 
           <div className="md-kpi-tile">
-            <span className="md-kpi-label">Peak Hour</span>
+            <span className="md-kpi-label">
+              {t(locale, 'stats.kpi.peakHour')}
+            </span>
             <span className="md-kpi-value md-tabular-nums">
               {formatPeakHour(summary.peakHour)}
             </span>
@@ -318,11 +357,10 @@ export function StatisticsWindow({
               className="md-title-large m-0"
               style={{ color: 'var(--md-sys-color-on-surface)' }}
             >
-              No sessions recorded yet
+              {t(locale, 'stats.emptyTitle')}
             </h3>
             <p className="md-body-medium m-0 max-w-sm">
-              Complete a Pomodoro cycle, countdown Timer, or Stopwatch run to
-              build your local focus analytics.
+              {t(locale, 'stats.emptyDesc')}
             </p>
           </div>
         ) : (
@@ -332,40 +370,50 @@ export function StatisticsWindow({
               <div className="md-stat-panel">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="md-settings-section-title">
-                    Daily Activity
+                    {t(locale, 'stats.dailyActivity')}
                   </h3>
                   <span
                     className="md-label-medium md-tabular-nums"
                     style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                   >
-                    {summary.dailyDistribution.length}d
+                    {t(locale, 'stats.daysCount', {
+                      count: summary.dailyDistribution.length,
+                    })}
                   </span>
                 </div>
-                <DailyBarChart buckets={summary.dailyDistribution} />
+                <DailyBarChart
+                  buckets={summary.dailyDistribution}
+                  locale={locale}
+                />
               </div>
 
               <div className="md-stat-panel">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="md-settings-section-title">
-                    Hourly Distribution
+                    {t(locale, 'stats.hourlyDistribution')}
                   </h3>
                   <span
                     className="md-label-medium md-tabular-nums"
                     style={{ color: 'var(--md-sys-color-primary)' }}
                   >
-                    Peak {formatPeakHour(summary.peakHour)}
+                    {t(locale, 'stats.peakLabel', {
+                      hour: formatPeakHour(summary.peakHour),
+                    })}
                   </span>
                 </div>
                 <HourlySparkChart
                   buckets={summary.hourlyDistribution}
                   peakHour={summary.peakHour}
+                  locale={locale}
                 />
               </div>
             </div>
 
             {/* Source Breakdown Tonal Panel */}
             <div className="md-stat-panel">
-              <h3 className="md-settings-section-title">By Source</h3>
+              <h3 className="md-settings-section-title">
+                {t(locale, 'stats.bySource')}
+              </h3>
               <div className="flex flex-col gap-3">
                 {(['pomodoro', 'timer', 'stopwatch'] as const).map((source) => {
                   const item = summary.bySource[source];
@@ -379,7 +427,7 @@ export function StatisticsWindow({
                     <div key={source} className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between text-sm">
                         <span className="font-semibold">
-                          {SOURCE_LABELS[source]}{' '}
+                          {t(locale, SOURCE_LABEL_KEYS[source])}{' '}
                           <span
                             className="font-normal"
                             style={{
@@ -425,18 +473,20 @@ export function StatisticsWindow({
             {recentSessions.length > 0 && (
               <section
                 className="md-settings-section"
-                aria-label="Recent sessions"
+                aria-label={t(locale, 'stats.recentSessionsAria')}
               >
-                <h3 className="md-settings-section-title">Recent Sessions</h3>
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'stats.recentSessions')}
+                </h3>
                 <div className="flex flex-col gap-2">
                   {recentSessions.map((session) => (
                     <div key={session.id} className="md-setting-row py-3">
                       <div className="md-setting-info">
                         <span className="md-setting-name truncate">
-                          {sessionSubtitle(session)}
+                          {sessionSubtitle(session, locale)}
                         </span>
                         <span className="md-setting-desc">
-                          {new Date(session.endedAt).toLocaleString()}
+                          {new Date(session.endedAt).toLocaleString(intlLocale)}
                         </span>
                       </div>
 
@@ -451,7 +501,7 @@ export function StatisticsWindow({
                         </span>
                         <IconButton
                           icon={<TrashIcon size={16} />}
-                          label="Delete session"
+                          label={t(locale, 'stats.deleteSessionAria')}
                           variant="standard"
                           size="sm"
                           onClick={() => {

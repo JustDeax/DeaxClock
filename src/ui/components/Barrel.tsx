@@ -9,6 +9,8 @@ export interface BarrelProps {
   readonly blinking?: boolean;
   readonly onChange?: (nextValue: number) => void;
   readonly label: string;
+  readonly decreaseLabel?: string;
+  readonly increaseLabel?: string;
   readonly size?: 'md' | 'lg';
   readonly formatValue?: (val: number) => string;
 }
@@ -33,6 +35,8 @@ export function Barrel({
   blinking = false,
   onChange,
   label,
+  decreaseLabel,
+  increaseLabel,
   size = 'lg',
   formatValue = defaultFormat,
 }: BarrelProps) {
@@ -120,7 +124,7 @@ export function Barrel({
         <button
           type="button"
           tabIndex={active ? 0 : -1}
-          aria-label={`Decrease ${label}`}
+          aria-label={decreaseLabel ?? `Decrease ${label}`}
           onClick={() => {
             stepRef.current(-1);
           }}
@@ -165,7 +169,7 @@ export function Barrel({
         <button
           type="button"
           tabIndex={active ? 0 : -1}
-          aria-label={`Increase ${label}`}
+          aria-label={increaseLabel ?? `Increase ${label}`}
           onClick={() => {
             stepRef.current(1);
           }}

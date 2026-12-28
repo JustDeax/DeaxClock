@@ -1,6 +1,8 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   formatIanaLocationLabel,
+  t,
+  type AppLocale,
   type CitySearchPort,
   type WorldClockController,
 } from '../../application';
@@ -18,14 +20,18 @@ import { AddCityWindow } from './AddCityWindow';
 export interface WorldClockPageProps {
   readonly controller: WorldClockController;
   readonly citySearch: CitySearchPort;
+  readonly locale: AppLocale;
 }
 
-function formatDayDiffLabel(dayDifference: -1 | 0 | 1): string | null {
+function formatDayDiffLabel(
+  dayDifference: -1 | 0 | 1,
+  locale: AppLocale,
+): string | null {
   if (dayDifference === 1) {
-    return 'Tomorrow';
+    return t(locale, 'worldClock.tomorrow');
   }
   if (dayDifference === -1) {
-    return 'Yesterday';
+    return t(locale, 'worldClock.yesterday');
   }
   return null;
 }
@@ -33,19 +39,20 @@ function formatDayDiffLabel(dayDifference: -1 | 0 | 1): string | null {
 function formatRelativeOffsetLabel(
   cityOffsetMinutes: number,
   localOffsetMinutes: number,
+  locale: AppLocale,
 ): string {
   const diffMinutes = cityOffsetMinutes - localOffsetMinutes;
   if (diffMinutes === 0) {
-    return 'Same time';
+    return t(locale, 'worldClock.sameTime');
   }
   const sign = diffMinutes > 0 ? '+' : '-';
   const abs = Math.abs(diffMinutes);
   const hours = Math.floor(abs / 60);
   const minutes = abs % 60;
   if (minutes === 0) {
-    return `${sign}${hours}h`;
+    return t(locale, 'worldClock.offsetHours', { sign, hours });
   }
-  return `${sign}${hours}h ${minutes}m`;
+  return t(locale, 'worldClock.offsetHoursMinutes', { sign, hours, minutes });
 }
 
 function splitClockHoursMinutes(
@@ -66,6 +73,7 @@ function splitClockHoursMinutes(
 export function WorldClockPage({
   controller,
   citySearch,
+  locale,
 }: WorldClockPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
@@ -109,7 +117,7 @@ export function WorldClockPage({
 
   return (
     <section
-      aria-label="World Clock"
+      aria-label={t(locale, 'worldClock.sectionTitle')}
       className="md-animate-page flex flex-1 flex-col gap-8"
     >
       {/* Hero Local Clock Stage directly on surface */}
@@ -128,7 +136,7 @@ export function WorldClockPage({
           <div
             role="timer"
             aria-live="off"
-            aria-label="Current local time"
+            aria-label={t(locale, 'worldClock.currentLocalAria')}
             className="md-clock-hero md-tabular-nums"
           >
             {(() => {
@@ -165,7 +173,7 @@ export function WorldClockPage({
                 className="md-title-medium m-0"
                 style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
               >
-                World Clock
+                {t(locale, 'worldClock.sectionTitle')}
                 {otherSnaps.length > 0 ? ` (${otherSnaps.length})` : ''}
               </h2>
 
@@ -177,7 +185,7 @@ export function WorldClockPage({
                   setAddWindowOpen(true);
                 }}
               >
-                Add City
+                {t(locale, 'worldClock.addCity')}
               </Button>
             </div>
 
@@ -185,10 +193,14 @@ export function WorldClockPage({
               <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {otherSnaps.map((snap) => {
                   const { item } = snap;
-                  const dayDiffLabel = formatDayDiffLabel(snap.dayDifference);
+                  const dayDiffLabel = formatDayDiffLabel(
+                    snap.dayDifference,
+                    locale,
+                  );
                   const relOffsetLabel = formatRelativeOffsetLabel(
                     snap.utcOffsetMinutes,
                     localOffsetMinutes,
+                    locale,
                   );
                   const subtitle =
                     item.country.length > 0
@@ -219,12 +231,19 @@ export function WorldClockPage({
                         <div className="flex shrink-0 items-center gap-0.5">
                           {reorder.canReorder && (
                             <DragHandle
-                              {...reorder.getHandleProps(item.id, item.label)}
+                              {...reorder.getHandleProps(item.id, item.label, {
+                                ariaLabel: t(locale, 'common.reorderAria', {
+                                  item: item.label,
+                                }),
+                                title: t(locale, 'common.reorderTitle'),
+                              })}
                             />
                           )}
                           <IconButton
                             icon={<TrashIcon size={18} />}
-                            label={`Remove ${item.label}`}
+                            label={t(locale, 'worldClock.removeCityAria', {
+                              city: item.label,
+                            })}
                             variant="standard"
                             size="sm"
                             onClick={() => {
@@ -272,6 +291,7 @@ export function WorldClockPage({
         }}
         existingItems={view.state.items}
         citySearch={citySearch}
+        locale={locale}
         onSelectCity={(city) => {
           controller.addCity(city);
         }}

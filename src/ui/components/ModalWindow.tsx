@@ -10,6 +10,7 @@ export interface ModalWindowProps {
   readonly onClose: () => void;
   readonly title: string;
   readonly subtitle?: string;
+  readonly closeLabel?: string;
   readonly size?: ModalWindowSize;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
@@ -26,6 +27,7 @@ export function ModalWindow({
   onClose,
   title,
   subtitle,
+  closeLabel,
   size = 'md',
   children,
   footer,
@@ -90,7 +92,7 @@ export function ModalWindow({
           </div>
           <IconButton
             icon={<CloseIcon size={20} />}
-            label={`Close ${title}`}
+            label={closeLabel ?? `Close ${title}`}
             variant="standard"
             size="md"
             onClick={onClose}

@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   formatDurationHms,
+  t,
+  type AppLocale,
   type PomodoroPhase,
 } from '../application';
 import {
@@ -18,19 +20,23 @@ export interface GlobalAlertOverlayProps {
   readonly container: AppContainer;
 }
 
-function phaseName(phase: PomodoroPhase): string {
+function phaseName(locale: AppLocale, phase: PomodoroPhase): string {
   switch (phase) {
     case 'work':
-      return 'Work Time';
+      return t(locale, 'pomodoro.phase.workTime');
     case 'short-break':
-      return 'Break Time';
+      return t(locale, 'pomodoro.phase.breakTime');
     case 'long-break':
-      return 'Long Break Time';
+      return t(locale, 'pomodoro.phase.longBreakTime');
   }
 }
 
 export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
-  const { alertService, alarm, pomodoro } = container;
+  const { appShell, alertService, alarm, pomodoro } = container;
+  const locale = useSyncExternalStore(
+    appShell.subscribe,
+    () => appShell.getSnapshot().settings.locale,
+  );
   const alertState = useSyncExternalStore(
     alertService.subscribe,
     alertService.getSnapshot,
@@ -90,8 +96,10 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
           {activeAlert.label.length > 0
             ? activeAlert.label
             : activeAlert.count > 1
-              ? `${activeAlert.count} Alarms Ringing`
-              : 'Alarm'}
+              ? t(locale, 'alert.alarmsRingingCount', {
+                  count: activeAlert.count,
+                })
+              : t(locale, 'alert.alarmDefault')}
         </div>
 
         {audioAutoplayBlocked && (
@@ -103,7 +111,7 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
               void alertService.retryBlockedAlertSound();
             }}
           >
-            Sound blocked by browser · Tap to play
+            {t(locale, 'alert.soundBlocked')}
           </Button>
         )}
 
@@ -116,7 +124,7 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
               alarm.snoozeRinging(10);
             }}
           >
-            Snooze (10 min)
+            {t(locale, 'alert.snoozeMinutes', { minutes: 10 })}
           </Button>
           <Button
             variant="filled"
@@ -125,7 +133,7 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
               alarm.dismissRinging();
             }}
           >
-            Dismiss
+            {t(locale, 'common.dismiss')}
           </Button>
         </div>
       </div>
@@ -158,15 +166,19 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
       <div className="md-ring-overlay-label max-w-xl">
         {isPomodoro ? (
           <>
-            {phaseName(activeAlert.completedPhase)} complete · Up next:{' '}
+            {t(locale, 'alert.pomodoroCompletePrefix', {
+              phase: phaseName(locale, activeAlert.completedPhase),
+            })}{' '}
             <strong style={{ color: 'var(--md-sys-color-on-surface)' }}>
-              {phaseName(activeAlert.nextPhase)}
+              {phaseName(locale, activeAlert.nextPhase)}
             </strong>
           </>
         ) : activeAlert.label !== null && activeAlert.label.length > 0 ? (
-          `Timer finished · ${activeAlert.label}`
+          t(locale, 'alert.timerFinishedWithLabel', {
+            label: activeAlert.label,
+          })
         ) : (
-          'Timer finished'
+          t(locale, 'alert.timerFinished')
         )}
       </div>
 
@@ -179,7 +191,7 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
             void alertService.retryBlockedAlertSound();
           }}
         >
-          Sound blocked by browser · Tap to play
+          {t(locale, 'alert.soundBlocked')}
         </Button>
       )}
 
@@ -194,7 +206,9 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
               pomodoro.start();
             }}
           >
-            Start {phaseName(activeAlert.nextPhase)}
+            {t(locale, 'alert.startNextPhase', {
+              phase: phaseName(locale, activeAlert.nextPhase),
+            })}
           </Button>
         )}
 
@@ -205,7 +219,7 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
             alertService.dismissAlert();
           }}
         >
-          Dismiss
+          {t(locale, 'common.dismiss')}
         </Button>
       </div>
     </div>

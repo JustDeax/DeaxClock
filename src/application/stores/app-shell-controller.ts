@@ -3,6 +3,7 @@ import {
   isHexColor,
   resolveTheme,
   validateAppSettings,
+  type AppLocale,
   type AppSettings,
   type DockPosition,
   type PaletteId,
@@ -41,6 +42,7 @@ export interface AppShellController extends ExternalStore<AppShellState> {
   openPanel(panel: PanelId): void;
   closePanel(): void;
   togglePanel(panel: PanelId): void;
+  setLocale(locale: AppLocale): void;
   setThemeMode(mode: ThemeMode): void;
   setPaletteId(paletteId: PaletteId): void;
   setCustomAccentHex(hex: string | null): void;
@@ -55,24 +57,32 @@ export interface AppShellController extends ExternalStore<AppShellState> {
   dispose(): void;
 }
 
-function loadSettings(storage: KeyValueStoragePort): {
+function loadSettings(
+  storage: KeyValueStoragePort,
+  fallbackLocale: AppLocale,
+): {
   readonly settings: AppSettings;
   readonly error: string | null;
 } {
+  const defaultWithLocale: AppSettings = {
+    ...DEFAULT_APP_SETTINGS,
+    locale: fallbackLocale,
+  };
+
   const readResult = storage.getItem(SETTINGS_STORAGE_KEY);
   if (!readResult.ok) {
-    return { settings: DEFAULT_APP_SETTINGS, error: readResult.error.message };
+    return { settings: defaultWithLocale, error: readResult.error.message };
   }
 
   if (readResult.value === null) {
-    return { settings: DEFAULT_APP_SETTINGS, error: null };
+    return { settings: defaultWithLocale, error: null };
   }
 
   try {
     const parsed: unknown = JSON.parse(readResult.value);
-    const validated = validateAppSettings(parsed);
+    const validated = validateAppSettings(parsed, fallbackLocale);
     if (!validated.ok) {
-      return { settings: DEFAULT_APP_SETTINGS, error: validated.error.message };
+      return { settings: defaultWithLocale, error: validated.error.message };
     }
     return { settings: validated.value, error: null };
   } catch (parseError: unknown) {
@@ -80,7 +90,7 @@ function loadSettings(storage: KeyValueStoragePort): {
       parseError instanceof Error
         ? parseError.message
         : 'Failed to parse stored settings JSON.';
-    return { settings: DEFAULT_APP_SETTINGS, error: message };
+    return { settings: defaultWithLocale, error: message };
   }
 }
 
@@ -89,7 +99,8 @@ export function createAppShellController(
 ): AppShellController {
   const { storage, navigation, themeSurface } = deps;
 
-  const loaded = loadSettings(storage);
+  const systemLocale = themeSurface.getSystemLocale();
+  const loaded = loadSettings(storage, systemLocale);
   let systemPrefersDark = themeSurface.getSystemPrefersDark();
 
   const initialTab = navigation.getCurrentTab() ?? loaded.settings.startPage;
@@ -115,6 +126,7 @@ export function createAppShellController(
       paletteId: settings.paletteId,
       customAccentHex: settings.customAccentHex,
       animationsEnabled: settings.animationsEnabled,
+      locale: settings.locale,
     });
   };
 
@@ -204,6 +216,10 @@ export function createAppShellController(
       }));
     },
 
+    setLocale(locale: AppLocale): void {
+      updateSettings((current) => ({ ...current, locale }));
+    },
+
     setThemeMode(themeMode: ThemeMode): void {
       updateSettings((current) => ({ ...current, themeMode }));
     },
@@ -254,7 +270,10 @@ export function createAppShellController(
     },
 
     resetSettings(): void {
-      updateSettings(() => DEFAULT_APP_SETTINGS);
+      updateSettings(() => ({
+        ...DEFAULT_APP_SETTINGS,
+        locale: themeSurface.getSystemLocale(),
+      }));
     },
 
     dispose(): void {

@@ -3,8 +3,10 @@ import {
   DEFAULT_APP_SETTINGS,
   PALETTE_IDS,
   SCHEMA_VERSION,
+  SUPPORTED_LOCALES,
   clampInteger,
   err,
+  isAppLocale,
   isDockPosition,
   isErr,
   isOk,
@@ -14,6 +16,7 @@ import {
   mapResult,
   ok,
   padTwoDigits,
+  resolveSystemLocale,
   resolveTheme,
   splitDurationMs,
   validateAppSettings,
@@ -144,14 +147,68 @@ describe('domain/settings', () => {
       expect(fallback.value.paletteId).toBe(DEFAULT_APP_SETTINGS.paletteId);
     }
   });
+
+  it('validates supported locales, resolves system language, and migrates legacy settings safely', () => {
+    expect(SUPPORTED_LOCALES).toEqual(['en', 'ru']);
+    expect(isAppLocale('en')).toBe(true);
+    expect(isAppLocale('ru')).toBe(true);
+    expect(isAppLocale('de')).toBe(false);
+
+    expect(resolveSystemLocale('ru')).toBe('ru');
+    expect(resolveSystemLocale('ru-RU')).toBe('ru');
+    expect(resolveSystemLocale('RU_KZ')).toBe('ru');
+    expect(resolveSystemLocale('en-US')).toBe('en');
+    expect(resolveSystemLocale('fr-FR')).toBe('en');
+    expect(resolveSystemLocale(undefined)).toBe('en');
+    expect(resolveSystemLocale(null)).toBe('en');
+
+    // Explicit locale is preserved
+    const explicitRu = validateAppSettings({
+      schemaVersion: SCHEMA_VERSION,
+      locale: 'ru',
+    });
+    expect(explicitRu.ok).toBe(true);
+    if (explicitRu.ok) {
+      expect(explicitRu.value.locale).toBe('ru');
+    }
+
+    // Legacy payload missing locale falls back safely to default or provided system fallback
+    const legacyDefault = validateAppSettings({
+      schemaVersion: SCHEMA_VERSION,
+      themeMode: 'dark',
+    });
+    expect(legacyDefault.ok).toBe(true);
+    if (legacyDefault.ok) {
+      expect(legacyDefault.value.locale).toBe('en');
+    }
+
+    const legacyWithSystemFallback = validateAppSettings(
+      { schemaVersion: SCHEMA_VERSION, themeMode: 'dark' },
+      'ru',
+    );
+    expect(legacyWithSystemFallback.ok).toBe(true);
+    if (legacyWithSystemFallback.ok) {
+      expect(legacyWithSystemFallback.value.locale).toBe('ru');
+    }
+
+    // Invalid locale falls back cleanly
+    const invalidLocale = validateAppSettings({
+      schemaVersion: SCHEMA_VERSION,
+      locale: 'es',
+    });
+    expect(invalidLocale.ok).toBe(true);
+    if (invalidLocale.ok) {
+      expect(invalidLocale.value.locale).toBe('en');
+    }
+  });
 });
 
 describe('domain/backup', () => {
-  it('validates backup payload schema and collections', () => {
+  it('validates backup payload schema and collections including locale', () => {
     const validPayload = validateBackupPayload({
       schemaVersion: SCHEMA_VERSION,
       exportedAt: 1_700_000_000_000,
-      settings: DEFAULT_APP_SETTINGS,
+      settings: { ...DEFAULT_APP_SETTINGS, locale: 'ru' },
       worldClocks: [],
       savedTimers: [],
       alarms: [],
@@ -159,6 +216,9 @@ describe('domain/backup', () => {
     });
 
     expect(validPayload.ok).toBe(true);
+    if (validPayload.ok) {
+      expect(validPayload.value.settings.locale).toBe('ru');
+    }
 
     const invalidPayload = validateBackupPayload({
       schemaVersion: SCHEMA_VERSION,

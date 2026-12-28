@@ -129,6 +129,28 @@ describe('domain/world-clock', () => {
     expect(formatUtcOffset(345)).toBe('UTC+5:45');
   });
 
+  it('formats world clock dates according to the selected locale (en / ru)', () => {
+    // 2026-12-28 12:00:00 UTC is Monday, Dec 28
+    const nowMs = Date.UTC(2026, 11, 28, 12, 0, 0);
+    const utcItem = {
+      id: CURRENT_CLOCK_ID,
+      cityId: null,
+      label: 'Current',
+      country: '',
+      timeZone: 'UTC',
+      isCurrentLocal: true,
+      order: 0,
+    };
+
+    const enSnap = getWorldClockSnapshot(utcItem, nowMs, 'UTC', 'en');
+    const ruSnap = getWorldClockSnapshot(utcItem, nowMs, 'UTC', 'ru');
+
+    expect(enSnap.formattedTime).toBe('12:00');
+    expect(ruSnap.formattedTime).toBe('12:00');
+    expect(enSnap.formattedDate).toBe('Mon, Dec 28');
+    expect(ruSnap.formattedDate).toMatch(/^Пн,\s*28\s*дек/i);
+  });
+
   it('adds, deduplicates by id or label+timeZone, and removes clocks immutably', () => {
     const initial = createInitialWorldClockState('UTC');
 

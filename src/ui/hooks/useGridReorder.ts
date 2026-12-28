@@ -97,6 +97,11 @@ export interface ReorderHandleProps {
   readonly onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }
 
+export interface ReorderHandleLabels {
+  readonly ariaLabel?: string;
+  readonly title?: string;
+}
+
 export interface UseGridReorderResult {
   readonly draggingId: string | null;
   readonly overId: string | null;
@@ -108,6 +113,7 @@ export interface UseGridReorderResult {
   readonly getHandleProps: (
     id: string,
     itemLabel: string,
+    labels?: ReorderHandleLabels,
   ) => ReorderHandleProps;
   readonly moveItem: (id: string, delta: -1 | 1) => void;
 }
@@ -260,9 +266,14 @@ export function useGridReorder({
   );
 
   const getHandleProps = useCallback(
-    (id: string, itemLabel: string): ReorderHandleProps => ({
-      'aria-label': `Reorder ${itemLabel}. Drag or use arrow keys.`,
-      title: 'Drag or press arrow keys to reorder',
+    (
+      id: string,
+      itemLabel: string,
+      labels?: ReorderHandleLabels,
+    ): ReorderHandleProps => ({
+      'aria-label':
+        labels?.ariaLabel ?? `Reorder ${itemLabel}. Drag or use arrow keys.`,
+      title: labels?.title ?? 'Drag or press arrow keys to reorder',
       'data-dragging': draggingId === id ? 'true' : 'false',
       disabled: !canReorder,
 

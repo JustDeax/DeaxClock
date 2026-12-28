@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { err, ok, type Result, type TabId } from '../../domain';
+import { err, ok, type AppLocale, type Result, type TabId } from '../../domain';
 import {
   SETTINGS_STORAGE_KEY,
   createAppShellController,
@@ -65,7 +65,10 @@ function createFakeNavigation(initialTab: TabId | null = null): NavigationLocati
   };
 }
 
-function createFakeThemeSurface(initialDark = false): ThemeSurfacePort & {
+function createFakeThemeSurface(
+  initialDark = false,
+  initialLocale: AppLocale = 'en',
+): ThemeSurfacePort & {
   readonly appliedHistory: ThemeSurfaceState[];
   emitSystemDark(prefersDark: boolean): void;
 } {
@@ -80,6 +83,9 @@ function createFakeThemeSurface(initialDark = false): ThemeSurfacePort & {
     },
     getSystemPrefersDark(): boolean {
       return prefersDark;
+    },
+    getSystemLocale(): AppLocale {
+      return initialLocale;
     },
     subscribeSystemPrefersDark(
       listener: (dark: boolean) => void,
@@ -130,6 +136,7 @@ describe('application/AppShellController', () => {
       paletteId: 'rose',
       customAccentHex: null,
       animationsEnabled: false,
+      locale: 'en',
     });
 
     controller.dispose();
@@ -202,6 +209,30 @@ describe('application/AppShellController', () => {
 
     controller.setPaletteId('amber');
     expect(controller.getSnapshot().lastStorageError).toBe('Write denied');
+    controller.dispose();
+  });
+
+  it('initializes locale from system language on first launch and persists manual setLocale switches', () => {
+    const storage = createMemoryStorage();
+    const navigation = createFakeNavigation(null);
+    const themeSurface = createFakeThemeSurface(false, 'ru');
+
+    const controller = createAppShellController({
+      storage,
+      navigation,
+      themeSurface,
+    });
+
+    expect(controller.getSnapshot().settings.locale).toBe('ru');
+    expect(themeSurface.appliedHistory[0]?.locale).toBe('ru');
+
+    controller.setLocale('en');
+    expect(controller.getSnapshot().settings.locale).toBe('en');
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toContain('"locale":"en"');
+    expect(
+      themeSurface.appliedHistory[themeSurface.appliedHistory.length - 1]?.locale,
+    ).toBe('en');
+
     controller.dispose();
   });
 });

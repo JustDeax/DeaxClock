@@ -1,9 +1,11 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   formatAlarmTime,
+  t,
   type AlarmController,
   type AlarmItem,
   type AlertService,
+  type AppLocale,
 } from '../../application';
 import {
   AlarmIcon,
@@ -19,9 +21,14 @@ import { AlarmEditorWindow } from './AlarmEditorWindow';
 export interface AlarmPageProps {
   readonly controller: AlarmController;
   readonly alertService: AlertService;
+  readonly locale: AppLocale;
 }
 
-export function AlarmPage({ controller, alertService }: AlarmPageProps) {
+export function AlarmPage({
+  controller,
+  alertService,
+  locale,
+}: AlarmPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -80,7 +87,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
 
   return (
     <section
-      aria-label="Alarm"
+      aria-label={t(locale, 'alarm.sectionAria')}
       className="md-animate-page flex flex-1 flex-col gap-6 pt-2"
     >
       {/* Clean Summary & Actions Header Row */}
@@ -95,12 +102,12 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
           {view.ringingAlarm !== null ? (
             <span>
               <strong style={{ color: 'var(--md-sys-color-primary)' }}>
-                Alarm ringing now
+                {t(locale, 'alarm.ringingNow')}
               </strong>
             </span>
           ) : nextCountdownFormatted !== null ? (
             <span>
-              Next alarm in{' '}
+              {t(locale, 'alarm.nextAlarmIn')}{' '}
               <strong
                 className="md-tabular-nums"
                 style={{ color: 'var(--md-sys-color-primary)' }}
@@ -109,7 +116,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
               </strong>
             </span>
           ) : (
-            <span>No active alarms</span>
+            <span>{t(locale, 'alarm.noActiveAlarms')}</span>
           )}
         </div>
 
@@ -123,7 +130,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
                 void alertService.requestNotificationPermission();
               }}
             >
-              Notifications
+              {t(locale, 'alarm.notifications')}
             </Button>
           )}
 
@@ -133,7 +140,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
             leadingIcon={<PlusIcon size={20} />}
             onClick={openAddWindow}
           >
-            Add Alarm
+            {t(locale, 'alarm.addAlarm')}
           </Button>
         </div>
       </div>
@@ -157,7 +164,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
               <VolumeIcon size={18} />
             </span>
             <span className="md-body-medium">
-              Unlock browser audio so armed alarms chime automatically.
+              {t(locale, 'alarm.unlockAudioHint')}
             </span>
           </div>
 
@@ -169,7 +176,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
               void alertService.unlockAudio();
             }}
           >
-            Unlock Sound
+            {t(locale, 'alarm.unlockSound')}
           </Button>
         </div>
       )}
@@ -184,7 +191,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
             className="md-title-large m-0"
             style={{ color: 'var(--md-sys-color-on-surface)' }}
           >
-            No alarms yet
+            {t(locale, 'alarm.emptyTitle')}
           </h2>
           <Button
             variant="filled"
@@ -193,7 +200,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
             onClick={openAddWindow}
             className="mt-2"
           >
-            Add Alarm
+            {t(locale, 'alarm.addAlarm')}
           </Button>
         </div>
       ) : (
@@ -209,10 +216,16 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
                 alarm={alarm}
                 countdown={countdown}
                 isRinging={view.ringingAlarm?.id === alarm.id}
+                locale={locale}
                 itemProps={reorder.getItemProps(alarm.id)}
                 handleProps={
                   reorder.canReorder
-                    ? reorder.getHandleProps(alarm.id, label)
+                    ? reorder.getHandleProps(alarm.id, label, {
+                        ariaLabel: t(locale, 'common.reorderAria', {
+                          item: label,
+                        }),
+                        title: t(locale, 'common.reorderTitle'),
+                      })
                     : undefined
                 }
                 onChangeStatus={(id, status) => {
@@ -237,6 +250,7 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
       <AlarmEditorWindow
         open={editorOpen}
         editingAlarm={editingAlarm}
+        locale={locale}
         onClose={() => {
           setEditorOpen(false);
         }}

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import type {
-  CityDefinition,
-  CitySearchPort,
-  CitySearchSource,
-  WorldClockItem,
+import {
+  t,
+  type AppLocale,
+  type CityDefinition,
+  type CitySearchPort,
+  type CitySearchSource,
+  type WorldClockItem,
 } from '../../application';
 import {
   Button,
@@ -19,6 +21,7 @@ export interface AddCityWindowProps {
   readonly onClose: () => void;
   readonly existingItems: readonly WorldClockItem[];
   readonly citySearch: CitySearchPort;
+  readonly locale: AppLocale;
   readonly onSelectCity: (city: CityDefinition) => void;
 }
 
@@ -27,6 +30,8 @@ const DEBOUNCE_DELAY_MS = 300;
 interface CityRowProps {
   readonly city: CityDefinition;
   readonly alreadyAdded: boolean;
+  readonly addedLabel: string;
+  readonly addLabel: string;
   readonly onSelect: (city: CityDefinition) => void;
 }
 
@@ -44,7 +49,13 @@ function isCityAlreadyAdded(
   );
 }
 
-function CityRow({ city, alreadyAdded, onSelect }: CityRowProps) {
+function CityRow({
+  city,
+  alreadyAdded,
+  addedLabel,
+  addLabel,
+  onSelect,
+}: CityRowProps) {
   return (
     <button
       type="button"
@@ -66,14 +77,14 @@ function CityRow({ city, alreadyAdded, onSelect }: CityRowProps) {
 
       {alreadyAdded ? (
         <Chip variant="primary" icon={<CheckIcon size={14} />}>
-          Added
+          {addedLabel}
         </Chip>
       ) : (
         <span
           className="md-label-medium shrink-0"
           style={{ color: 'var(--md-sys-color-primary)' }}
         >
-          Add
+          {addLabel}
         </span>
       )}
     </button>
@@ -85,19 +96,20 @@ export function AddCityWindow({
   onClose,
   existingItems,
   citySearch,
+  locale,
   onSelectCity,
 }: AddCityWindowProps) {
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<readonly CityDefinition[]>([]);
   const [source, setSource] = useState<CitySearchSource>('offline');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hasFallbackError, setHasFallbackError] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setQuery('');
       setLoading(false);
-      setErrorMessage(null);
+      setHasFallbackError(false);
       return;
     }
 
@@ -105,7 +117,7 @@ export function AddCityWindow({
     if (trimmed.length < 2) {
       setItems(citySearch.listFallbackTimeZones(trimmed));
       setSource('offline');
-      setErrorMessage(null);
+      setHasFallbackError(false);
       setLoading(false);
       return;
     }
@@ -115,14 +127,17 @@ export function AddCityWindow({
 
     const timerId = window.setTimeout(() => {
       void citySearch
-        .searchCities(trimmed, { signal: abortController.signal })
+        .searchCities(trimmed, {
+          language: locale,
+          signal: abortController.signal,
+        })
         .then((response) => {
           if (abortController.signal.aborted) {
             return;
           }
           setItems(response.items);
           setSource(response.source);
-          setErrorMessage(response.errorMessage ?? null);
+          setHasFallbackError(response.errorMessage !== undefined);
           setLoading(false);
         });
     }, DEBOUNCE_DELAY_MS);
@@ -131,7 +146,7 @@ export function AddCityWindow({
       window.clearTimeout(timerId);
       abortController.abort();
     };
-  }, [open, query, citySearch]);
+  }, [open, query, citySearch, locale]);
 
   const handleClose = (): void => {
     setQuery('');
@@ -146,17 +161,19 @@ export function AddCityWindow({
 
   const trimmedQuery = query.trim();
   const isSearchingOnlineQuery = trimmedQuery.length >= 2;
+  const modalTitle = t(locale, 'worldClock.addModalTitle');
 
   return (
     <ModalWindow
       open={open}
       onClose={handleClose}
-      title="Add City"
-      subtitle="Search any city worldwide or pick a local IANA time zone"
+      title={modalTitle}
+      subtitle={t(locale, 'worldClock.addModalSubtitle')}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="md"
       footer={
         <Button variant="surface" size="md" onClick={handleClose}>
-          Close
+          {t(locale, 'common.close')}
         </Button>
       }
     >
@@ -164,8 +181,9 @@ export function AddCityWindow({
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Type any city name (EN / RU) or IANA zone..."
-          ariaLabel="Search cities"
+          placeholder={t(locale, 'worldClock.searchPlaceholder')}
+          ariaLabel={t(locale, 'worldClock.searchAria')}
+          clearLabel={t(locale, 'common.clearSearch')}
           autoFocus
         />
 
@@ -177,11 +195,13 @@ export function AddCityWindow({
             style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
           >
             <span className="md-status-chip__dot" aria-hidden="true" />
-            <span className="md-body-medium">Searching cities...</span>
+            <span className="md-body-medium">
+              {t(locale, 'worldClock.searching')}
+            </span>
           </div>
         ) : (
           <>
-            {errorMessage !== null && (
+            {hasFallbackError && (
               <div
                 role="status"
                 className="flex items-center justify-between gap-2 rounded-[18px] px-4 py-2.5"
@@ -190,8 +210,10 @@ export function AddCityWindow({
                   color: 'var(--md-sys-color-on-surface-variant)',
                 }}
               >
-                <span className="md-body-small">{errorMessage}</span>
-                <Chip>Offline</Chip>
+                <span className="md-body-small">
+                  {t(locale, 'worldClock.offlineNotice')}
+                </span>
+                <Chip>{t(locale, 'worldClock.offline')}</Chip>
               </div>
             )}
 
@@ -204,32 +226,37 @@ export function AddCityWindow({
                   className="md-title-medium m-0"
                   style={{ color: 'var(--md-sys-color-on-surface)' }}
                 >
-                  No matching cities
+                  {t(locale, 'worldClock.noMatchesTitle')}
                 </p>
                 <p className="md-body-small m-0">
-                  Try another city spelling or an IANA timezone like
-                  Asia/Tashkent.
+                  {t(locale, 'worldClock.noMatchesHint')}
                 </p>
               </div>
             ) : (
               <section
                 aria-label={
-                  isSearchingOnlineQuery ? 'Search results' : 'Local IANA time zones'
+                  isSearchingOnlineQuery
+                    ? t(locale, 'worldClock.searchResultsAria')
+                    : t(locale, 'worldClock.localZonesAria')
                 }
                 className="md-settings-section"
               >
                 <div className="flex items-center justify-between gap-2 px-1">
                   <h3 className="md-settings-section-title p-0">
-                    {isSearchingOnlineQuery
-                      ? source === 'online'
-                        ? `Search Results (${items.length})`
-                        : `Local IANA Time Zones (${items.length})`
-                      : `Local IANA Time Zones (${items.length})`}
+                    {isSearchingOnlineQuery && source === 'online'
+                      ? t(locale, 'worldClock.searchResultsHeading', {
+                          count: items.length,
+                        })
+                      : t(locale, 'worldClock.localZonesHeading', {
+                          count: items.length,
+                        })}
                   </h3>
 
                   {isSearchingOnlineQuery ? (
                     <Chip variant={source === 'online' ? 'primary' : 'surface'}>
-                      {source === 'online' ? 'Open-Meteo' : 'Offline IANA'}
+                      {source === 'online'
+                        ? t(locale, 'worldClock.openMeteoBadge')
+                        : t(locale, 'worldClock.offlineIanaBadge')}
                     </Chip>
                   ) : (
                     <span
@@ -238,7 +265,7 @@ export function AddCityWindow({
                         color: 'var(--md-sys-color-on-surface-variant)',
                       }}
                     >
-                      Type 2+ letters for global search
+                      {t(locale, 'worldClock.typeTwoCharsHint')}
                     </span>
                   )}
                 </div>
@@ -249,6 +276,8 @@ export function AddCityWindow({
                       key={city.id}
                       city={city}
                       alreadyAdded={isCityAlreadyAdded(city, existingItems)}
+                      addedLabel={t(locale, 'worldClock.added')}
+                      addLabel={t(locale, 'worldClock.add')}
                       onSelect={handleSelect}
                     />
                   ))}

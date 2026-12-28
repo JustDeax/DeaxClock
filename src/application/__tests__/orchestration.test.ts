@@ -58,6 +58,7 @@ function buildTestApp(initialTimeMs: number) {
     timeProvider,
     storage,
     scheduler,
+    getLocale: () => appShell.getSnapshot().settings.locale,
   });
 
   const timer = createTimerController({
@@ -269,6 +270,7 @@ describe('application orchestration & independence', () => {
     await app.statistics.hydrate();
 
     // Populate every module
+    app.appShell.setLocale('ru');
     app.appShell.setThemeMode('dark');
     app.appShell.setPaletteId('sage');
     app.appShell.setCustomAccentHex('#3366FF');
@@ -322,6 +324,7 @@ describe('application orchestration & independence', () => {
     const restored = await app.backupService.importBackup(exported.value.json);
     expect(restored.ok).toBe(true);
 
+    expect(app.appShell.getSnapshot().settings.locale).toBe('ru');
     expect(app.appShell.getSnapshot().settings.themeMode).toBe('dark');
     expect(app.appShell.getSnapshot().settings.paletteId).toBe('sage');
     expect(app.appShell.getSnapshot().settings.customAccentHex).toBe('#3366FF');

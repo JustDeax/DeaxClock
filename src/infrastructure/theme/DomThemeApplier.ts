@@ -1,4 +1,9 @@
-import { isHexColor, type ResolvedTheme } from '../../domain';
+import {
+  isHexColor,
+  resolveSystemLocale,
+  type AppLocale,
+  type ResolvedTheme,
+} from '../../domain';
 import type { ThemeSurfacePort, ThemeSurfaceState } from '../../application';
 
 const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
@@ -93,6 +98,7 @@ export class DomThemeApplier implements ThemeSurfacePort {
     }
 
     const root = document.documentElement;
+    root.lang = state.locale;
     root.dataset['theme'] = state.resolvedTheme;
     root.dataset['palette'] = state.paletteId;
     root.dataset['motion'] = state.animationsEnabled ? 'full' : 'reduced';
@@ -121,6 +127,16 @@ export class DomThemeApplier implements ThemeSurfacePort {
       return false;
     }
     return window.matchMedia(DARK_MEDIA_QUERY).matches;
+  }
+
+  public getSystemLocale(): AppLocale {
+    if (typeof navigator === 'undefined') {
+      return 'en';
+    }
+    const preferred =
+      navigator.language ||
+      (Array.isArray(navigator.languages) ? navigator.languages[0] : undefined);
+    return resolveSystemLocale(preferred);
   }
 
   public subscribeSystemPrefersDark(

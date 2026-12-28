@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
-import type { AlarmItem, AlarmStatus } from '../../application';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  t,
+  type AlarmItem,
+  type AlarmStatus,
+  type AppLocale,
+} from '../../application';
 import {
   Barrel,
   Button,
@@ -10,6 +15,7 @@ import {
 export interface AlarmEditorWindowProps {
   readonly open: boolean;
   readonly editingAlarm: AlarmItem | null;
+  readonly locale: AppLocale;
   readonly onClose: () => void;
   readonly onApply: (input: {
     readonly id: string;
@@ -20,15 +26,6 @@ export interface AlarmEditorWindowProps {
     readonly isEdit: boolean;
   }) => void;
 }
-
-const STATUS_OPTIONS: readonly {
-  readonly value: AlarmStatus;
-  readonly label: string;
-}[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'once', label: 'Once' },
-  { value: 'always', label: 'Always' },
-];
 
 function generateAlarmId(): string {
   if (
@@ -43,6 +40,7 @@ function generateAlarmId(): string {
 export function AlarmEditorWindow({
   open,
   editingAlarm,
+  locale,
   onClose,
   onApply,
 }: AlarmEditorWindowProps) {
@@ -50,6 +48,15 @@ export function AlarmEditorWindow({
   const [minutes, setMinutes] = useState(30);
   const [label, setLabel] = useState('');
   const [status, setStatus] = useState<AlarmStatus>('once');
+
+  const statusOptions = useMemo(
+    (): readonly { readonly value: AlarmStatus; readonly label: string }[] => [
+      { value: 'off', label: t(locale, 'alarm.status.off') },
+      { value: 'once', label: t(locale, 'alarm.status.once') },
+      { value: 'always', label: t(locale, 'alarm.status.always') },
+    ],
+    [locale],
+  );
 
   useEffect(() => {
     if (!open) {
@@ -80,20 +87,28 @@ export function AlarmEditorWindow({
     onClose();
   };
 
+  const modalTitle =
+    editingAlarm !== null
+      ? t(locale, 'alarm.editorEditTitle')
+      : t(locale, 'alarm.editorAddTitle');
+  const hoursLabel = t(locale, 'common.hours');
+  const minutesLabel = t(locale, 'common.minutes');
+
   return (
     <ModalWindow
       open={open}
       onClose={onClose}
-      title={editingAlarm !== null ? 'Edit Alarm' : 'Add Alarm'}
-      subtitle="Set time and recurrence mode"
+      title={modalTitle}
+      subtitle={t(locale, 'alarm.editorSubtitle')}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="sm"
       footer={
         <>
           <Button variant="surface" size="md" onClick={onClose}>
-            Cancel
+            {t(locale, 'common.cancel')}
           </Button>
           <Button variant="filled" size="md" onClick={handleApply}>
-            Apply
+            {t(locale, 'common.apply')}
           </Button>
         </>
       }
@@ -107,7 +122,13 @@ export function AlarmEditorWindow({
             max={23}
             active
             size="lg"
-            label="Hours"
+            label={hoursLabel}
+            decreaseLabel={t(locale, 'common.decreaseUnit', {
+              label: hoursLabel,
+            })}
+            increaseLabel={t(locale, 'common.increaseUnit', {
+              label: hoursLabel,
+            })}
             onChange={setHours}
           />
           <span className="md-time-sep pb-6" aria-hidden="true">
@@ -119,17 +140,23 @@ export function AlarmEditorWindow({
             max={59}
             active
             size="lg"
-            label="Minutes"
+            label={minutesLabel}
+            decreaseLabel={t(locale, 'common.decreaseUnit', {
+              label: minutesLabel,
+            })}
+            increaseLabel={t(locale, 'common.increaseUnit', {
+              label: minutesLabel,
+            })}
             onChange={setMinutes}
           />
         </div>
 
         {/* Unified Alarm Status Mode (Off | Once | Always) */}
         <div className="flex flex-col gap-2">
-          <span className="md-title-small">Repeat</span>
+          <span className="md-title-small">{t(locale, 'alarm.repeatLabel')}</span>
           <SegmentedButton
-            ariaLabel="Alarm mode"
-            options={STATUS_OPTIONS}
+            ariaLabel={t(locale, 'alarm.modeAria')}
+            options={statusOptions}
             value={status}
             onChange={setStatus}
             fullWidth
@@ -139,14 +166,14 @@ export function AlarmEditorWindow({
         {/* Optional Label */}
         <div className="flex flex-col gap-2">
           <label htmlFor="alarm-label-input" className="md-title-small">
-            Label (optional)
+            {t(locale, 'alarm.labelOptional')}
           </label>
           <input
             id="alarm-label-input"
             type="text"
             value={label}
             maxLength={48}
-            placeholder="e.g. Wake up, Standup..."
+            placeholder={t(locale, 'alarm.labelPlaceholder')}
             onChange={(event) => {
               setLabel(event.target.value);
             }}

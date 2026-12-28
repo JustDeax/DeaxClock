@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
-import type { TabId } from '../../application';
+import {
+  t,
+  type AppLocale,
+  type TabId,
+  type TranslationKey,
+} from '../../application';
 import {
   AlarmIcon,
   Button,
@@ -15,45 +20,46 @@ export interface StartPageWindowProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly value: TabId;
+  readonly locale: AppLocale;
   readonly onSelect: (tab: TabId) => void;
 }
 
 export interface StartPageOption {
   readonly id: TabId;
-  readonly label: string;
-  readonly description: string;
+  readonly labelKey: TranslationKey;
+  readonly descriptionKey: TranslationKey;
   readonly icon: ReactNode;
 }
 
 export const START_PAGE_OPTIONS: readonly StartPageOption[] = [
   {
     id: 'world-clock',
-    label: 'World Clock',
-    description: 'Local hero clock and global cities',
+    labelKey: 'nav.worldClock',
+    descriptionKey: 'settings.startPageDesc.worldClock',
     icon: <GlobeIcon size={20} />,
   },
   {
     id: 'timer',
-    label: 'Timer',
-    description: 'Countdown ring and saved presets',
+    labelKey: 'nav.timer',
+    descriptionKey: 'settings.startPageDesc.timer',
     icon: <HourglassIcon size={20} />,
   },
   {
     id: 'pomodoro',
-    label: 'Pomodoro',
-    description: 'Structured focus and break cycles',
+    labelKey: 'nav.pomodoro',
+    descriptionKey: 'settings.startPageDesc.pomodoro',
     icon: <PomodoroIcon size={20} />,
   },
   {
     id: 'stopwatch',
-    label: 'Stopwatch',
-    description: 'Centisecond timer with split laps',
+    labelKey: 'nav.stopwatch',
+    descriptionKey: 'settings.startPageDesc.stopwatch',
     icon: <StopwatchIcon size={20} />,
   },
   {
     id: 'alarm',
-    label: 'Alarm',
-    description: 'One-time and daily recurring alarms',
+    labelKey: 'nav.alarm',
+    descriptionKey: 'settings.startPageDesc.alarm',
     icon: <AlarmIcon size={20} />,
   },
 ];
@@ -62,24 +68,28 @@ export function StartPageWindow({
   open,
   onClose,
   value,
+  locale,
   onSelect,
 }: StartPageWindowProps) {
+  const modalTitle = t(locale, 'settings.startPage');
+
   return (
     <ModalWindow
       open={open}
       onClose={onClose}
-      title="Start Page"
-      subtitle="Default section opened on launch"
+      title={modalTitle}
+      subtitle={t(locale, 'settings.startPageSubtitle')}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="sm"
       footer={
         <Button variant="surface" size="md" onClick={onClose}>
-          Close
+          {t(locale, 'common.close')}
         </Button>
       }
     >
       <div
         role="radiogroup"
-        aria-label="Start page"
+        aria-label={t(locale, 'settings.startPageAria')}
         className="flex flex-col gap-2.5"
       >
         {START_PAGE_OPTIONS.map((option) => {
@@ -112,9 +122,11 @@ export function StartPageWindow({
                   {option.icon}
                 </span>
                 <div className="md-setting-info">
-                  <span className="md-setting-name">{option.label}</span>
+                  <span className="md-setting-name">
+                    {t(locale, option.labelKey)}
+                  </span>
                   <span className="md-setting-desc truncate">
-                    {option.description}
+                    {t(locale, option.descriptionKey)}
                   </span>
                 </div>
               </div>

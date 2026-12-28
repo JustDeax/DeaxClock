@@ -1,5 +1,10 @@
 import { useRef, useState } from 'react';
-import type { BackupService, FileTransferPort } from '../../application';
+import {
+  t,
+  type AppLocale,
+  type BackupService,
+  type FileTransferPort,
+} from '../../application';
 import {
   Button,
   DownloadIcon,
@@ -12,6 +17,7 @@ export interface BackupWindowProps {
   readonly onClose: () => void;
   readonly backupService: BackupService;
   readonly fileTransfer: FileTransferPort;
+  readonly locale: AppLocale;
 }
 
 interface FeedbackMessage {
@@ -25,6 +31,7 @@ export function BackupWindow({
   onClose,
   backupService,
   fileTransfer,
+  locale,
 }: BackupWindowProps) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
@@ -44,7 +51,7 @@ export function BackupWindow({
     if (!result.ok) {
       setFeedback({
         kind: 'error',
-        title: 'Export failed',
+        title: t(locale, 'backup.exportFailed'),
         detail: result.error.message,
       });
       return;
@@ -57,7 +64,7 @@ export function BackupWindow({
     if (!downloadResult.ok) {
       setFeedback({
         kind: 'error',
-        title: 'Download failed',
+        title: t(locale, 'backup.downloadFailed'),
         detail: downloadResult.error.message,
       });
       return;
@@ -66,8 +73,15 @@ export function BackupWindow({
     const { payload } = result.value;
     setFeedback({
       kind: 'success',
-      title: `Downloaded ${result.value.fileName}`,
-      detail: `Saved settings, ${payload.worldClocks.length} clocks, ${payload.savedTimers.length} timers, ${payload.alarms.length} alarms, and ${payload.sessions.length} statistics sessions.`,
+      title: t(locale, 'backup.downloadedTitle', {
+        fileName: result.value.fileName,
+      }),
+      detail: t(locale, 'backup.exportedDetail', {
+        clocks: payload.worldClocks.length,
+        timers: payload.savedTimers.length,
+        alarms: payload.alarms.length,
+        sessions: payload.sessions.length,
+      }),
     });
   };
 
@@ -84,7 +98,7 @@ export function BackupWindow({
       setBusy(false);
       setFeedback({
         kind: 'error',
-        title: 'Could not read file',
+        title: t(locale, 'backup.readFailed'),
         detail: textResult.error.message,
       });
       return;
@@ -101,30 +115,39 @@ export function BackupWindow({
 
       setFeedback({
         kind: 'error',
-        title: 'Import rejected — existing data kept intact',
+        title: t(locale, 'backup.importRejected'),
         detail,
       });
       return;
     }
 
     const restored = importResult.value;
+    const restoredLocale = restored.settings.locale;
     setFeedback({
       kind: 'success',
-      title: 'Backup restored successfully',
-      detail: `Restored settings, ${restored.worldClocks.length} clocks, ${restored.savedTimers.length} saved timers, ${restored.alarms.length} alarms, and ${restored.sessions.length} sessions.`,
+      title: t(restoredLocale, 'backup.restoredTitle'),
+      detail: t(restoredLocale, 'backup.restoredDetail', {
+        clocks: restored.worldClocks.length,
+        timers: restored.savedTimers.length,
+        alarms: restored.alarms.length,
+        sessions: restored.sessions.length,
+      }),
     });
   };
+
+  const modalTitle = t(locale, 'backup.title');
 
   return (
     <ModalWindow
       open={open}
       onClose={handleClose}
-      title="Export / Import"
-      subtitle="Local JSON snapshot of settings, clocks, alarms, and statistics"
+      title={modalTitle}
+      subtitle={t(locale, 'backup.subtitle')}
+      closeLabel={t(locale, 'common.closeNamed', { title: modalTitle })}
       size="md"
       footer={
         <Button variant="surface" size="md" onClick={handleClose}>
-          Close
+          {t(locale, 'common.close')}
         </Button>
       }
     >
@@ -144,13 +167,14 @@ export function BackupWindow({
               </span>
 
               <div className="flex flex-col gap-1">
-                <h3 className="md-title-medium m-0">Export Backup</h3>
+                <h3 className="md-title-medium m-0">
+                  {t(locale, 'backup.exportTitle')}
+                </h3>
                 <p
                   className="md-body-small m-0"
                   style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                 >
-                  Save a full offline snapshot of your theme, world clocks,
-                  saved timers, alarms, and focus sessions.
+                  {t(locale, 'backup.exportDesc')}
                 </p>
               </div>
             </div>
@@ -165,7 +189,7 @@ export function BackupWindow({
               }}
               fullWidth
             >
-              Export JSON
+              {t(locale, 'backup.exportBtn')}
             </Button>
           </div>
 
@@ -183,13 +207,14 @@ export function BackupWindow({
               </span>
 
               <div className="flex flex-col gap-1">
-                <h3 className="md-title-medium m-0">Import Backup</h3>
+                <h3 className="md-title-medium m-0">
+                  {t(locale, 'backup.importTitle')}
+                </h3>
                 <p
                   className="md-body-small m-0"
                   style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                 >
-                  Schema-validates every record before restoring. Invalid or
-                  corrupted files are safely rejected.
+                  {t(locale, 'backup.importDesc')}
                 </p>
               </div>
             </div>
@@ -198,7 +223,7 @@ export function BackupWindow({
               ref={fileInputRef}
               type="file"
               accept=".json,application/json"
-              aria-label="Select Deax Clock JSON backup file"
+              aria-label={t(locale, 'backup.selectFileAria')}
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 void handleImportFile(file);
@@ -217,7 +242,7 @@ export function BackupWindow({
               }}
               fullWidth
             >
-              Import JSON
+              {t(locale, 'backup.importBtn')}
             </Button>
           </div>
         </div>

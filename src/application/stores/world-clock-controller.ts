@@ -3,6 +3,7 @@ import {
   getWorldClockSnapshot,
   reduceWorldClock,
   validateWorldClockState,
+  type AppLocale,
   type CityDefinition,
   type TimeProvider,
   type TimestampMs,
@@ -31,6 +32,7 @@ export interface WorldClockControllerDeps {
   readonly timeProvider: TimeProvider;
   readonly storage: VersionedStateStoragePort;
   readonly scheduler: SchedulerPort;
+  readonly getLocale?: () => AppLocale;
   readonly tickIntervalMs?: number;
 }
 
@@ -47,12 +49,13 @@ export interface WorldClockController
 function buildViewState(
   state: WorldClockState,
   timeProvider: TimeProvider,
+  locale: AppLocale,
   lastStorageError: string | null,
 ): WorldClockViewState {
   const nowMs = timeProvider.now();
   const localTimeZone = timeProvider.getLocalTimeZone();
   const snapshots = state.items.map((item) =>
-    getWorldClockSnapshot(item, nowMs, localTimeZone),
+    getWorldClockSnapshot(item, nowMs, localTimeZone, locale),
   );
   return {
     state,
@@ -66,7 +69,14 @@ function buildViewState(
 export function createWorldClockController(
   deps: WorldClockControllerDeps,
 ): WorldClockController {
-  const { timeProvider, storage, scheduler, tickIntervalMs = 1_000 } = deps;
+  const {
+    timeProvider,
+    storage,
+    scheduler,
+    getLocale,
+    tickIntervalMs = 1_000,
+  } = deps;
+  const readLocale = (): AppLocale => getLocale?.() ?? 'en';
 
   const localTz = timeProvider.getLocalTimeZone();
   const loaded = storage.readVersioned(
@@ -85,7 +95,7 @@ export function createWorldClockController(
   const initialError = loaded.ok ? null : loaded.error.message;
 
   const store = createExternalStore<WorldClockViewState>(
-    buildViewState(initialDomainState, timeProvider, initialError),
+    buildViewState(initialDomainState, timeProvider, readLocale(), initialError),
   );
 
   let subscriberCount = 0;
@@ -99,7 +109,12 @@ export function createWorldClockController(
       timeZone: timeProvider.getLocalTimeZone(),
     });
     store.setState(
-      buildViewState(syncedState, timeProvider, current.lastStorageError),
+      buildViewState(
+        syncedState,
+        timeProvider,
+        readLocale(),
+        current.lastStorageError,
+      ),
     );
   };
 
@@ -136,6 +151,7 @@ export function createWorldClockController(
       buildViewState(
         initialDomainState,
         timeProvider,
+        readLocale(),
         writeResult.ok ? null : writeResult.error.message,
       ),
     );

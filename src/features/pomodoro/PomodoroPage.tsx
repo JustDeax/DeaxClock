@@ -2,8 +2,11 @@ import { useState, useSyncExternalStore } from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
+  t,
+  type AppLocale,
   type PomodoroController,
   type PomodoroPhase,
+  type TranslationKey,
 } from '../../application';
 import {
   Button,
@@ -18,18 +21,27 @@ import { PomodoroIntervalsWindow } from './PomodoroIntervalsWindow';
 
 export interface PomodoroPageProps {
   readonly controller: PomodoroController;
+  readonly locale: AppLocale;
 }
 
 type PhaseTone = 'primary' | 'tertiary' | 'secondary';
 
 const PHASE_ITEMS: readonly {
   readonly phase: PomodoroPhase;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
   readonly tone: PhaseTone;
 }[] = [
-  { phase: 'work', label: 'Work', tone: 'primary' },
-  { phase: 'short-break', label: 'Short Break', tone: 'tertiary' },
-  { phase: 'long-break', label: 'Long Break', tone: 'secondary' },
+  { phase: 'work', labelKey: 'pomodoro.phase.work', tone: 'primary' },
+  {
+    phase: 'short-break',
+    labelKey: 'pomodoro.phase.shortBreak',
+    tone: 'tertiary',
+  },
+  {
+    phase: 'long-break',
+    labelKey: 'pomodoro.phase.longBreak',
+    tone: 'secondary',
+  },
 ];
 
 function getPhaseTone(phase: PomodoroPhase): PhaseTone {
@@ -46,14 +58,15 @@ function getPhaseTone(phase: PomodoroPhase): PhaseTone {
 function getPhaseSubtitle(
   phase: PomodoroPhase,
   isPaused: boolean,
+  locale: AppLocale,
 ): string {
   const base =
     phase === 'work'
-      ? 'Focus'
+      ? t(locale, 'pomodoro.phase.workFocus')
       : phase === 'short-break'
-        ? 'Short Break'
-        : 'Long Break';
-  return isPaused ? `${base} · Paused` : base;
+        ? t(locale, 'pomodoro.phase.shortBreak')
+        : t(locale, 'pomodoro.phase.longBreak');
+  return isPaused ? t(locale, 'pomodoro.phasePaused', { phase: base }) : base;
 }
 
 function formatCompactCountdown(
@@ -65,7 +78,7 @@ function formatCompactCountdown(
   return hours === 0 ? full.slice(3) : full;
 }
 
-export function PomodoroPage({ controller }: PomodoroPageProps) {
+export function PomodoroPage({ controller, locale }: PomodoroPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -105,15 +118,17 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
     state.completedShortBreakCount > 0 ||
     state.completedLongBreakCount > 0;
 
+  const phaseSubtitle = getPhaseSubtitle(state.phase, isPaused, locale);
+
   return (
     <section
-      aria-label="Pomodoro"
+      aria-label={t(locale, 'pomodoro.sectionAria')}
       className="md-animate-page md-center-stage"
     >
       {/* Seamless Phase Indicator / Switcher */}
       <div
         role="group"
-        aria-label="Pomodoro phases"
+        aria-label={t(locale, 'pomodoro.phasesAria')}
         className="md-pomo-tabs"
       >
         {PHASE_ITEMS.map((item) => {
@@ -121,6 +136,7 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
           const isDisabled =
             item.phase === 'long-break' && !config.longBreakEnabled;
           const isUpcoming = !isActive && item.phase === upcomingPhase;
+          const label = t(locale, item.labelKey);
 
           return (
             <button
@@ -132,9 +148,9 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
               aria-current={isActive ? 'step' : undefined}
               title={
                 isUpcoming
-                  ? `Switch to ${item.label}`
+                  ? t(locale, 'pomodoro.switchToPhase', { phase: label })
                   : isActive
-                    ? `Current phase: ${item.label}`
+                    ? t(locale, 'pomodoro.currentPhase', { phase: label })
                     : undefined
               }
               onClick={() => {
@@ -144,7 +160,7 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
               }}
               className="md-pomo-tab"
             >
-              {item.label}
+              {label}
             </button>
           );
         })}
@@ -155,7 +171,7 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
         progress={snapshot.progress}
         strokeWidth={10}
         tone={phaseTone}
-        ariaLabel={`Pomodoro ${getPhaseSubtitle(state.phase, isPaused)} progress`}
+        ariaLabel={t(locale, 'pomodoro.progressAria', { phase: phaseSubtitle })}
       >
         <span
           role="timer"
@@ -165,14 +181,15 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
           {countdownText}
         </span>
 
-        <span className="md-ring-sub">
-          {getPhaseSubtitle(state.phase, isPaused)}
-        </span>
+        <span className="md-ring-sub">{phaseSubtitle}</span>
 
         <div
           className="md-pomo-dots"
           data-tone={phaseTone}
-          aria-label={`Cycle ${Math.min(completedDots + 1, totalDots)} of ${totalDots}`}
+          aria-label={t(locale, 'pomodoro.cycleAria', {
+            current: Math.min(completedDots + 1, totalDots),
+            total: totalDots,
+          })}
         >
           {Array.from({ length: totalDots }, (_, idx) => {
             const isCurrent = idx === currentDotIndex;
@@ -199,8 +216,8 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
           <Button
             variant="surface"
             size="circle"
-            aria-label="Reset current phase"
-            title="Reset phase"
+            aria-label={t(locale, 'pomodoro.resetPhaseAria')}
+            title={t(locale, 'pomodoro.resetPhaseTitle')}
             disabled={state.status === 'idle'}
             leadingIcon={<ResetIcon size={22} />}
             onClick={() => {
@@ -218,14 +235,18 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
               controller.toggleStartPause();
             }}
           >
-            {isRunning ? 'Pause' : isPaused ? 'Resume' : 'Start'}
+            {isRunning
+              ? t(locale, 'common.pause')
+              : isPaused
+                ? t(locale, 'common.resume')
+                : t(locale, 'common.start')}
           </Button>
 
           <Button
             variant="tonal"
             size="circle"
-            aria-label="Skip to next phase"
-            title="Next phase"
+            aria-label={t(locale, 'pomodoro.skipPhaseAria')}
+            title={t(locale, 'pomodoro.nextPhaseTitle')}
             leadingIcon={<SkipNextIcon size={22} />}
             onClick={() => {
               controller.nextPhase();
@@ -243,7 +264,7 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
               setIntervalsOpen(true);
             }}
           >
-            Customize
+            {t(locale, 'pomodoro.customize')}
           </Button>
         )}
       </div>
@@ -251,17 +272,17 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
       {/* Compact Session Totals Meta Cards */}
       <div className="flex flex-wrap items-center justify-center gap-3">
         <div className="md-meta-card md-tabular-nums">
-          <span>Work</span>
+          <span>{t(locale, 'pomodoro.meta.work')}</span>
           <strong>{formatDurationHms(state.totalWorkMs)}</strong>
         </div>
 
         <div className="md-meta-card md-tabular-nums">
-          <span>Break</span>
+          <span>{t(locale, 'pomodoro.meta.break')}</span>
           <strong>{formatDurationHms(state.totalBreakMs)}</strong>
         </div>
 
         <div className="md-meta-card md-tabular-nums">
-          <span>Cycles</span>
+          <span>{t(locale, 'pomodoro.meta.cycles')}</span>
           <strong>{state.completedWorkCount}</strong>
         </div>
 
@@ -273,7 +294,7 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
             }}
             className="md-preset-chip"
           >
-            Reset totals
+            {t(locale, 'pomodoro.resetTotals')}
           </button>
         )}
       </div>
@@ -285,6 +306,7 @@ export function PomodoroPage({ controller }: PomodoroPageProps) {
         }}
         config={config}
         barrelsActive={snapshot.barrelsActive}
+        locale={locale}
         onUpdateConfig={(patch) => {
           controller.updateConfig(patch);
         }}

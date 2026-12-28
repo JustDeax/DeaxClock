@@ -10,6 +10,8 @@ import {
 import {
   durationPartsToMs,
   formatDurationHms,
+  t,
+  type AppLocale,
   type ExternalStore,
   type TabId,
 } from '../application';
@@ -45,13 +47,20 @@ export interface AppShellProps {
   readonly container: AppContainer;
 }
 
-const TAB_TITLES: Readonly<Record<TabId, string>> = {
-  'world-clock': 'World Clock',
-  timer: 'Timer',
-  pomodoro: 'Pomodoro',
-  stopwatch: 'Stopwatch',
-  alarm: 'Alarm',
-};
+function getTabTitle(locale: AppLocale, tab: TabId): string {
+  switch (tab) {
+    case 'world-clock':
+      return t(locale, 'nav.worldClock');
+    case 'timer':
+      return t(locale, 'nav.timer');
+    case 'pomodoro':
+      return t(locale, 'nav.pomodoro');
+    case 'stopwatch':
+      return t(locale, 'nav.stopwatch');
+    case 'alarm':
+      return t(locale, 'nav.alarm');
+  }
+}
 
 const DEFAULT_CHIP_MIN_WIDTH = 168;
 const CHIP_HYSTERESIS_PX = 16;
@@ -79,6 +88,7 @@ function NavRunningBadge<TState>({
 
 interface GlobalStatusChipProps {
   readonly container: AppContainer;
+  readonly locale: AppLocale;
   readonly activeTab: TabId;
   readonly onSelectTab: (tab: TabId) => void;
   readonly visible: boolean;
@@ -92,6 +102,7 @@ function compactHms(hours: number, minutes: number, seconds: number): string {
 
 function GlobalStatusChip({
   container,
+  locale,
   activeTab,
   onSelectTab,
   visible,
@@ -103,7 +114,9 @@ function GlobalStatusChip({
       return null;
     }
     const { hours, minutes, seconds } = view.snapshot.displayParts;
-    return `Timer ${compactHms(hours, minutes, seconds)}`;
+    return t(locale, 'shell.statusChip.timer', {
+      time: compactHms(hours, minutes, seconds),
+    });
   });
 
   const pomodoroLabel = useSyncExternalStore(container.pomodoro.subscribe, () => {
@@ -112,8 +125,11 @@ function GlobalStatusChip({
       return null;
     }
     const { hours, minutes, seconds } = view.snapshot.displayParts;
-    const prefix = view.state.phase === 'work' ? 'Focus' : 'Break';
-    return `${prefix} ${compactHms(hours, minutes, seconds)}`;
+    const key =
+      view.state.phase === 'work'
+        ? 'shell.statusChip.focus'
+        : 'shell.statusChip.break';
+    return t(locale, key, { time: compactHms(hours, minutes, seconds) });
   });
 
   const stopwatchLabel = useSyncExternalStore(
@@ -124,7 +140,9 @@ function GlobalStatusChip({
         return null;
       }
       const { hours, minutes, seconds } = view.snapshot.formatted;
-      return `Stopwatch ${compactHms(hours, minutes, seconds)}`;
+      return t(locale, 'shell.statusChip.stopwatch', {
+        time: compactHms(hours, minutes, seconds),
+      });
     },
   );
 
@@ -153,7 +171,9 @@ function GlobalStatusChip({
       onClick={() => {
         onSelectTab(targetTab);
       }}
-      title={`Jump to ${TAB_TITLES[targetTab]}`}
+      title={t(locale, 'shell.statusChip.jumpTo', {
+        tab: getTabTitle(locale, targetTab),
+      })}
       className="md-status-chip self-center shrink-0"
     >
       <span aria-hidden="true" className="md-status-chip__dot" />
@@ -162,26 +182,32 @@ function GlobalStatusChip({
   );
 }
 
-function renderActiveTab(tab: TabId, container: AppContainer): ReactNode {
+function renderActiveTab(
+  tab: TabId,
+  container: AppContainer,
+  locale: AppLocale,
+): ReactNode {
   switch (tab) {
     case 'world-clock':
       return (
         <WorldClockPage
           controller={container.worldClock}
           citySearch={container.citySearch}
+          locale={locale}
         />
       );
     case 'timer':
-      return <TimerPage controller={container.timer} />;
+      return <TimerPage controller={container.timer} locale={locale} />;
     case 'pomodoro':
-      return <PomodoroPage controller={container.pomodoro} />;
+      return <PomodoroPage controller={container.pomodoro} locale={locale} />;
     case 'stopwatch':
-      return <StopwatchPage controller={container.stopwatch} />;
+      return <StopwatchPage controller={container.stopwatch} locale={locale} />;
     case 'alarm':
       return (
         <AlarmPage
           controller={container.alarm}
           alertService={container.alertService}
+          locale={locale}
         />
       );
   }
@@ -200,6 +226,7 @@ export function AppShell({ container }: AppShellProps) {
   const [chipFits, setChipFits] = useState(true);
 
   const { activeTab, activePanel, settings, resolvedTheme } = state;
+  const { locale } = settings;
 
   useEffect(() => {
     const measureChipFit = (): void => {
@@ -251,19 +278,20 @@ export function AppShell({ container }: AppShellProps) {
     return () => {
       window.removeEventListener('resize', measureChipFit);
     };
-  }, [activeTab]);
+  }, [activeTab, locale]);
 
   const navItems: readonly NavigationItem<TabId>[] = useMemo(
     () => [
       {
         id: 'world-clock',
-        label: 'World Clock',
-        shortLabel: 'World',
+        label: t(locale, 'nav.worldClock'),
+        shortLabel: t(locale, 'nav.worldClockShort'),
         icon: <GlobeIcon size={22} />,
       },
       {
         id: 'timer',
-        label: 'Timer',
+        label: t(locale, 'nav.timer'),
+        shortLabel: t(locale, 'nav.timerShort'),
         icon: <HourglassIcon size={22} />,
         badge: (
           <NavRunningBadge
@@ -274,8 +302,8 @@ export function AppShell({ container }: AppShellProps) {
       },
       {
         id: 'pomodoro',
-        label: 'Pomodoro',
-        shortLabel: 'Focus',
+        label: t(locale, 'nav.pomodoro'),
+        shortLabel: t(locale, 'nav.pomodoroShort'),
         icon: <PomodoroIcon size={22} />,
         badge: (
           <NavRunningBadge
@@ -286,8 +314,8 @@ export function AppShell({ container }: AppShellProps) {
       },
       {
         id: 'stopwatch',
-        label: 'Stopwatch',
-        shortLabel: 'Watch',
+        label: t(locale, 'nav.stopwatch'),
+        shortLabel: t(locale, 'nav.stopwatchShort'),
         icon: <StopwatchIcon size={22} />,
         badge: (
           <NavRunningBadge
@@ -298,7 +326,8 @@ export function AppShell({ container }: AppShellProps) {
       },
       {
         id: 'alarm',
-        label: 'Alarm',
+        label: t(locale, 'nav.alarm'),
+        shortLabel: t(locale, 'nav.alarmShort'),
         icon: <AlarmIcon size={22} />,
         badge: (
           <NavRunningBadge
@@ -311,7 +340,13 @@ export function AppShell({ container }: AppShellProps) {
         ),
       },
     ],
-    [container.alarm, container.pomodoro, container.stopwatch, container.timer],
+    [
+      locale,
+      container.alarm,
+      container.pomodoro,
+      container.stopwatch,
+      container.timer,
+    ],
   );
 
   return (
@@ -324,7 +359,7 @@ export function AppShell({ container }: AppShellProps) {
           controller.setActiveTab(tab);
         }}
         position={settings.navPosition}
-        ariaLabel="Clock sections"
+        ariaLabel={t(locale, 'nav.sectionsAria')}
       />
 
       {/* Main Workspace (Top Bar + Independent Scrollable Stage) */}
@@ -335,7 +370,7 @@ export function AppShell({ container }: AppShellProps) {
               ref={brandRef}
               className="flex min-w-0 items-center gap-1.5"
             >
-              <span className="truncate">{TAB_TITLES[activeTab]}</span>
+              <span className="truncate">{getTabTitle(locale, activeTab)}</span>
               <span aria-hidden="true" className="shrink-0">
                 •
               </span>
@@ -350,6 +385,7 @@ export function AppShell({ container }: AppShellProps) {
             </div>
             <GlobalStatusChip
               container={container}
+              locale={locale}
               activeTab={activeTab}
               onSelectTab={(tab) => {
                 controller.setActiveTab(tab);
@@ -371,8 +407,8 @@ export function AppShell({ container }: AppShellProps) {
               }
               label={
                 resolvedTheme === 'dark'
-                  ? 'Switch to light theme'
-                  : 'Switch to dark theme'
+                  ? t(locale, 'shell.switchToLight')
+                  : t(locale, 'shell.switchToDark')
               }
               variant="standard"
               size="md"
@@ -385,7 +421,7 @@ export function AppShell({ container }: AppShellProps) {
 
             <IconButton
               icon={<StatsIcon size={20} />}
-              label="Statistics"
+              label={t(locale, 'shell.statistics')}
               variant="standard"
               size="md"
               selected={activePanel === 'statistics'}
@@ -396,7 +432,7 @@ export function AppShell({ container }: AppShellProps) {
 
             <IconButton
               icon={<SettingsIcon size={20} />}
-              label="Settings"
+              label={t(locale, 'shell.settings')}
               variant="tonal"
               size="md"
               selected={activePanel === 'settings' || activePanel === 'backup'}
@@ -409,7 +445,7 @@ export function AppShell({ container }: AppShellProps) {
 
         <main className="md-stage">
           <div className="md-stage__inner">
-            {renderActiveTab(activeTab, container)}
+            {renderActiveTab(activeTab, container, locale)}
           </div>
         </main>
       </div>
@@ -435,6 +471,7 @@ export function AppShell({ container }: AppShellProps) {
           controller.closePanel();
         }}
         controller={container.statistics}
+        locale={locale}
       />
 
       <BackupWindow
@@ -444,6 +481,7 @@ export function AppShell({ container }: AppShellProps) {
         }}
         backupService={container.backupService}
         fileTransfer={container.fileTransfer}
+        locale={locale}
       />
     </div>
   );

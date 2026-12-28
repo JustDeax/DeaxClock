@@ -117,6 +117,16 @@ export function createAppContainer(): AppContainer {
     timeProvider,
     storage,
     scheduler,
+    getLocale: () => appShell.getSnapshot().settings.locale,
+  });
+
+  let lastObservedLocale = appShell.getSnapshot().settings.locale;
+  const unsubscribeLocaleSync = appShell.subscribe(() => {
+    const nextLocale = appShell.getSnapshot().settings.locale;
+    if (nextLocale !== lastObservedLocale) {
+      lastObservedLocale = nextLocale;
+      worldClock.syncNow();
+    }
   });
 
   const timer = createTimerController({
@@ -199,6 +209,7 @@ export function createAppContainer(): AppContainer {
     statistics,
     backupService,
     dispose(): void {
+      unsubscribeLocaleSync();
       audio.stop();
       installPrompt.dispose();
       worldClock.dispose();
