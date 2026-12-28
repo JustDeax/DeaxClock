@@ -254,7 +254,7 @@ export function WorldClockPage({ controller }: WorldClockPageProps) {
                       </div>
 
                       <div className="flex flex-wrap items-end justify-between gap-3">
-                        <div className="flex items-baseline gap-1">
+                        <div className="flex items-baseline gap-1.5">
                           <span className="md-city-time md-tabular-nums">
                             {snap.formattedTime}
                           </span>
@@ -264,7 +264,7 @@ export function WorldClockPage({ controller }: WorldClockPageProps) {
                               color: 'var(--md-sys-color-on-surface-variant)',
                             }}
                           >
-                            :{snap.formattedSeconds}
+                            {snap.formattedSeconds}
                           </span>
                         </div>
 
