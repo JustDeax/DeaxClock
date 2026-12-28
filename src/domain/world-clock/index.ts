@@ -1,11 +1,12 @@
 export type { CityDefinition, WorldClockItem } from './types';
 export {
-  WORLD_CITIES,
-  findCityById,
-  getAllCitiesSorted,
-  getPopularCities,
-  searchCities,
-  type CitySearchResult,
+  createCityFromIanaTimeZone,
+  deduplicateCities,
+  filterCitiesByQuery,
+  formatIanaLocationLabel,
+  normalizeCityDefinition,
+  parseIanaTimeZone,
+  type ParsedIanaTimeZone,
 } from './cities';
 export {
   CURRENT_CLOCK_ID,

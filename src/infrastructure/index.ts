@@ -1,4 +1,7 @@
-export { SystemTimeProvider } from './time/SystemTimeProvider';
+export {
+  SystemTimeProvider,
+  type SystemTimeProviderOptions,
+} from './time/SystemTimeProvider';
 export { BrowserSchedulerAdapter } from './time/BrowserSchedulerAdapter';
 export {
   APP_STORAGE_KEYS,
@@ -24,3 +27,7 @@ export {
 } from './theme/ImageColorExtractor';
 export { BrowserFileTransferAdapter } from './storage/BrowserFileTransferAdapter';
 export { BrowserInstallPromptAdapter } from './pwa/BrowserInstallPromptAdapter';
+export {
+  OpenMeteoCitySearchAdapter,
+  type OpenMeteoCitySearchAdapterOptions,
+} from './world-clock/OpenMeteoCitySearchAdapter';

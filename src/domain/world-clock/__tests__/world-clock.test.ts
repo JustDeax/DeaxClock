@@ -2,14 +2,46 @@ import { describe, expect, it } from 'vitest';
 import { FakeTimeProvider } from '../../shared/__tests__/fake-time-provider';
 import {
   CURRENT_CLOCK_ID,
+  createCityFromIanaTimeZone,
   createInitialWorldClockState,
-  findCityById,
+  deduplicateCities,
+  filterCitiesByQuery,
+  formatIanaLocationLabel,
   formatUtcOffset,
   getWorldClockSnapshot,
+  parseIanaTimeZone,
   reduceWorldClock,
-  searchCities,
   validateWorldClockState,
+  type CityDefinition,
 } from '../index';
+
+const TOKYO_CITY: CityDefinition = {
+  id: 'om-tokyo',
+  city: 'Tokyo',
+  country: 'Japan',
+  timeZone: 'Asia/Tokyo',
+};
+
+const DELHI_CITY: CityDefinition = {
+  id: 'om-delhi',
+  city: 'New Delhi',
+  country: 'India',
+  timeZone: 'Asia/Kolkata',
+};
+
+const SEOUL_CITY: CityDefinition = {
+  id: 'om-seoul',
+  city: 'Seoul',
+  country: 'South Korea',
+  timeZone: 'Asia/Seoul',
+};
+
+const NEW_YORK_CITY: CityDefinition = {
+  id: 'om-new-york',
+  city: 'New York',
+  country: 'United States',
+  timeZone: 'America/New_York',
+};
 
 describe('domain/world-clock', () => {
   it('initializes with only the Current local clock and no default extra cities', () => {
@@ -23,27 +55,47 @@ describe('domain/world-clock', () => {
     expect(state.items[0]?.order).toBe(0);
   });
 
+  it('parses IANA timezones, normalizes CityDefinitions, deduplicates, and filters cleanly', () => {
+    expect(parseIanaTimeZone('Asia/Tashkent')).toEqual({
+      city: 'Tashkent',
+      region: 'Asia',
+      timeZone: 'Asia/Tashkent',
+    });
+    expect(parseIanaTimeZone('America/Argentina/Buenos_Aires')).toEqual({
+      city: 'Buenos Aires',
+      region: 'Argentina, America',
+      timeZone: 'America/Argentina/Buenos_Aires',
+    });
+    expect(formatIanaLocationLabel('Asia/Tashkent')).toBe('Tashkent, Asia');
+    expect(formatIanaLocationLabel('UTC')).toBe('UTC');
+
+    const ianaNewYork = createCityFromIanaTimeZone('America/New_York');
+    expect(ianaNewYork).toEqual({
+      id: 'iana-america-new-york',
+      city: 'New York',
+      country: 'America',
+      timeZone: 'America/New_York',
+    });
+
+    const deduped = deduplicateCities([NEW_YORK_CITY, ianaNewYork, TOKYO_CITY]);
+    expect(deduped).toHaveLength(2);
+    expect(deduped.map((c) => c.city)).toEqual(['New York', 'Tokyo']);
+
+    expect(filterCitiesByQuery(deduped, 'new york')).toHaveLength(1);
+    expect(filterCitiesByQuery(deduped, 'asia/tok')).toHaveLength(1);
+  });
+
   it('computes accurate time, UTC offset (including half-hour zones), and day difference', () => {
     // 2026-12-27 22:30:00 UTC -> London 22:30 (UTC+0), Tokyo 07:30 next day (+1), New Delhi 04:00 next day (UTC+5:30)
     const clock = new FakeTimeProvider(Date.UTC(2026, 11, 27, 22, 30, 15), 'Europe/London');
-    const tokyo = findCityById('tokyo');
-    const delhi = findCityById('delhi');
-    const newYork = findCityById('new-york');
-
-    expect(tokyo).toBeDefined();
-    expect(delhi).toBeDefined();
-    expect(newYork).toBeDefined();
-    if (!tokyo || !delhi || !newYork) {
-      return;
-    }
 
     const tokyoSnap = getWorldClockSnapshot(
       {
         id: 'city-tokyo',
-        cityId: tokyo.id,
-        label: tokyo.city,
-        country: tokyo.country,
-        timeZone: tokyo.timeZone,
+        cityId: TOKYO_CITY.id,
+        label: TOKYO_CITY.city,
+        country: TOKYO_CITY.country,
+        timeZone: TOKYO_CITY.timeZone,
         isCurrentLocal: false,
         order: 1,
       },
@@ -58,10 +110,10 @@ describe('domain/world-clock', () => {
     const delhiSnap = getWorldClockSnapshot(
       {
         id: 'city-delhi',
-        cityId: delhi.id,
-        label: delhi.city,
-        country: delhi.country,
-        timeZone: delhi.timeZone,
+        cityId: DELHI_CITY.id,
+        label: DELHI_CITY.city,
+        country: DELHI_CITY.country,
+        timeZone: DELHI_CITY.timeZone,
         isCurrentLocal: false,
         order: 2,
       },
@@ -77,25 +129,21 @@ describe('domain/world-clock', () => {
     expect(formatUtcOffset(345)).toBe('UTC+5:45');
   });
 
-  it('searches popular and all cities separately and mutates state immutably', () => {
-    const searchResult = searchCities('tok');
-    expect(searchResult.popular.some((c) => c.id === 'tokyo')).toBe(true);
-    expect(searchResult.all.some((c) => c.id === 'tokyo')).toBe(true);
-
+  it('adds, deduplicates by id or label+timeZone, and removes clocks immutably', () => {
     const initial = createInitialWorldClockState('UTC');
-    const seoul = findCityById('seoul');
-    expect(seoul).toBeDefined();
-    if (!seoul) {
-      return;
-    }
 
-    const added = reduceWorldClock(initial, { type: 'ADD_CITY', city: seoul });
-    expect(added.items).toHaveLength(initial.items.length + 1);
+    const added = reduceWorldClock(initial, { type: 'ADD_CITY', city: SEOUL_CITY });
+    expect(added.items).toHaveLength(2);
     expect(initial.items).toHaveLength(1); // original untouched
 
-    // Adding duplicate city is a no-op
-    const deduped = reduceWorldClock(added, { type: 'ADD_CITY', city: seoul });
-    expect(deduped).toBe(added);
+    // Adding duplicate city by id is a no-op
+    const dedupedById = reduceWorldClock(added, { type: 'ADD_CITY', city: SEOUL_CITY });
+    expect(dedupedById).toBe(added);
+
+    // Adding same city name + timezone with a different (e.g. IANA) id is also a no-op
+    const ianaSeoul = createCityFromIanaTimeZone('Asia/Seoul');
+    const dedupedByZone = reduceWorldClock(added, { type: 'ADD_CITY', city: ianaSeoul });
+    expect(dedupedByZone).toBe(added);
 
     // Removing Current without allowRemoveCurrent is protected
     const protectedState = reduceWorldClock(added, {
@@ -107,43 +155,34 @@ describe('domain/world-clock', () => {
     // Removing a regular city works and normalizes order
     const removed = reduceWorldClock(added, {
       type: 'REMOVE_CLOCK',
-      id: 'city-seoul',
+      id: `city-${SEOUL_CITY.id}`,
     });
     expect(removed.items).toHaveLength(1);
     expect(removed.items.map((i) => i.order)).toEqual([0]);
   });
 
   it('reorders world clocks while always keeping CURRENT_CLOCK_ID pinned first', () => {
-    const tokyo = findCityById('tokyo');
-    const seoul = findCityById('seoul');
-    const newYork = findCityById('new-york');
-    expect(tokyo && seoul && newYork).toBeTruthy();
-    if (!tokyo || !seoul || !newYork) {
-      return;
-    }
-
     let state = createInitialWorldClockState('UTC');
-    state = reduceWorldClock(state, { type: 'ADD_CITY', city: tokyo });
-    state = reduceWorldClock(state, { type: 'ADD_CITY', city: seoul });
-    state = reduceWorldClock(state, { type: 'ADD_CITY', city: newYork });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: TOKYO_CITY });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: SEOUL_CITY });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: NEW_YORK_CITY });
 
-    // Even when CURRENT_CLOCK_ID is placed later or omitted, it stays pinned at index 0
     const reordered = reduceWorldClock(state, {
       type: 'REORDER_CLOCKS',
-      orderedIds: ['city-new-york', CURRENT_CLOCK_ID, 'city-tokyo'],
+      orderedIds: ['city-om-new-york', CURRENT_CLOCK_ID, 'city-om-tokyo'],
     });
     expect(reordered.items.map((item) => item.id)).toEqual([
       CURRENT_CLOCK_ID,
-      'city-new-york',
-      'city-tokyo',
-      'city-seoul',
+      'city-om-new-york',
+      'city-om-tokyo',
+      'city-om-seoul',
     ]);
     expect(reordered.items.map((item) => item.order)).toEqual([0, 1, 2, 3]);
 
     // No-op reorder returns exact same state reference
     const same = reduceWorldClock(reordered, {
       type: 'REORDER_CLOCKS',
-      orderedIds: ['city-new-york', 'city-tokyo', 'city-seoul'],
+      orderedIds: ['city-om-new-york', 'city-om-tokyo', 'city-om-seoul'],
     });
     expect(same).toBe(reordered);
   });

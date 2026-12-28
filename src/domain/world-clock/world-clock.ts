@@ -213,8 +213,13 @@ export function reduceWorldClock(
 ): WorldClockState {
   switch (action.type) {
     case 'ADD_CITY': {
+      const normalizedCityName = action.city.city.trim().toLowerCase();
       const alreadyExists = state.items.some(
-        (item) => !item.isCurrentLocal && item.cityId === action.city.id,
+        (item) =>
+          !item.isCurrentLocal &&
+          (item.cityId === action.city.id ||
+            (item.label.trim().toLowerCase() === normalizedCityName &&
+              item.timeZone === action.city.timeZone)),
       );
       if (alreadyExists) {
         return state;
@@ -222,9 +227,9 @@ export function reduceWorldClock(
       const nextItem: WorldClockItem = {
         id: `city-${action.city.id}`,
         cityId: action.city.id,
-        label: action.city.city,
-        country: action.city.country,
-        timeZone: action.city.timeZone,
+        label: action.city.city.trim(),
+        country: action.city.country.trim(),
+        timeZone: action.city.timeZone.trim(),
         isCurrentLocal: false,
         order: state.items.length,
       };

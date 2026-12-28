@@ -165,7 +165,12 @@ function GlobalStatusChip({
 function renderActiveTab(tab: TabId, container: AppContainer): ReactNode {
   switch (tab) {
     case 'world-clock':
-      return <WorldClockPage controller={container.worldClock} />;
+      return (
+        <WorldClockPage
+          controller={container.worldClock}
+          citySearch={container.citySearch}
+        />
+      );
     case 'timer':
       return <TimerPage controller={container.timer} />;
     case 'pomodoro':

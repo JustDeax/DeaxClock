@@ -3,7 +3,7 @@ export interface CityDefinition {
   readonly city: string;
   readonly country: string;
   readonly timeZone: string;
-  readonly isPopular: boolean;
+  readonly isPopular?: boolean;
 }
 
 export interface WorldClockItem {

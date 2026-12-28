@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MS_PER_MINUTE,
   MS_PER_SECOND,
-  findCityById,
+  createCityFromIanaTimeZone,
 } from '../../domain';
 import { FakeTimeProvider } from '../../domain/shared/__tests__/fake-time-provider';
 import {
@@ -273,11 +273,8 @@ describe('application orchestration & independence', () => {
     app.appShell.setPaletteId('sage');
     app.appShell.setCustomAccentHex('#3366FF');
 
-    const seoul = findCityById('seoul');
-    expect(seoul).toBeDefined();
-    if (seoul) {
-      app.worldClock.addCity(seoul);
-    }
+    const seoul = createCityFromIanaTimeZone('Asia/Seoul');
+    app.worldClock.addCity(seoul);
 
     app.timer.addSavedTimer('coffee', 'Pour Over', 4 * MS_PER_MINUTE);
     app.timer.setDurationMs(10 * MS_PER_MINUTE);
@@ -329,7 +326,7 @@ describe('application orchestration & independence', () => {
     expect(app.appShell.getSnapshot().settings.paletteId).toBe('sage');
     expect(app.appShell.getSnapshot().settings.customAccentHex).toBe('#3366FF');
     expect(
-      app.worldClock.getSnapshot().state.items.some((i) => i.cityId === 'seoul'),
+      app.worldClock.getSnapshot().state.items.some((i) => i.timeZone === 'Asia/Seoul'),
     ).toBe(true);
     expect(
       app.timer
@@ -415,19 +412,16 @@ describe('application orchestration & independence', () => {
 
     // World Clock: starts with only local clock; added cities reorder cleanly while keeping local pinned
     expect(app.worldClock.getSnapshot().state.items).toHaveLength(1);
-    const tokyo = findCityById('tokyo');
-    const london = findCityById('london');
-    expect(tokyo && london).toBeTruthy();
-    if (tokyo && london) {
-      app.worldClock.addCity(tokyo);
-      app.worldClock.addCity(london);
-      app.worldClock.reorderClocks(['city-london', 'city-tokyo']);
-      expect(app.worldClock.getSnapshot().state.items.map((i) => i.id)).toEqual([
-        'current-local',
-        'city-london',
-        'city-tokyo',
-      ]);
-    }
+    const tokyo = createCityFromIanaTimeZone('Asia/Tokyo');
+    const london = createCityFromIanaTimeZone('Europe/London');
+    app.worldClock.addCity(tokyo);
+    app.worldClock.addCity(london);
+    app.worldClock.reorderClocks([`city-${london.id}`, `city-${tokyo.id}`]);
+    expect(app.worldClock.getSnapshot().state.items.map((i) => i.id)).toEqual([
+      'current-local',
+      `city-${london.id}`,
+      `city-${tokyo.id}`,
+    ]);
 
     // Timer: starts with 3 default saved timers and persists reorder
     const initialSavedIds = app.timer

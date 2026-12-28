@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  WORLD_CITIES,
+  formatIanaLocationLabel,
+  type CitySearchPort,
   type WorldClockController,
 } from '../../application';
 import {
@@ -16,6 +17,7 @@ import { AddCityWindow } from './AddCityWindow';
 
 export interface WorldClockPageProps {
   readonly controller: WorldClockController;
+  readonly citySearch: CitySearchPort;
 }
 
 function formatDayDiffLabel(dayDifference: -1 | 0 | 1): string | null {
@@ -61,36 +63,15 @@ function splitClockHoursMinutes(
   return [String(hours).padStart(2, '0'), String(minutes).padStart(2, '0')];
 }
 
-function formatLocalLocationLabel(timeZone: string): string {
-  const matchedCity = WORLD_CITIES.find((city) => city.timeZone === timeZone);
-  if (matchedCity !== undefined) {
-    return `${matchedCity.city}, ${matchedCity.country}`;
-  }
-  const segments = timeZone.split('/').filter((part) => part.length > 0);
-  if (segments.length >= 2) {
-    const cityPart = (segments[segments.length - 1] ?? '').replace(/_/g, ' ');
-    const regionPart = (segments[0] ?? '').replace(/_/g, ' ');
-    return `${cityPart}, ${regionPart}`;
-  }
-  return timeZone.replace(/_/g, ' ');
-}
-
-export function WorldClockPage({ controller }: WorldClockPageProps) {
+export function WorldClockPage({
+  controller,
+  citySearch,
+}: WorldClockPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
   );
   const [addWindowOpen, setAddWindowOpen] = useState(false);
-
-  const existingCityIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const item of view.state.items) {
-      if (item.cityId !== null) {
-        ids.add(item.cityId);
-      }
-    }
-    return ids;
-  }, [view.state.items]);
 
   const currentSnap = useMemo(
     () =>
@@ -122,7 +103,7 @@ export function WorldClockPage({ controller }: WorldClockPageProps) {
 
   const localOffsetMinutes = currentSnap?.utcOffsetMinutes ?? 0;
   const localLocationLabel = useMemo(
-    () => formatLocalLocationLabel(view.localTimeZone),
+    () => formatIanaLocationLabel(view.localTimeZone),
     [view.localTimeZone],
   );
 
@@ -289,7 +270,8 @@ export function WorldClockPage({ controller }: WorldClockPageProps) {
         onClose={() => {
           setAddWindowOpen(false);
         }}
-        existingCityIds={existingCityIds}
+        existingItems={view.state.items}
+        citySearch={citySearch}
         onSelectCity={(city) => {
           controller.addCity(city);
         }}

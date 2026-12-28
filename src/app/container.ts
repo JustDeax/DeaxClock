@@ -14,6 +14,7 @@ import {
   type AppShellController,
   type AudioPort,
   type BackupService,
+  type CitySearchPort,
   type FileTransferPort,
   type ImageColorExtractorPort,
   type InstallPromptPort,
@@ -39,6 +40,7 @@ import {
   ImageColorExtractor,
   IndexedDbSessionRepository,
   LocalStorageAdapter,
+  OpenMeteoCitySearchAdapter,
   SystemTimeProvider,
   WebAudioSoundAdapter,
 } from '../infrastructure';
@@ -55,6 +57,7 @@ export interface AppContainer {
   readonly imageColorExtractor: ImageColorExtractorPort;
   readonly fileTransfer: FileTransferPort;
   readonly installPrompt: InstallPromptPort;
+  readonly citySearch: CitySearchPort;
   readonly alertService: AlertService;
   readonly appShell: AppShellController;
   readonly worldClock: WorldClockController;
@@ -81,6 +84,7 @@ export function createAppContainer(): AppContainer {
   const imageColorExtractor = new ImageColorExtractor();
   const fileTransfer = new BrowserFileTransferAdapter();
   const installPrompt = new BrowserInstallPromptAdapter();
+  const citySearch = new OpenMeteoCitySearchAdapter();
 
   const appShell = createAppShellController({
     storage,
@@ -170,6 +174,7 @@ export function createAppContainer(): AppContainer {
   });
 
   void statistics.hydrate();
+  void timeProvider.syncUtcOffset();
 
   return {
     timeProvider,
@@ -183,6 +188,7 @@ export function createAppContainer(): AppContainer {
     imageColorExtractor,
     fileTransfer,
     installPrompt,
+    citySearch,
     alertService,
     appShell,
     worldClock,

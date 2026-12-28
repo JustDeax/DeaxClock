@@ -85,8 +85,14 @@ describe('Clean Architecture & Code Quality Guards', () => {
       if (/catch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(content)) {
         violations.push(`${rel}: forbidden empty catch {} block`);
       }
-      if (/\b(fetch|XMLHttpRequest|WebSocket|EventSource)\s*\(/.test(content)) {
-        violations.push(`${rel}: forbidden network API call in 100% client-side static app`);
+      if (/\b(XMLHttpRequest|WebSocket|EventSource)\s*\(/.test(content)) {
+        violations.push(`${rel}: forbidden network API call in static client-side app`);
+      }
+      const layer = relative(SRC_ROOT, file).split(/[\\/]/)[0];
+      if (layer !== 'infrastructure' && /\bfetch\s*\(/.test(content)) {
+        violations.push(
+          `${rel}: fetch() is forbidden outside src/infrastructure/ (optional public APIs with offline fallback only)`,
+        );
       }
     }
 

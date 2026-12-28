@@ -27,3 +27,9 @@ export type {
   InstallPromptPort,
   InstallPromptState,
 } from './install-prompt';
+export type {
+  CitySearchOptions,
+  CitySearchPort,
+  CitySearchResponse,
+  CitySearchSource,
+} from './city-search';
