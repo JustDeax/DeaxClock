@@ -235,7 +235,7 @@ export const ru: TranslationDictionary = {
   'settings.section.specialEvents': 'Спецсобытия',
   'settings.section.specialEventsAria': 'Спецсобытия',
   'settings.snowfall': 'Снегопад',
-  'settings.snowfallDesc': 'Лёгкий зимний снег поверх экрана',
+  'settings.snowfallDesc': 'Зимний снег поверх экрана',
   'settings.theme': 'Тема',
   'settings.themeDesc': 'Системная тема или фиксированная светлая / тёмная',
   'settings.themeModeAria': 'Выбор темы',

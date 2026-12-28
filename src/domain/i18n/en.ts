@@ -231,7 +231,7 @@ export const en = {
   'settings.section.specialEvents': 'Special Events',
   'settings.section.specialEventsAria': 'Special events',
   'settings.snowfall': 'Snowfall',
-  'settings.snowfallDesc': 'Gentle winter snow across the screen',
+  'settings.snowfallDesc': 'Winter snow across the screen',
   'settings.theme': 'Theme',
   'settings.themeDesc':
     'Follow system appearance or lock light / dark palette',
