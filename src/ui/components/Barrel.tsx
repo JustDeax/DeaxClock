@@ -96,14 +96,14 @@ export function Barrel({
     size === 'lg' ? 'md-display-medium' : 'md-headline-medium';
   const neighborTextClass = size === 'lg' ? 'md-title-large' : 'md-title-medium';
   const minWidthClass =
-    size === 'lg' ? 'min-w-[4.75rem] sm:min-w-[5.75rem]' : 'min-w-[4rem]';
+    size === 'lg' ? 'min-w-[5.25rem] sm:min-w-[6.75rem]' : 'min-w-[4.5rem]';
   const rollClass =
     directionRef.current === 'up'
       ? 'md-barrel-roll-up'
       : 'md-barrel-roll-down';
 
   return (
-    <div className="inline-flex flex-col items-center gap-1.5">
+    <div className="inline-flex flex-col items-center gap-2">
       <div
         ref={containerRef}
         role="spinbutton"
@@ -124,7 +124,7 @@ export function Barrel({
           onClick={() => {
             stepRef.current(-1);
           }}
-          className="md-barrel__arrow md-state-layer"
+          className="md-barrel__arrow"
         >
           <ChevronUpIcon size={20} />
         </button>
@@ -169,7 +169,7 @@ export function Barrel({
           onClick={() => {
             stepRef.current(1);
           }}
-          className="md-barrel__arrow md-state-layer"
+          className="md-barrel__arrow"
         >
           <ChevronDownIcon size={20} />
         </button>

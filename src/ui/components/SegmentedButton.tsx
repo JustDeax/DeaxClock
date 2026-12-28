@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { CheckIcon } from './Icons';
 
 export interface SegmentedOption<TValue extends string> {
   readonly value: TValue;
@@ -38,14 +37,10 @@ export function SegmentedButton<TValue extends string>({
             onClick={() => {
               onChange(option.value);
             }}
-            className="md-segmented__item md-state-layer"
+            className="md-segmented__item"
           >
-            {selected ? (
-              <CheckIcon size={16} />
-            ) : (
-              option.icon !== undefined && (
-                <span className="inline-flex shrink-0">{option.icon}</span>
-              )
+            {option.icon !== undefined && (
+              <span className="inline-flex shrink-0">{option.icon}</span>
             )}
             <span>{option.label}</span>
           </button>

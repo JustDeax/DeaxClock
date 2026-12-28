@@ -24,7 +24,6 @@ export function IconButton({
 }: IconButtonProps) {
   const classes = [
     'md-icon-btn',
-    'md-state-layer',
     `md-icon-btn--${variant}`,
     `md-icon-btn--${size}`,
     className,

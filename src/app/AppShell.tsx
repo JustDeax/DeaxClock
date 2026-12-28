@@ -1,8 +1,9 @@
 import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import type {
-  DockPosition,
-  ExternalStore,
-  TabId,
+import {
+  durationPartsToMs,
+  formatDurationHms,
+  type ExternalStore,
+  type TabId,
 } from '../application';
 import {
   AlarmPage,
@@ -16,17 +17,16 @@ import {
 } from '../features';
 import {
   AlarmIcon,
-  Button,
-  ClockLogoIcon,
-  ExternalLinkIcon,
   FloatingNavigation,
   GlobeIcon,
   HourglassIcon,
   IconButton,
+  MoonIcon,
   PomodoroIcon,
   SettingsIcon,
   StatsIcon,
   StopwatchIcon,
+  SunIcon,
   TransferIcon,
   type NavigationItem,
 } from '../ui';
@@ -38,39 +38,114 @@ export interface AppShellProps {
   readonly container: AppContainer;
 }
 
-interface RunningDotProps<TState> {
+const TAB_TITLES: Readonly<Record<TabId, string>> = {
+  'world-clock': 'World Clock',
+  timer: 'Timer',
+  pomodoro: 'Pomodoro',
+  stopwatch: 'Stopwatch',
+  alarm: 'Alarm',
+};
+
+interface NavBadgeProps<TState> {
   readonly store: ExternalStore<TState>;
-  readonly selectRunning: (state: TState) => boolean;
+  readonly selectVisible: (state: TState) => boolean;
 }
 
-function RunningDot<TState>({ store, selectRunning }: RunningDotProps<TState>) {
-  const isRunning = useSyncExternalStore(
+function NavRunningBadge<TState>({
+  store,
+  selectVisible,
+}: NavBadgeProps<TState>) {
+  const visible = useSyncExternalStore(
     store.subscribe,
-    () => selectRunning(store.getSnapshot()),
+    () => selectVisible(store.getSnapshot()),
   );
 
-  if (!isRunning) {
+  if (!visible) {
+    return null;
+  }
+
+  return <span aria-hidden="true" className="md-nav-badge" />;
+}
+
+interface GlobalStatusChipProps {
+  readonly container: AppContainer;
+  readonly activeTab: TabId;
+  readonly onSelectTab: (tab: TabId) => void;
+}
+
+function compactHms(hours: number, minutes: number, seconds: number): string {
+  const full = formatDurationHms(durationPartsToMs({ hours, minutes, seconds }));
+  return hours === 0 ? full.slice(3) : full;
+}
+
+function GlobalStatusChip({
+  container,
+  activeTab,
+  onSelectTab,
+}: GlobalStatusChipProps) {
+  const timerLabel = useSyncExternalStore(container.timer.subscribe, () => {
+    const view = container.timer.getSnapshot();
+    if (view.state.status !== 'running') {
+      return null;
+    }
+    const { hours, minutes, seconds } = view.snapshot.displayParts;
+    return `Timer ${compactHms(hours, minutes, seconds)}`;
+  });
+
+  const pomodoroLabel = useSyncExternalStore(container.pomodoro.subscribe, () => {
+    const view = container.pomodoro.getSnapshot();
+    if (view.state.status !== 'running') {
+      return null;
+    }
+    const { hours, minutes, seconds } = view.snapshot.displayParts;
+    const prefix = view.state.phase === 'work' ? 'Focus' : 'Break';
+    return `${prefix} ${compactHms(hours, minutes, seconds)}`;
+  });
+
+  const stopwatchLabel = useSyncExternalStore(
+    container.stopwatch.subscribe,
+    () => {
+      const view = container.stopwatch.getSnapshot();
+      if (view.state.status !== 'running') {
+        return null;
+      }
+      const { hours, minutes, seconds } = view.snapshot.formatted;
+      return `Stopwatch ${compactHms(hours, minutes, seconds)}`;
+    },
+  );
+
+  let targetTab: TabId | null = null;
+  let label: string | null = null;
+
+  if (timerLabel !== null && activeTab !== 'timer') {
+    targetTab = 'timer';
+    label = timerLabel;
+  } else if (pomodoroLabel !== null && activeTab !== 'pomodoro') {
+    targetTab = 'pomodoro';
+    label = pomodoroLabel;
+  } else if (stopwatchLabel !== null && activeTab !== 'stopwatch') {
+    targetTab = 'stopwatch';
+    label = stopwatchLabel;
+  }
+
+  if (targetTab === null || label === null) {
     return null;
   }
 
   return (
-    <span
-      aria-hidden="true"
-      className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full"
-      style={{
-        backgroundColor: 'var(--md-sys-color-primary)',
-        boxShadow: '0 0 0 2px var(--md-sys-color-surface-container-high)',
+    <button
+      type="button"
+      onClick={() => {
+        onSelectTab(targetTab);
       }}
-    />
+      title={`Jump to ${TAB_TITLES[targetTab]}`}
+      className="md-status-chip"
+    >
+      <span aria-hidden="true" className="md-status-chip__dot" />
+      <span className="md-tabular-nums">{label}</span>
+    </button>
   );
 }
-
-const MAIN_PADDING_BY_DOCK: Readonly<Record<DockPosition, string>> = {
-  bottom: 'pt-6 pb-28 md:pt-8 md:pb-28',
-  top: 'pt-6 pb-28 md:pt-28 md:pb-12',
-  left: 'pt-6 pb-28 md:pt-8 md:pb-12 md:pl-32',
-  right: 'pt-6 pb-28 md:pt-8 md:pb-12 md:pr-32',
-};
 
 function renderActiveTab(tab: TabId, container: AppContainer): ReactNode {
   switch (tab) {
@@ -108,163 +183,131 @@ export function AppShell({ container }: AppShellProps) {
       {
         id: 'timer',
         label: 'Timer',
-        icon: (
-          <span className="relative inline-flex">
-            <HourglassIcon size={22} />
-            <RunningDot
-              store={container.timer}
-              selectRunning={(v) => v.state.status === 'running'}
-            />
-          </span>
+        icon: <HourglassIcon size={22} />,
+        badge: (
+          <NavRunningBadge
+            store={container.timer}
+            selectVisible={(v) => v.state.status === 'running'}
+          />
         ),
       },
       {
         id: 'pomodoro',
         label: 'Pomodoro',
         shortLabel: 'Focus',
-        icon: (
-          <span className="relative inline-flex">
-            <PomodoroIcon size={22} />
-            <RunningDot
-              store={container.pomodoro}
-              selectRunning={(v) => v.state.status === 'running'}
-            />
-          </span>
+        icon: <PomodoroIcon size={22} />,
+        badge: (
+          <NavRunningBadge
+            store={container.pomodoro}
+            selectVisible={(v) => v.state.status === 'running'}
+          />
         ),
       },
       {
         id: 'stopwatch',
         label: 'Stopwatch',
         shortLabel: 'Watch',
-        icon: (
-          <span className="relative inline-flex">
-            <StopwatchIcon size={22} />
-            <RunningDot
-              store={container.stopwatch}
-              selectRunning={(v) => v.state.status === 'running'}
-            />
-          </span>
+        icon: <StopwatchIcon size={22} />,
+        badge: (
+          <NavRunningBadge
+            store={container.stopwatch}
+            selectVisible={(v) => v.state.status === 'running'}
+          />
         ),
       },
       {
         id: 'alarm',
         label: 'Alarm',
-        icon: (
-          <span className="relative inline-flex">
-            <AlarmIcon size={22} />
-            <RunningDot
-              store={container.alarm}
-              selectRunning={(v) =>
-                v.ringingAlarm !== null ||
-                v.state.items.some((item) => item.status !== 'off')
-              }
-            />
-          </span>
+        icon: <AlarmIcon size={22} />,
+        badge: (
+          <NavRunningBadge
+            store={container.alarm}
+            selectVisible={(v) =>
+              v.ringingAlarm !== null ||
+              v.state.items.some((item) => item.status !== 'off')
+            }
+          />
         ),
       },
     ],
     [container.alarm, container.pomodoro, container.stopwatch, container.timer],
   );
 
-  const { activeTab, activePanel, settings } = state;
+  const { activeTab, activePanel, settings, resolvedTheme } = state;
 
   return (
-    <div className="relative flex min-h-screen flex-col">
-      {/* Top Shell Bar */}
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Top-Left Brand Panel (Deax Clock | Author) */}
-        <div className="md-brand-pill inline-flex items-center gap-2.5 px-3.5 py-2">
-          <span
-            className="flex h-7 w-7 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: 'var(--md-sys-color-primary-container)',
-              color: 'var(--md-sys-color-on-primary-container)',
-            }}
-          >
-            <ClockLogoIcon size={17} />
-          </span>
+    <div className="md-app-shell" data-dock={settings.navPosition}>
+      {/* Seamless M3 Expressive Navigation Rail / Bar */}
+      <FloatingNavigation
+        items={navItems}
+        activeId={activeTab}
+        onSelect={(tab) => {
+          controller.setActiveTab(tab);
+        }}
+        position={settings.navPosition}
+        ariaLabel="Clock sections"
+      />
 
-          <div className="flex items-center gap-2">
-            <span className="md-title-small font-semibold tracking-tight">
-              Deax Clock
-            </span>
-            <span
-              aria-hidden="true"
-              style={{ color: 'var(--md-sys-color-outline)' }}
-            >
-              |
-            </span>
-            <a
-              href="https://github.com/JustDeax"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="md-label-medium inline-flex items-center gap-1 underline-offset-4 hover:underline"
-              style={{ color: 'var(--md-sys-color-primary)' }}
-            >
-              <span>JustDeax</span>
-              <ExternalLinkIcon size={12} />
-            </a>
-          </div>
-        </div>
-
-        {/* Top-Right Shell Action Buttons: Statistics, Export / Import, Settings */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <div className="hidden md:flex items-center gap-2">
-            <Button
-              variant={activePanel === 'statistics' ? 'filled' : 'tonal'}
-              size="sm"
-              leadingIcon={<StatsIcon size={18} />}
-              onClick={() => {
-                controller.togglePanel('statistics');
+      {/* Main Workspace (Top Bar + Independent Scrollable Stage) */}
+      <div className="md-workspace">
+        <header className="md-top-bar">
+          <div className="md-view-title">
+            <span className="truncate">{TAB_TITLES[activeTab]}</span>
+            <GlobalStatusChip
+              container={container}
+              activeTab={activeTab}
+              onSelectTab={(tab) => {
+                controller.setActiveTab(tab);
               }}
-            >
-              Statistics
-            </Button>
-
-            <Button
-              variant={activePanel === 'backup' ? 'filled' : 'tonal'}
-              size="sm"
-              leadingIcon={<TransferIcon size={18} />}
-              onClick={() => {
-                controller.togglePanel('backup');
-              }}
-            >
-              Export / Import
-            </Button>
-
-            <Button
-              variant={activePanel === 'settings' ? 'filled' : 'tonal'}
-              size="sm"
-              leadingIcon={<SettingsIcon size={18} />}
-              onClick={() => {
-                controller.togglePanel('settings');
-              }}
-            >
-              Settings
-            </Button>
+            />
           </div>
 
-          <div className="flex md:hidden items-center gap-1.5">
+          {/* Clean 44x44 Circular Icon Controls */}
+          <div className="flex items-center gap-2 shrink-0">
+            <IconButton
+              icon={
+                resolvedTheme === 'dark' ? (
+                  <SunIcon size={20} />
+                ) : (
+                  <MoonIcon size={20} />
+                )
+              }
+              label={
+                resolvedTheme === 'dark'
+                  ? 'Switch to light theme'
+                  : 'Switch to dark theme'
+              }
+              variant="standard"
+              size="md"
+              onClick={() => {
+                controller.setThemeMode(
+                  resolvedTheme === 'dark' ? 'light' : 'dark',
+                );
+              }}
+            />
+
             <IconButton
               icon={<StatsIcon size={20} />}
               label="Statistics"
-              variant="tonal"
+              variant="standard"
               size="md"
               selected={activePanel === 'statistics'}
               onClick={() => {
                 controller.togglePanel('statistics');
               }}
             />
+
             <IconButton
               icon={<TransferIcon size={20} />}
               label="Export / Import"
-              variant="tonal"
+              variant="standard"
               size="md"
               selected={activePanel === 'backup'}
               onClick={() => {
                 controller.togglePanel('backup');
               }}
             />
+
             <IconButton
               icon={<SettingsIcon size={20} />}
               label="Settings"
@@ -276,26 +319,14 @@ export function AppShell({ container }: AppShellProps) {
               }}
             />
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Responsive Workspace */}
-      <main
-        className={`mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 ${MAIN_PADDING_BY_DOCK[settings.navPosition]}`}
-      >
-        {renderActiveTab(activeTab, container)}
-      </main>
-
-      {/* Adaptive Floating Material Design 3 Navigation Panel */}
-      <FloatingNavigation
-        items={navItems}
-        activeId={activeTab}
-        onSelect={(tab) => {
-          controller.setActiveTab(tab);
-        }}
-        position={settings.navPosition}
-        ariaLabel="Clock sections"
-      />
+        <main className="md-stage">
+          <div className="md-stage__inner">
+            {renderActiveTab(activeTab, container)}
+          </div>
+        </main>
+      </div>
 
       {/* Shell Modal Windows */}
       <SettingsWindow

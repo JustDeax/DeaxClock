@@ -15,9 +15,9 @@ export interface ModalWindowProps {
 }
 
 const SIZE_CLASSES: Readonly<Record<ModalWindowSize, string>> = {
-  sm: 'max-w-md',
-  md: 'max-w-xl',
-  lg: 'max-w-2xl',
+  sm: 'max-w-[460px]',
+  md: 'max-w-[540px]',
+  lg: 'max-w-[680px]',
 };
 
 export function ModalWindow({
@@ -36,9 +36,6 @@ export function ModalWindow({
       return;
     }
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -48,7 +45,6 @@ export function ModalWindow({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, onClose]);
@@ -59,7 +55,7 @@ export function ModalWindow({
 
   return (
     <div
-      className="md-window-scrim md-animate-scrim fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6"
+      className="md-window-scrim md-animate-scrim fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-5"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -71,12 +67,9 @@ export function ModalWindow({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`md-window-surface md-animate-window flex max-h-[88vh] w-full flex-col overflow-hidden ${SIZE_CLASSES[size]}`}
+        className={`md-window-surface md-animate-window flex max-h-[90dvh] w-full flex-col overflow-hidden ${SIZE_CLASSES[size]}`}
       >
-        <header
-          className="flex items-start justify-between gap-4 px-6 pt-6 pb-4"
-          style={{ borderBottom: '1px solid var(--md-sys-color-outline-variant)' }}
-        >
+        <header className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
           <div className="min-w-0">
             <h2
               id={titleId}
@@ -97,19 +90,16 @@ export function ModalWindow({
           <IconButton
             icon={<CloseIcon size={20} />}
             label={`Close ${title}`}
-            variant="tonal"
+            variant="standard"
             size="md"
             onClick={onClose}
           />
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6">{children}</div>
 
         {footer !== undefined && (
-          <footer
-            className="flex items-center justify-end gap-3 px-6 py-4"
-            style={{ borderTop: '1px solid var(--md-sys-color-outline-variant)' }}
-          >
+          <footer className="md-window-footer flex items-center justify-end gap-2.5 px-6 py-4">
             {footer}
           </footer>
         )}

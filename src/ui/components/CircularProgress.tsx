@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 
-export type CircularProgressTone = 'primary' | 'tertiary' | 'error';
+export type CircularProgressTone = 'primary' | 'tertiary' | 'secondary' | 'error';
 
 export interface CircularProgressProps {
   /** Normalized progress value between 0 and 1 */
   readonly progress: number;
+  /** Optional max width in px; defaults to stage-scale min(82vw, 420px) */
   readonly size?: number;
   readonly strokeWidth?: number;
   readonly tone?: CircularProgressTone;
@@ -15,12 +16,13 @@ export interface CircularProgressProps {
 const TONE_STROKES: Readonly<Record<CircularProgressTone, string>> = {
   primary: 'var(--md-sys-color-primary)',
   tertiary: 'var(--md-sys-color-tertiary)',
+  secondary: 'var(--md-sys-color-secondary)',
   error: 'var(--md-sys-color-error)',
 };
 
 export function CircularProgress({
   progress,
-  size = 240,
+  size,
   strokeWidth = 10,
   tone = 'primary',
   ariaLabel = 'Progress',
@@ -30,9 +32,9 @@ export function CircularProgress({
     0,
     Math.min(1, Number.isFinite(progress) ? progress : 0),
   );
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - clamped);
+  const dashOffset = 100 * (1 - clamped);
+  const resolvedWidth =
+    size !== undefined ? `min(82vw, ${size}px)` : 'min(82vw, 420px)';
 
   return (
     <div
@@ -41,43 +43,36 @@ export function CircularProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(clamped * 100)}
-      className="relative inline-flex max-w-full items-center justify-center"
-      style={{ width: size, height: size }}
+      className="md-ring-shell"
+      style={{ width: resolvedWidth }}
     >
       <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="h-full w-full -rotate-90"
+        viewBox="0 0 220 220"
+        className="md-ring-svg"
         aria-hidden="true"
       >
         <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke="var(--md-sys-color-surface-container-highest)"
+          cx="110"
+          cy="110"
+          r="100"
+          className="md-ring-track"
           strokeWidth={strokeWidth}
         />
         <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
+          cx="110"
+          cy="110"
+          r="100"
+          pathLength={100}
+          className="md-ring-progress"
           stroke={TONE_STROKES[tone]}
           strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
+          strokeDasharray={100}
           strokeDashoffset={dashOffset}
-          style={{
-            transition:
-              'stroke-dashoffset var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized), stroke var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-standard)',
-          }}
         />
       </svg>
 
       {children !== undefined && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+        <div className="relative z-10 flex w-[82%] flex-col items-center justify-center gap-1.5 text-center">
           {children}
         </div>
       )}

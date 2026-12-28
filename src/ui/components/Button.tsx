@@ -1,11 +1,21 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-export type ButtonVariant = 'filled' | 'tonal' | 'elevated' | 'outlined' | 'text';
-export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
+export type ButtonVariant =
+  | 'filled'
+  | 'tonal'
+  | 'surface'
+  | 'elevated'
+  | 'outlined'
+  | 'text'
+  | 'hero';
+
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl' | 'circle';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
+  readonly active?: boolean;
+  readonly running?: boolean;
   readonly leadingIcon?: ReactNode;
   readonly trailingIcon?: ReactNode;
   readonly fullWidth?: boolean;
@@ -14,6 +24,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({
   variant = 'filled',
   size = 'md',
+  active = false,
+  running = false,
   leadingIcon,
   trailingIcon,
   fullWidth = false,
@@ -22,11 +34,11 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const isMorphRunning = active || running;
   const classes = [
     'md-btn',
-    'md-state-layer',
     `md-btn--${variant}`,
-    `md-btn--${size}`,
+    variant === 'hero' && size === 'md' ? '' : `md-btn--${size}`,
     fullWidth ? 'w-full' : '',
     className,
   ]
@@ -34,11 +46,16 @@ export function Button({
     .join(' ');
 
   return (
-    <button type={type} className={classes} {...rest}>
+    <button
+      type={type}
+      data-running={isMorphRunning ? 'true' : 'false'}
+      className={classes}
+      {...rest}
+    >
       {leadingIcon !== undefined && (
         <span className="inline-flex shrink-0 items-center">{leadingIcon}</span>
       )}
-      <span>{children}</span>
+      {children !== undefined && <span>{children}</span>}
       {trailingIcon !== undefined && (
         <span className="inline-flex shrink-0 items-center">{trailingIcon}</span>
       )}

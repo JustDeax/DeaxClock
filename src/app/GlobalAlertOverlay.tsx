@@ -6,10 +6,7 @@ import {
 import {
   AlarmIcon,
   Button,
-  Chip,
-  CloseIcon,
   HourglassIcon,
-  IconButton,
   PlayIcon,
   PomodoroIcon,
   SnoozeIcon,
@@ -69,200 +66,147 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
     return null;
   }
 
-  // Alarm gets a prominent centered M3 alert dialog across any open tab
+  // Fullscreen Expressive Ringing Overlay for Alarm
   if (activeAlert.kind === 'alarm') {
     return (
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="global-alarm-title"
-        className="md-window-scrim md-animate-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="md-ring-overlay"
       >
-        <div className="md-alert-banner md-animate-window flex w-full max-w-md flex-col items-center gap-6 p-7 text-center">
-          <div
-            className="md-animate-ring-pulse flex h-20 w-20 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: 'var(--md-sys-color-primary-container)',
-              color: 'var(--md-sys-color-on-primary-container)',
+        <div className="md-ring-pulse-badge">
+          <AlarmIcon size={52} />
+        </div>
+
+        <div
+          id="global-alarm-title"
+          className="md-ring-overlay-time md-tabular-nums"
+        >
+          {activeAlert.timeLabel}
+        </div>
+
+        <div className="md-ring-overlay-label">
+          {activeAlert.label.length > 0
+            ? activeAlert.label
+            : activeAlert.count > 1
+              ? `${activeAlert.count} Alarms Ringing`
+              : 'Alarm'}
+        </div>
+
+        {audioAutoplayBlocked && (
+          <Button
+            variant="surface"
+            size="md"
+            leadingIcon={<VolumeIcon size={18} />}
+            onClick={() => {
+              void alertService.retryBlockedAlertSound();
             }}
           >
-            <AlarmIcon size={38} />
-          </div>
+            Sound blocked by browser · Tap to play
+          </Button>
+        )}
 
-          <div className="flex flex-col items-center gap-1.5">
-            <Chip variant="primary">
-              {activeAlert.count > 1
-                ? `${activeAlert.count} Alarms Ringing`
-                : 'Alarm Ringing'}
-            </Chip>
-            <h2
-              id="global-alarm-title"
-              className="md-display-medium md-tabular-nums m-0 mt-1"
-            >
-              {activeAlert.timeLabel}
-            </h2>
-            {activeAlert.label.length > 0 && (
-              <p
-                className="md-title-medium m-0"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-              >
-                {activeAlert.label}
-              </p>
-            )}
-          </div>
-
-          {audioAutoplayBlocked && (
-            <Button
-              variant="tonal"
-              size="sm"
-              leadingIcon={<VolumeIcon size={16} />}
-              onClick={() => {
-                void alertService.retryBlockedAlertSound();
-              }}
-            >
-              Sound blocked by browser · Tap to play
-            </Button>
-          )}
-
-          <div className="flex w-full flex-col gap-3 sm:flex-row">
-            <Button
-              variant="tonal"
-              size="lg"
-              leadingIcon={<SnoozeIcon size={18} />}
-              onClick={() => {
-                alarm.snoozeRinging(10);
-              }}
-              className="flex-1"
-            >
-              Snooze 10m
-            </Button>
-            <Button
-              variant="filled"
-              size="lg"
-              onClick={() => {
-                alarm.dismissRinging();
-              }}
-              className="flex-1"
-            >
-              Stop Alarm
-            </Button>
-          </div>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3.5">
+          <Button
+            variant="tonal"
+            size="xl"
+            leadingIcon={<SnoozeIcon size={20} />}
+            onClick={() => {
+              alarm.snoozeRinging(10);
+            }}
+          >
+            Snooze (10 min)
+          </Button>
+          <Button
+            variant="filled"
+            size="xl"
+            onClick={() => {
+              alarm.dismissRinging();
+            }}
+          >
+            Dismiss
+          </Button>
         </div>
       </div>
     );
   }
 
-  // Pomodoro & Timer get a crisp high-visibility floating M3 banner at top center across all tabs
+  // Fullscreen Expressive Alert Overlay for Pomodoro & Timer completion
+  const isPomodoro = activeAlert.kind === 'pomodoro';
+
   return (
     <div
-      role="status"
-      aria-live="assertive"
-      className="fixed top-4 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="global-alert-title"
+      className="md-ring-overlay"
     >
-      <div className="md-alert-banner md-animate-window flex flex-col gap-4 p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <span
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-              style={{
-                backgroundColor:
-                  activeAlert.kind === 'pomodoro'
-                    ? 'var(--md-sys-color-tertiary-container)'
-                    : 'var(--md-sys-color-primary-container)',
-                color:
-                  activeAlert.kind === 'pomodoro'
-                    ? 'var(--md-sys-color-on-tertiary-container)'
-                    : 'var(--md-sys-color-on-primary-container)',
-              }}
-            >
-              {activeAlert.kind === 'pomodoro' ? (
-                <PomodoroIcon size={22} />
-              ) : (
-                <HourglassIcon size={22} />
-              )}
-            </span>
+      <div
+        className={`md-ring-pulse-badge ${isPomodoro ? 'md-ring-pulse-badge--tertiary' : ''}`}
+      >
+        {isPomodoro ? <PomodoroIcon size={52} /> : <HourglassIcon size={52} />}
+      </div>
 
-            <div className="min-w-0">
-              {activeAlert.kind === 'pomodoro' ? (
-                <>
-                  <h2 className="md-title-medium m-0">
-                    Pomodoro: {phaseName(activeAlert.completedPhase)} complete
-                  </h2>
-                  <p
-                    className="md-body-medium m-0 mt-0.5"
-                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                  >
-                    Session saved to statistics. Up next:{' '}
-                    <strong>{phaseName(activeAlert.nextPhase)}</strong>.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <h2 className="md-title-medium m-0">
-                    {activeAlert.label !== null && activeAlert.label.length > 0
-                      ? `Timer finished: ${activeAlert.label}`
-                      : 'Timer finished'}
-                  </h2>
-                  <p
-                    className="md-body-medium m-0 mt-0.5"
-                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                  >
-                    Completed {formatDurationHms(activeAlert.durationMs)} countdown.
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
+      <div
+        id="global-alert-title"
+        className="md-ring-overlay-time md-tabular-nums"
+      >
+        {isPomodoro ? '00:00' : formatDurationHms(activeAlert.durationMs)}
+      </div>
 
-          <IconButton
-            icon={<CloseIcon size={18} />}
-            label="Dismiss notification"
-            variant="standard"
-            size="sm"
-            onClick={() => {
-              alertService.dismissAlert();
-            }}
-          />
-        </div>
+      <div className="md-ring-overlay-label max-w-xl">
+        {isPomodoro ? (
+          <>
+            {phaseName(activeAlert.completedPhase)} complete · Up next:{' '}
+            <strong style={{ color: 'var(--md-sys-color-on-surface)' }}>
+              {phaseName(activeAlert.nextPhase)}
+            </strong>
+          </>
+        ) : activeAlert.label !== null && activeAlert.label.length > 0 ? (
+          `Timer finished · ${activeAlert.label}`
+        ) : (
+          'Timer finished'
+        )}
+      </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {audioAutoplayBlocked && (
-            <Button
-              variant="text"
-              size="sm"
-              leadingIcon={<VolumeIcon size={16} />}
-              onClick={() => {
-                void alertService.retryBlockedAlertSound();
-              }}
-            >
-              Play sound
-            </Button>
-          )}
+      {audioAutoplayBlocked && (
+        <Button
+          variant="surface"
+          size="md"
+          leadingIcon={<VolumeIcon size={18} />}
+          onClick={() => {
+            void alertService.retryBlockedAlertSound();
+          }}
+        >
+          Sound blocked by browser · Tap to play
+        </Button>
+      )}
 
-          {activeAlert.kind === 'pomodoro' && (
-            <Button
-              variant="filled"
-              size="sm"
-              leadingIcon={<PlayIcon size={15} />}
-              onClick={() => {
-                alertService.dismissAlert();
-                pomodoro.start();
-              }}
-            >
-              Start {phaseName(activeAlert.nextPhase)}
-            </Button>
-          )}
-
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-3.5">
+        {isPomodoro && (
           <Button
-            variant="tonal"
-            size="sm"
+            variant="filled"
+            size="xl"
+            leadingIcon={<PlayIcon size={20} />}
             onClick={() => {
               alertService.dismissAlert();
+              pomodoro.start();
             }}
           >
-            Stop / Dismiss
+            Start {phaseName(activeAlert.nextPhase)}
           </Button>
-        </div>
+        )}
+
+        <Button
+          variant={isPomodoro ? 'tonal' : 'filled'}
+          size="xl"
+          onClick={() => {
+            alertService.dismissAlert();
+          }}
+        >
+          Dismiss
+        </Button>
       </div>
     </div>
   );
