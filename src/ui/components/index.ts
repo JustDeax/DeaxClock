@@ -30,6 +30,7 @@ export {
   SettingsIcon,
   SkipNextIcon,
   SlidersIcon,
+  SmartphoneIcon,
   SnoozeIcon,
   StatsIcon,
   StopwatchIcon,

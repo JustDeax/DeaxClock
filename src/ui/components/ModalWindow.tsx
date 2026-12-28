@@ -1,4 +1,5 @@
 import { useEffect, useId, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { IconButton } from './IconButton';
 import { CloseIcon } from './Icons';
 
@@ -53,7 +54,7 @@ export function ModalWindow({
     return null;
   }
 
-  return (
+  const content = (
     <div
       className="md-window-scrim md-animate-scrim fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-5"
       role="presentation"
@@ -106,4 +107,10 @@ export function ModalWindow({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(content, document.body);
+  }
+
+  return content;
 }

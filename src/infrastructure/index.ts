@@ -23,3 +23,4 @@ export {
   extractVibrantHexFromRgba,
 } from './theme/ImageColorExtractor';
 export { BrowserFileTransferAdapter } from './storage/BrowserFileTransferAdapter';
+export { BrowserInstallPromptAdapter } from './pwa/BrowserInstallPromptAdapter';

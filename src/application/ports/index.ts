@@ -21,3 +21,9 @@ export type {
   FileTransferPort,
   ImageColorExtractorPort,
 } from './client-io';
+export type {
+  InstallPlatform,
+  InstallPromptOutcome,
+  InstallPromptPort,
+  InstallPromptState,
+} from './install-prompt';

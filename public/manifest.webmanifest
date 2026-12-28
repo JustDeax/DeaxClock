@@ -1,0 +1,25 @@
+{
+  "name": "Deax Clock",
+  "short_name": "Deax Clock",
+  "description": "100% client-side Material Design 3 clock suite with World Clock, Timer, Pomodoro, Stopwatch, and Alarms.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111319",
+  "theme_color": "#43599B",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

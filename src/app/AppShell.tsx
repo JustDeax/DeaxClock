@@ -328,9 +328,12 @@ export function AppShell({ container }: AppShellProps) {
           <div className="md-view-title">
             <div
               ref={brandRef}
-              className="flex min-w-0 items-baseline gap-2"
+              className="flex min-w-0 items-center gap-1.5"
             >
               <span className="truncate">{TAB_TITLES[activeTab]}</span>
+              <span aria-hidden="true" className="shrink-0">
+                •
+              </span>
               <a
                 href="https://github.com/JustDeax"
                 target="_blank"
@@ -418,6 +421,7 @@ export function AppShell({ container }: AppShellProps) {
         imageColorExtractor={container.imageColorExtractor}
         backupService={container.backupService}
         fileTransfer={container.fileTransfer}
+        installPrompt={container.installPrompt}
       />
 
       <StatisticsWindow

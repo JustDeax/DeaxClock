@@ -8,12 +8,15 @@ import {
   type DockPosition,
   type FileTransferPort,
   type ImageColorExtractorPort,
+  type InstallPlatform,
+  type InstallPromptPort,
   type SoundPresetId,
   type ThemeMode,
 } from '../../application';
 import {
   BellIcon,
   Button,
+  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ExternalLinkIcon,
@@ -23,6 +26,7 @@ import {
   MoonIcon,
   PaletteIcon,
   SegmentedButton,
+  SmartphoneIcon,
   SunIcon,
   Switch,
   TransferIcon,
@@ -47,6 +51,7 @@ export interface SettingsWindowProps {
   readonly imageColorExtractor: ImageColorExtractorPort;
   readonly backupService: BackupService;
   readonly fileTransfer: FileTransferPort;
+  readonly installPrompt: InstallPromptPort;
 }
 
 const THEME_OPTIONS: readonly {
@@ -79,40 +84,6 @@ const SOUND_LABELS: Readonly<Record<SoundPresetId, string>> = {
 
 const QUICK_PALETTES = PALETTE_DESCRIPTORS.slice(0, 6);
 
-const ABOUT_CAPABILITIES: readonly {
-  readonly title: string;
-  readonly detail: string;
-}[] = [
-  {
-    title: 'World Clock',
-    detail: 'Live local hero display with customizable global time zones',
-  },
-  {
-    title: 'Countdown Timer',
-    detail: 'Tactile barrel picker, saved timer presets, and progress ring',
-  },
-  {
-    title: 'Pomodoro',
-    detail: 'Configurable focus, short break, and long break work cycles',
-  },
-  {
-    title: 'Stopwatch',
-    detail: 'Centisecond precision with live split and total lap tracking',
-  },
-  {
-    title: 'Alarms',
-    detail: 'Persistent one-time & daily alarms with Web Audio tones and notifications',
-  },
-  {
-    title: 'Analytics & Backup',
-    detail: 'Private IndexedDB focus statistics and schema-validated JSON Export / Import',
-  },
-  {
-    title: 'Material Design 3',
-    detail: 'Light/Dark themes, 12 palettes, custom HEX accents, and image color extraction',
-  },
-];
-
 function formatPermissionStatus(
   permission: 'default' | 'granted' | 'denied' | 'unsupported',
 ): string {
@@ -128,6 +99,17 @@ function formatPermissionStatus(
   }
 }
 
+function getManualInstallInstruction(platform: InstallPlatform): string {
+  switch (platform) {
+    case 'ios':
+      return 'Tap Share → Add to Home Screen';
+    case 'android':
+      return 'Open browser menu (⋮) → Add to Home Screen / Install app';
+    case 'other':
+      return 'Open browser menu → Add to Home Screen / Install app';
+  }
+}
+
 export function SettingsWindow({
   open,
   onClose,
@@ -137,14 +119,20 @@ export function SettingsWindow({
   imageColorExtractor,
   backupService,
   fileTransfer,
+  installPrompt,
 }: SettingsWindowProps) {
   const alertState = useSyncExternalStore(
     alertService.subscribe,
     alertService.getSnapshot,
   );
+  const installState = useSyncExternalStore(
+    installPrompt.subscribe,
+    installPrompt.getSnapshot,
+  );
   const [colorWindowOpen, setColorWindowOpen] = useState(false);
   const [startPageWindowOpen, setStartPageWindowOpen] = useState(false);
   const [backupWindowOpen, setBackupWindowOpen] = useState(false);
+  const [showInstallHint, setShowInstallHint] = useState(false);
 
   const { settings } = state;
   const activePalette = PALETTE_DESCRIPTORS.find(
@@ -159,7 +147,24 @@ export function SettingsWindow({
     setColorWindowOpen(false);
     setStartPageWindowOpen(false);
     setBackupWindowOpen(false);
+    setShowInstallHint(false);
     onClose();
+  };
+
+  const handleInstallClick = async (): Promise<void> => {
+    if (installState.isStandalone) {
+      return;
+    }
+    if (installState.canPromptNatively) {
+      const outcome = await installPrompt.promptInstall();
+      if (outcome === 'manual') {
+        setShowInstallHint(true);
+      } else {
+        setShowInstallHint(false);
+      }
+      return;
+    }
+    setShowInstallHint((prev) => !prev);
   };
 
   const anySubWindowOpen =
@@ -191,41 +196,25 @@ export function SettingsWindow({
         }
       >
         <div className="flex flex-col gap-6">
-          {/* Section 1 (Top): About Deax Clock */}
+          {/* Section 1 (Top): Compact Text About */}
           <section className="md-settings-section" aria-label="About Deax Clock">
             <h3 className="md-settings-section-title">About</h3>
 
             <div className="md-setting-row md-setting-row--stack">
-              <div className="md-setting-info">
+              <div className="md-setting-info gap-1.5">
                 <span className="md-setting-name">Deax Clock</span>
-                <span className="md-setting-desc">
-                  100% client-side static Material Design 3 clock suite. Runs
-                  entirely locally in your browser with zero backend and zero
-                  external servers.
-                </span>
+                <p className="md-setting-desc m-0 leading-relaxed">
+                  A 100% client-side Material Design 3 clock suite built to run
+                  entirely in your browser with zero backend. Includes World
+                  Clock, Countdown Timer with saved presets, customizable
+                  Pomodoro cycles, a precision Stopwatch with laps, and
+                  persistent Alarms with synthesized Web Audio alerts. Focus
+                  analytics stay privately in IndexedDB alongside JSON
+                  Export/Import backup and full theme customization.
+                </p>
               </div>
 
-              <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
-                {ABOUT_CAPABILITIES.map((cap) => (
-                  <li
-                    key={cap.title}
-                    className="flex flex-col gap-0.5 rounded-[14px] px-3 py-2"
-                    style={{
-                      backgroundColor: 'var(--md-sys-color-surface-container)',
-                    }}
-                  >
-                    <span className="text-xs font-bold">{cap.title}</span>
-                    <span
-                      className="text-xs leading-snug"
-                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                    >
-                      {cap.detail}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="flex items-center justify-between pt-1 text-sm">
+              <div className="flex items-center justify-between pt-0.5 text-sm">
                 <span
                   style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
                 >
@@ -302,7 +291,7 @@ export function SettingsWindow({
               })}
             </div>
 
-            {/* Color Scheme Sub-Window (All 12 palettes + Custom HEX + Image Extraction) */}
+            {/* Color Scheme Sub-Window */}
             <button
               type="button"
               onClick={() => {
@@ -411,6 +400,90 @@ export function SettingsWindow({
                 description="Spring transitions and morphing controls"
               />
             </div>
+
+            {/* Mobile-Only PWA Install Row: Add to Home Screen */}
+            {installState.isMobile && (
+              <div className="flex flex-col gap-2">
+                {installState.isStandalone ? (
+                  <div className="md-setting-row opacity-75">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor:
+                            'var(--md-sys-color-primary-container)',
+                          color: 'var(--md-sys-color-on-primary-container)',
+                        }}
+                      >
+                        <SmartphoneIcon size={20} />
+                      </span>
+                      <div className="md-setting-info">
+                        <span className="md-setting-name">
+                          Add to Home Screen
+                        </span>
+                        <span className="md-setting-desc">
+                          Already added to home screen
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className="inline-flex shrink-0"
+                      style={{ color: 'var(--md-sys-color-primary)' }}
+                    >
+                      <CheckIcon size={18} />
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleInstallClick();
+                    }}
+                    className="md-setting-row md-setting-row--interactive"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor:
+                            'var(--md-sys-color-primary-container)',
+                          color: 'var(--md-sys-color-on-primary-container)',
+                        }}
+                      >
+                        <SmartphoneIcon size={20} />
+                      </span>
+                      <div className="md-setting-info">
+                        <span className="md-setting-name">
+                          Add to Home Screen
+                        </span>
+                        <span className="md-setting-desc">
+                          {installState.canPromptNatively
+                            ? 'Install Deax Clock as a standalone app'
+                            : 'Launch Deax Clock directly from your home screen'}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className="inline-flex shrink-0"
+                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      <ChevronRightIcon size={20} />
+                    </span>
+                  </button>
+                )}
+
+                {showInstallHint && !installState.isStandalone && (
+                  <div role="status" className="md-status-banner">
+                    <span className="md-title-small">
+                      How to add to Home Screen
+                    </span>
+                    <span className="md-body-small">
+                      {getManualInstallInstruction(installState.platform)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* Section 4: Sound & Alerts */}

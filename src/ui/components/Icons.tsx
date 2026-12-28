@@ -377,3 +377,12 @@ export function GripIcon({ size = 18, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function SmartphoneIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)}>
+      <rect x="6" y="2" width="12" height="20" rx="2.5" />
+      <path d="M12 18h.01" />
+    </svg>
+  );
+}

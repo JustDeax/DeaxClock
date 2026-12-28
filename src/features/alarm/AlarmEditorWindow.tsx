@@ -5,7 +5,6 @@ import {
   Button,
   ModalWindow,
   SegmentedButton,
-  Switch,
 } from '../../ui';
 
 export interface AlarmEditorWindowProps {
@@ -22,12 +21,13 @@ export interface AlarmEditorWindowProps {
   }) => void;
 }
 
-const REPEAT_OPTIONS: readonly {
-  readonly value: 'once' | 'always';
+const STATUS_OPTIONS: readonly {
+  readonly value: AlarmStatus;
   readonly label: string;
 }[] = [
-  { value: 'once', label: 'One time' },
-  { value: 'always', label: 'Always (Daily)' },
+  { value: 'off', label: 'Off' },
+  { value: 'once', label: 'Once' },
+  { value: 'always', label: 'Always' },
 ];
 
 function generateAlarmId(): string {
@@ -49,8 +49,7 @@ export function AlarmEditorWindow({
   const [hours, setHours] = useState(7);
   const [minutes, setMinutes] = useState(30);
   const [label, setLabel] = useState('');
-  const [enabled, setEnabled] = useState(true);
-  const [repeatMode, setRepeatMode] = useState<'once' | 'always'>('once');
+  const [status, setStatus] = useState<AlarmStatus>('once');
 
   useEffect(() => {
     if (!open) {
@@ -60,25 +59,22 @@ export function AlarmEditorWindow({
       setHours(editingAlarm.hours);
       setMinutes(editingAlarm.minutes);
       setLabel(editingAlarm.label);
-      setEnabled(editingAlarm.status !== 'off');
-      setRepeatMode(editingAlarm.status === 'always' ? 'always' : 'once');
+      setStatus(editingAlarm.status);
     } else {
       setHours(7);
       setMinutes(30);
       setLabel('');
-      setEnabled(true);
-      setRepeatMode('once');
+      setStatus('once');
     }
   }, [open, editingAlarm]);
 
   const handleApply = (): void => {
-    const resolvedStatus: AlarmStatus = enabled ? repeatMode : 'off';
     onApply({
       id: editingAlarm?.id ?? generateAlarmId(),
       hours,
       minutes,
       label: label.trim(),
-      status: resolvedStatus,
+      status,
       isEdit: editingAlarm !== null,
     });
     onClose();
@@ -89,7 +85,7 @@ export function AlarmEditorWindow({
       open={open}
       onClose={onClose}
       title={editingAlarm !== null ? 'Edit Alarm' : 'Add Alarm'}
-      subtitle="Set time and recurrence schedule"
+      subtitle="Set time and recurrence mode"
       size="sm"
       footer={
         <>
@@ -128,26 +124,17 @@ export function AlarmEditorWindow({
           />
         </div>
 
-        {/* Enable Alarm Switch */}
-        <Switch
-          checked={enabled}
-          onCheckedChange={setEnabled}
-          label="Enable alarm"
-          description="Activate this alarm immediately after applying."
-        />
-
-        {enabled && (
-          <div className="flex flex-col gap-2">
-            <span className="md-title-small">Repeat schedule</span>
-            <SegmentedButton
-              ariaLabel="Alarm repeat schedule"
-              options={REPEAT_OPTIONS}
-              value={repeatMode}
-              onChange={setRepeatMode}
-              fullWidth
-            />
-          </div>
-        )}
+        {/* Unified Alarm Status Mode (Off | Once | Always) */}
+        <div className="flex flex-col gap-2">
+          <span className="md-title-small">Repeat</span>
+          <SegmentedButton
+            ariaLabel="Alarm mode"
+            options={STATUS_OPTIONS}
+            value={status}
+            onChange={setStatus}
+            fullWidth
+          />
+        </div>
 
         {/* Optional Label */}
         <div className="flex flex-col gap-2">

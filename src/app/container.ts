@@ -16,6 +16,7 @@ import {
   type BackupService,
   type FileTransferPort,
   type ImageColorExtractorPort,
+  type InstallPromptPort,
   type NavigationLocationPort,
   type NotificationPort,
   type PomodoroController,
@@ -30,6 +31,7 @@ import {
 } from '../application';
 import {
   BrowserFileTransferAdapter,
+  BrowserInstallPromptAdapter,
   BrowserNotificationAdapter,
   BrowserSchedulerAdapter,
   DomThemeApplier,
@@ -52,6 +54,7 @@ export interface AppContainer {
   readonly themeSurface: ThemeSurfacePort;
   readonly imageColorExtractor: ImageColorExtractorPort;
   readonly fileTransfer: FileTransferPort;
+  readonly installPrompt: InstallPromptPort;
   readonly alertService: AlertService;
   readonly appShell: AppShellController;
   readonly worldClock: WorldClockController;
@@ -77,6 +80,7 @@ export function createAppContainer(): AppContainer {
   const themeSurface = new DomThemeApplier();
   const imageColorExtractor = new ImageColorExtractor();
   const fileTransfer = new BrowserFileTransferAdapter();
+  const installPrompt = new BrowserInstallPromptAdapter();
 
   const appShell = createAppShellController({
     storage,
@@ -178,6 +182,7 @@ export function createAppContainer(): AppContainer {
     themeSurface,
     imageColorExtractor,
     fileTransfer,
+    installPrompt,
     alertService,
     appShell,
     worldClock,
@@ -189,6 +194,7 @@ export function createAppContainer(): AppContainer {
     backupService,
     dispose(): void {
       audio.stop();
+      installPrompt.dispose();
       worldClock.dispose();
       timer.dispose();
       pomodoro.dispose();
