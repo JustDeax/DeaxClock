@@ -37,7 +37,7 @@ function CityRow({ city, alreadyAdded, onSelect }: CityRowProps) {
       style={{
         backgroundColor: alreadyAdded
           ? 'var(--md-sys-color-surface-container-highest)'
-          : 'var(--md-sys-color-surface-container)',
+          : 'var(--md-sys-color-surface-container-low)',
         color: 'var(--md-sys-color-on-surface)',
       }}
     >

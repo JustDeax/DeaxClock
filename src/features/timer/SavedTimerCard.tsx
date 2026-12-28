@@ -2,7 +2,6 @@ import { useState, type KeyboardEvent } from 'react';
 import { formatDurationHms, type SavedTimer } from '../../application';
 import {
   Button,
-  Card,
   EditIcon,
   IconButton,
   PlayIcon,
@@ -52,14 +51,14 @@ export function SavedTimerCard({
   };
 
   return (
-    <Card
-      variant={isActive ? 'elevated' : 'filled'}
-      padding="md"
-      interactive
-      className="flex flex-col justify-between gap-5"
+    <article
+      className="md-city-card flex flex-col justify-between gap-4"
       style={
         isActive
-          ? { borderColor: 'var(--md-sys-color-primary)' }
+          ? {
+              backgroundColor: 'var(--md-sys-color-primary-container)',
+              color: 'var(--md-sys-color-on-primary-container)',
+            }
           : undefined
       }
     >
@@ -83,46 +82,46 @@ export function SavedTimerCard({
             type="button"
             onClick={beginEdit}
             title="Click to rename"
-            className="md-state-layer group inline-flex min-w-0 items-center gap-2 rounded-xl border-none bg-transparent px-1.5 py-1 text-left cursor-pointer"
-            style={{ color: 'var(--md-sys-color-on-surface)' }}
+            className="md-state-layer group inline-flex min-w-0 items-center gap-2 rounded-xl border-none bg-transparent px-1 py-0.5 text-left cursor-pointer"
+            style={{ color: 'inherit' }}
           >
-            <span className="md-title-large truncate">{timer.name}</span>
-            <span
-              className="inline-flex shrink-0 opacity-50 transition-opacity group-hover:opacity-100"
-              style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-            >
-              <EditIcon size={15} />
+            <span className="md-title-medium truncate">{timer.name}</span>
+            <span className="inline-flex shrink-0 opacity-45 transition-opacity group-hover:opacity-100">
+              <EditIcon size={14} />
             </span>
           </button>
         )}
+
+        <IconButton
+          icon={<TrashIcon size={17} />}
+          label={`Delete ${timer.name}`}
+          variant="standard"
+          size="sm"
+          onClick={() => {
+            onDelete(timer.id);
+          }}
+        />
       </div>
 
-      <div className="md-display-small md-tabular-nums">
-        {formatDurationHms(timer.durationMs)}
-      </div>
+      <div className="flex items-end justify-between gap-3">
+        <span
+          className="md-city-time md-tabular-nums"
+          style={{ color: 'inherit' }}
+        >
+          {formatDurationHms(timer.durationMs)}
+        </span>
 
-      <div className="flex items-center justify-between gap-2">
         <Button
           variant={isActive ? 'filled' : 'tonal'}
-          size="md"
-          leadingIcon={<PlayIcon size={16} />}
+          size="sm"
+          leadingIcon={<PlayIcon size={15} />}
           onClick={() => {
             onStart(timer.id);
           }}
         >
           Start
         </Button>
-
-        <IconButton
-          icon={<TrashIcon size={18} />}
-          label={`Delete ${timer.name}`}
-          variant="standard"
-          size="md"
-          onClick={() => {
-            onDelete(timer.id);
-          }}
-        />
       </div>
-    </Card>
+    </article>
   );
 }

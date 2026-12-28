@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   formatAlarmTime,
   type AlarmCountdown,
@@ -7,11 +6,9 @@ import {
 } from '../../application';
 import {
   Button,
-  Card,
   Chip,
   EditIcon,
   IconButton,
-  MoreVertIcon,
   SegmentedButton,
   SnoozeIcon,
   TrashIcon,
@@ -47,144 +44,56 @@ export function AlarmCard({
   onSnooze,
   onDismiss,
 }: AlarmCardProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent): void => {
-      const target = event.target;
-      if (
-        menuContainerRef.current !== null &&
-        target instanceof Node &&
-        !menuContainerRef.current.contains(target)
-      ) {
-        setMenuOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [menuOpen]);
-
   const timeText = formatAlarmTime(alarm.hours, alarm.minutes);
-  const isEnabled = alarm.status !== 'off';
+  const isDisabled = alarm.status === 'off' && !isRinging;
+
+  const cardClass = [
+    'md-alarm-card',
+    isRinging ? 'md-alarm-card--ringing' : '',
+    isDisabled ? 'md-alarm-card--disabled' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <Card
-      variant={isRinging || isEnabled ? 'elevated' : 'filled'}
-      padding="lg"
-      interactive
-      className="relative flex flex-col justify-between gap-5"
-      style={
-        isRinging
-          ? { borderColor: 'var(--md-sys-color-primary)', borderWidth: '2px' }
-          : undefined
-      }
-    >
-      {/* Header Row: Time + Next-in + Three Dots Menu */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <span
-              className="md-display-medium md-tabular-nums"
-              style={{
-                color: isEnabled || isRinging
-                  ? 'var(--md-sys-color-on-surface)'
-                  : 'var(--md-sys-color-on-surface-variant)',
-              }}
-            >
-              {timeText}
-            </span>
+    <article className={cardClass}>
+      {/* Time & Subtitle */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="md-alarm-time md-tabular-nums">{timeText}</span>
 
-            {isRinging ? (
-              <Chip variant="primary">Ringing</Chip>
-            ) : countdown !== null ? (
-              <Chip variant="primary">Next in {countdown.formatted}</Chip>
-            ) : (
-              <Chip>Off</Chip>
-            )}
-          </div>
-
-          {alarm.label.length > 0 && (
-            <p
-              className="md-body-medium m-0 mt-1.5 truncate"
-              style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-            >
-              {alarm.label}
-            </p>
+          {isRinging ? (
+            <Chip variant="tertiary">Ringing</Chip>
+          ) : countdown !== null ? (
+            <Chip variant="primary">In {countdown.formatted}</Chip>
+          ) : (
+            <Chip>Off</Chip>
           )}
         </div>
 
-        {/* Three Dots Menu (Edit, Delete) */}
-        <div ref={menuContainerRef} className="relative">
-          <IconButton
-            icon={<MoreVertIcon size={20} />}
-            label={`Alarm options for ${timeText}`}
-            variant="standard"
-            size="sm"
-            selected={menuOpen}
-            onClick={() => {
-              setMenuOpen((prev) => !prev);
-            }}
-          />
-
-          {menuOpen && (
-            <div
-              role="menu"
-              aria-label={`Actions for alarm ${timeText}`}
-              className="md-menu-surface absolute right-0 top-10 z-20 flex min-w-[9.5rem] flex-col gap-1 p-1.5"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onEdit(alarm);
-                }}
-                className="md-state-layer flex w-full items-center gap-2.5 rounded-xl border-none bg-transparent px-3 py-2.5 text-left md-label-large cursor-pointer"
-                style={{ color: 'var(--md-sys-color-on-surface)' }}
-              >
-                <EditIcon size={16} />
-                <span>Edit</span>
-              </button>
-
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onDelete(alarm.id);
-                }}
-                className="md-state-layer flex w-full items-center gap-2.5 rounded-xl border-none bg-transparent px-3 py-2.5 text-left md-label-large cursor-pointer"
-                style={{ color: 'var(--md-sys-color-error)' }}
-              >
-                <TrashIcon size={16} />
-                <span>Delete</span>
-              </button>
-            </div>
-          )}
-        </div>
+        <p
+          className="md-body-medium m-0 truncate"
+          style={{
+            color: isRinging
+              ? 'var(--md-sys-color-on-primary-container)'
+              : 'var(--md-sys-color-on-surface-variant)',
+          }}
+        >
+          {alarm.label.length > 0
+            ? alarm.label
+            : alarm.status === 'always'
+              ? 'Repeats daily'
+              : alarm.status === 'once'
+                ? 'One-time alarm'
+                : 'Disabled'}
+        </p>
       </div>
 
-      {/* Ringing Quick Actions or Status Segmented Switch */}
+      {/* Ringing Actions or Clean Status Switcher */}
       {isRinging ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
-            variant="tonal"
+            variant="surface"
             size="md"
             leadingIcon={<SnoozeIcon size={18} />}
             onClick={onSnooze}
@@ -212,6 +121,28 @@ export function AlarmCard({
           fullWidth
         />
       )}
-    </Card>
+
+      {/* Compact Bottom Edit / Delete Controls */}
+      <div className="flex items-center justify-end gap-1 pt-0.5">
+        <IconButton
+          icon={<EditIcon size={18} />}
+          label={`Edit alarm ${timeText}`}
+          variant="standard"
+          size="sm"
+          onClick={() => {
+            onEdit(alarm);
+          }}
+        />
+        <IconButton
+          icon={<TrashIcon size={18} />}
+          label={`Delete alarm ${timeText}`}
+          variant="standard"
+          size="sm"
+          onClick={() => {
+            onDelete(alarm.id);
+          }}
+        />
+      </div>
+    </article>
   );
 }

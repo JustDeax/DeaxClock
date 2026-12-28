@@ -75,7 +75,7 @@ export function AddSavedTimerWindow({
       size="sm"
       footer={
         <>
-          <Button variant="text" size="md" onClick={onClose}>
+          <Button variant="surface" size="md" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -107,7 +107,7 @@ export function AddSavedTimerWindow({
           />
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 sm:gap-2.5">
+        <div className="md-barrel-tray flex items-center justify-center gap-1.5 p-4 sm:gap-2.5">
           <Barrel
             value={hours}
             min={0}
@@ -117,7 +117,9 @@ export function AddSavedTimerWindow({
             label="Hours"
             onChange={setHours}
           />
-          <span className="md-headline-medium pb-6">:</span>
+          <span className="md-time-sep pb-5" aria-hidden="true">
+            :
+          </span>
           <Barrel
             value={minutes}
             min={0}
@@ -127,7 +129,9 @@ export function AddSavedTimerWindow({
             label="Minutes"
             onChange={setMinutes}
           />
-          <span className="md-headline-medium pb-6">:</span>
+          <span className="md-time-sep pb-5" aria-hidden="true">
+            :
+          </span>
           <Barrel
             value={seconds}
             min={0}

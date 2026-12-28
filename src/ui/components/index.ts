@@ -28,6 +28,7 @@ export {
   SearchIcon,
   SettingsIcon,
   SkipNextIcon,
+  SlidersIcon,
   SnoozeIcon,
   StatsIcon,
   StopwatchIcon,

@@ -93,7 +93,7 @@ export function AlarmEditorWindow({
       size="sm"
       footer={
         <>
-          <Button variant="text" size="md" onClick={onClose}>
+          <Button variant="surface" size="md" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="filled" size="md" onClick={handleApply}>
@@ -104,7 +104,7 @@ export function AlarmEditorWindow({
     >
       <div className="flex flex-col gap-6">
         {/* 2 Big Barrels: Hours (0-23) : Minutes (0-59) */}
-        <div className="flex items-center justify-center gap-3">
+        <div className="md-barrel-tray flex items-center justify-center gap-3 p-4">
           <Barrel
             value={hours}
             min={0}
@@ -114,7 +114,7 @@ export function AlarmEditorWindow({
             label="Hours"
             onChange={setHours}
           />
-          <span className="md-display-medium pb-7" aria-hidden="true">
+          <span className="md-time-sep pb-6" aria-hidden="true">
             :
           </span>
           <Barrel

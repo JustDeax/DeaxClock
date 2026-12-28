@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type {
   AlarmController,
   AlarmItem,
@@ -8,7 +8,6 @@ import {
   AlarmIcon,
   BellIcon,
   Button,
-  Card,
   PlusIcon,
   VolumeIcon,
 } from '../../ui';
@@ -40,6 +39,21 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
   const canRequestNotifications =
     alertState.notificationPermission === 'default';
 
+  const nextCountdownFormatted = useMemo(() => {
+    let soonestMs = Number.POSITIVE_INFINITY;
+    let formatted: string | null = null;
+    for (const entry of view.items) {
+      if (
+        entry.countdown !== null &&
+        entry.countdown.remainingMs < soonestMs
+      ) {
+        soonestMs = entry.countdown.remainingMs;
+        formatted = entry.countdown.formatted;
+      }
+    }
+    return formatted;
+  }, [view.items]);
+
   const openAddWindow = (): void => {
     setEditingAlarm(null);
     setEditorOpen(true);
@@ -52,40 +66,57 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
 
   return (
     <section
-      aria-labelledby="alarm-heading"
-      className="md-animate-page flex flex-col gap-6"
+      aria-label="Alarm"
+      className="md-animate-page flex flex-1 flex-col gap-6 pt-2"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 id="alarm-heading" className="md-headline-medium m-0">
-            Alarm
-          </h1>
-          <p
-            className="md-body-medium m-0"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+      {/* Clean Summary & Actions Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="md-meta-card">
+          <span
+            className="inline-flex items-center"
+            style={{ color: 'var(--md-sys-color-primary)' }}
           >
-            Alarms stay armed across all tabs with synthesized Web Audio chimes.
-          </p>
+            <AlarmIcon size={18} />
+          </span>
+          {view.ringingAlarm !== null ? (
+            <span>
+              <strong style={{ color: 'var(--md-sys-color-primary)' }}>
+                Alarm ringing now
+              </strong>
+            </span>
+          ) : nextCountdownFormatted !== null ? (
+            <span>
+              Next alarm in{' '}
+              <strong
+                className="md-tabular-nums"
+                style={{ color: 'var(--md-sys-color-primary)' }}
+              >
+                {nextCountdownFormatted}
+              </strong>
+            </span>
+          ) : (
+            <span>No active alarms</span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {canRequestNotifications && (
             <Button
-              variant="tonal"
+              variant="surface"
               size="md"
               leadingIcon={<BellIcon size={18} />}
               onClick={() => {
                 void alertService.requestNotificationPermission();
               }}
             >
-              Enable Notifications
+              Notifications
             </Button>
           )}
 
           <Button
             variant="filled"
-            size="xl"
-            leadingIcon={<PlusIcon size={22} />}
+            size="md"
+            leadingIcon={<PlusIcon size={20} />}
             onClick={openAddWindow}
           >
             Add Alarm
@@ -93,33 +124,27 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
         </div>
       </div>
 
-      {/* Browser Audio Autoplay Unlock Helper Banner */}
+      {/* Compact Borderless Audio Unlock Pill Banner (only when needed) */}
       {needsAudioUnlock && (
-        <Card
-          variant="outlined"
-          padding="sm"
-          className="flex flex-wrap items-center justify-between gap-3"
-          style={{ borderColor: 'var(--md-sys-color-primary)' }}
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-5 py-3.5"
+          style={{
+            backgroundColor: 'var(--md-sys-color-surface-container)',
+          }}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
               style={{
                 backgroundColor: 'var(--md-sys-color-primary-container)',
                 color: 'var(--md-sys-color-on-primary-container)',
               }}
             >
-              <VolumeIcon size={20} />
+              <VolumeIcon size={18} />
             </span>
-            <div className="min-w-0">
-              <div className="md-title-small">Browser audio is currently locked</div>
-              <div
-                className="md-body-small"
-                style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-              >
-                Click once to unlock Web Audio so alarms can play automatically on time.
-              </div>
-            </div>
+            <span className="md-body-medium">
+              Unlock browser audio so armed alarms chime automatically.
+            </span>
           </div>
 
           <Button
@@ -132,45 +157,33 @@ export function AlarmPage({ controller, alertService }: AlarmPageProps) {
           >
             Unlock Sound
           </Button>
-        </Card>
+        </div>
       )}
 
-      {/* Alarm Cards Grid */}
+      {/* Expressive Empty State or Seamless Alarm Cards Grid */}
       {view.items.length === 0 ? (
-        <Card
-          variant="filled"
-          padding="lg"
-          className="flex flex-col items-center gap-4 py-12 text-center"
-        >
-          <div
-            className="flex h-16 w-16 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: 'var(--md-sys-color-primary-container)',
-              color: 'var(--md-sys-color-on-primary-container)',
-            }}
+        <div className="md-empty-state my-auto">
+          <div className="md-empty-state-icon">
+            <AlarmIcon size={32} />
+          </div>
+          <h2
+            className="md-title-large m-0"
+            style={{ color: 'var(--md-sys-color-on-surface)' }}
           >
-            <AlarmIcon size={30} />
-          </div>
-          <div className="flex max-w-sm flex-col gap-1">
-            <h2 className="md-title-large m-0">No alarms yet</h2>
-            <p
-              className="md-body-medium m-0"
-              style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-            >
-              Add a one-time or recurring daily alarm using the button below.
-            </p>
-          </div>
+            No alarms yet
+          </h2>
           <Button
             variant="filled"
-            size="lg"
+            size="md"
             leadingIcon={<PlusIcon size={20} />}
             onClick={openAddWindow}
+            className="mt-2"
           >
             Add Alarm
           </Button>
-        </Card>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
           {view.items.map(({ alarm, countdown }) => (
             <AlarmCard
               key={alarm.id}
