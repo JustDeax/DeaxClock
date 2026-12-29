@@ -20,7 +20,25 @@ export {
 export { WebAudioSoundAdapter } from './audio/WebAudioSoundAdapter';
 export { BrowserNotificationAdapter } from './notifications/BrowserNotificationAdapter';
 export { HashNavigationAdapter } from './navigation/HashNavigationAdapter';
-export { DomThemeApplier, deriveAccentTokens } from './theme/DomThemeApplier';
+export {
+  DomThemeApplier,
+  deriveAccentTokens,
+  type DomThemeApplierOptions,
+} from './theme/DomThemeApplier';
+export {
+  AMOLED_SURFACE_HEX,
+  CUSTOM_ACCENT_PROPS,
+  DEFAULT_APPLE_TOUCH_SAFE_ZONE_SCALE,
+  DEFAULT_MASKABLE_SAFE_ZONE_SCALE,
+  PALETTE_ICON_TOKENS,
+  buildSvgDataUrl,
+  renderThemedClockIconSvg,
+  resolveAppIconColors,
+  type AppIconColors,
+  type CustomAccentProp,
+  type PaletteIconTokenPair,
+  type RenderClockIconOptions,
+} from './theme/appIcon';
 export {
   ImageColorExtractor,
   extractVibrantHexFromRgba,

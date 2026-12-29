@@ -2,105 +2,47 @@ import {
   isHexColor,
   resolveSystemLocale,
   type AppLocale,
-  type ResolvedTheme,
 } from '../../domain';
 import type { ThemeSurfacePort, ThemeSurfaceState } from '../../application';
+import {
+  CUSTOM_ACCENT_PROPS,
+  DEFAULT_APPLE_TOUCH_SAFE_ZONE_SCALE,
+  buildSvgDataUrl,
+  deriveAccentTokens,
+  renderThemedClockIconSvg,
+  resolveAppIconColors,
+  type AppIconColors,
+} from './appIcon';
+
+export { deriveAccentTokens } from './appIcon';
 
 const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
+const APPLE_TOUCH_ICON_SIZE = 180;
 
-const CUSTOM_ACCENT_PROPS = [
-  '--md-sys-color-primary',
-  '--md-sys-color-on-primary',
-  '--md-sys-color-primary-container',
-  '--md-sys-color-on-primary-container',
-] as const;
-
-interface Rgb {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-}
-
-function parseHexRgb(hex: string): Rgb {
-  const clean = hex.slice(1);
-  return {
-    r: Number.parseInt(clean.slice(0, 2), 16),
-    g: Number.parseInt(clean.slice(2, 4), 16),
-    b: Number.parseInt(clean.slice(4, 6), 16),
-  };
-}
-
-function toHex({ r, g, b }: Rgb): string {
-  const clampByte = (value: number): string =>
-    Math.max(0, Math.min(255, Math.round(value)))
-      .toString(16)
-      .padStart(2, '0');
-  return `#${clampByte(r)}${clampByte(g)}${clampByte(b)}`.toUpperCase();
-}
-
-function mixRgb(a: Rgb, b: Rgb, weightB: number): Rgb {
-  const weightA = 1 - weightB;
-  return {
-    r: a.r * weightA + b.r * weightB,
-    g: a.g * weightA + b.g * weightB,
-    b: a.b * weightA + b.b * weightB,
-  };
-}
-
-function relativeLuminance({ r, g, b }: Rgb): number {
-  const toLinear = (channel: number): number => {
-    const normalized = channel / 255;
-    return normalized <= 0.03928
-      ? normalized / 12.92
-      : Math.pow((normalized + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-}
-
-export function deriveAccentTokens(
-  hex: string,
-  theme: ResolvedTheme,
-): Readonly<Record<(typeof CUSTOM_ACCENT_PROPS)[number], string>> {
-  const base = parseHexRgb(hex);
-  const white: Rgb = { r: 255, g: 255, b: 255 };
-  const darkInk: Rgb =
-    theme === 'amoled'
-      ? { r: 0, g: 0, b: 0 }
-      : { r: 16, g: 18, b: 24 };
-
-  if (theme === 'dark' || theme === 'amoled') {
-    const primary = mixRgb(base, white, 0.35);
-    const onPrimary = relativeLuminance(primary) > 0.45 ? darkInk : white;
-    const container = mixRgb(base, darkInk, theme === 'amoled' ? 0.5 : 0.42);
-    const onContainer = mixRgb(base, white, 0.82);
-    return {
-      '--md-sys-color-primary': toHex(primary),
-      '--md-sys-color-on-primary': toHex(onPrimary),
-      '--md-sys-color-primary-container': toHex(container),
-      '--md-sys-color-on-primary-container': toHex(onContainer),
-    };
-  }
-
-  const primary = mixRgb(base, darkInk, 0.1);
-  const onPrimary = relativeLuminance(primary) > 0.45 ? darkInk : white;
-  const container = mixRgb(base, white, 0.8);
-  const onContainer = mixRgb(base, darkInk, 0.65);
-
-  return {
-    '--md-sys-color-primary': toHex(primary),
-    '--md-sys-color-on-primary': toHex(onPrimary),
-    '--md-sys-color-primary-container': toHex(container),
-    '--md-sys-color-on-primary-container': toHex(onContainer),
-  };
+export interface DomThemeApplierOptions {
+  readonly doc?: Document;
+  readonly createImage?: () => HTMLImageElement;
 }
 
 export class DomThemeApplier implements ThemeSurfacePort {
+  private readonly doc?: Document;
+  private readonly createImage?: () => HTMLImageElement;
+  private lastIconSignature: string | null = null;
+  private appleIconRenderSeq = 0;
+
+  public constructor(options?: DomThemeApplierOptions) {
+    this.doc = options?.doc;
+    this.createImage = options?.createImage;
+  }
+
   public apply(state: ThemeSurfaceState): void {
-    if (typeof document === 'undefined') {
+    const doc =
+      this.doc ?? (typeof document !== 'undefined' ? document : undefined);
+    if (doc === undefined) {
       return;
     }
 
-    const root = document.documentElement;
+    const root = doc.documentElement;
     root.lang = state.locale;
     root.dataset['theme'] = state.resolvedTheme;
     root.dataset['palette'] = state.paletteId;
@@ -124,10 +66,26 @@ export class DomThemeApplier implements ThemeSurfacePort {
         root.style.removeProperty(prop);
       }
     }
+
+    const colors = resolveAppIconColors(state);
+    this.updateThemeColorMeta(doc, colors.surface);
+
+    const signature = `${colors.surface}|${colors.primary}|${colors.primaryContainer}|${colors.onPrimaryContainer}`;
+    if (signature === this.lastIconSignature) {
+      return;
+    }
+    this.lastIconSignature = signature;
+
+    const faviconSvg = renderThemedClockIconSvg(colors);
+    this.updateFaviconLink(doc, buildSvgDataUrl(faviconSvg));
+    this.renderAppleTouchIcon(doc, colors);
   }
 
   public getSystemPrefersDark(): boolean {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
       return false;
     }
     return window.matchMedia(DARK_MEDIA_QUERY).matches;
@@ -146,7 +104,10 @@ export class DomThemeApplier implements ThemeSurfacePort {
   public subscribeSystemPrefersDark(
     listener: (prefersDark: boolean) => void,
   ): () => void {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
       return () => undefined;
     }
 
@@ -159,5 +120,99 @@ export class DomThemeApplier implements ThemeSurfacePort {
     return () => {
       mediaQuery.removeEventListener('change', onChange);
     };
+  }
+
+  private updateThemeColorMeta(doc: Document, surfaceColor: string): void {
+    let meta = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta === null && doc.head !== null) {
+      meta = doc.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      doc.head.appendChild(meta);
+    }
+    if (meta !== null) {
+      meta.setAttribute('content', surfaceColor);
+    }
+  }
+
+  private updateFaviconLink(doc: Document, dataUrl: string): void {
+    let link = doc.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (link === null && doc.head !== null) {
+      link = doc.createElement('link');
+      link.setAttribute('rel', 'icon');
+      doc.head.appendChild(link);
+    }
+    if (link !== null) {
+      link.setAttribute('type', 'image/svg+xml');
+      link.setAttribute('href', dataUrl);
+    }
+  }
+
+  private updateAppleTouchIconLink(doc: Document, dataUrl: string): void {
+    let link = doc.querySelector<HTMLLinkElement>(
+      'link[rel="apple-touch-icon"]',
+    );
+    if (link === null && doc.head !== null) {
+      link = doc.createElement('link');
+      link.setAttribute('rel', 'apple-touch-icon');
+      doc.head.appendChild(link);
+    }
+    if (link !== null) {
+      link.setAttribute('href', dataUrl);
+    }
+  }
+
+  private renderAppleTouchIcon(doc: Document, colors: AppIconColors): void {
+    const seq = ++this.appleIconRenderSeq;
+    const img =
+      this.createImage !== undefined
+        ? this.createImage()
+        : typeof Image !== 'undefined'
+          ? new Image()
+          : null;
+    if (img === null) {
+      return;
+    }
+
+    const appleSvg = renderThemedClockIconSvg(colors, {
+      size: APPLE_TOUCH_ICON_SIZE,
+      background: colors.surface,
+      safeZoneScale: DEFAULT_APPLE_TOUCH_SAFE_ZONE_SCALE,
+    });
+
+    img.onload = (): void => {
+      if (seq !== this.appleIconRenderSeq) {
+        return;
+      }
+      try {
+        const canvas = doc.createElement('canvas');
+        canvas.width = APPLE_TOUCH_ICON_SIZE;
+        canvas.height = APPLE_TOUCH_ICON_SIZE;
+        const ctx = canvas.getContext('2d');
+        if (ctx === null) {
+          return;
+        }
+        ctx.drawImage(
+          img,
+          0,
+          0,
+          APPLE_TOUCH_ICON_SIZE,
+          APPLE_TOUCH_ICON_SIZE,
+        );
+        const pngDataUrl = canvas.toDataURL('image/png');
+        if (pngDataUrl.startsWith('data:image/png')) {
+          this.updateAppleTouchIconLink(doc, pngDataUrl);
+        }
+      } catch (renderErr) {
+        console.warn('Failed to rasterize themed apple-touch-icon:', renderErr);
+      }
+    };
+
+    img.onerror = (): void => {
+      if (seq === this.appleIconRenderSeq) {
+        console.warn('Failed to load themed apple-touch-icon SVG.');
+      }
+    };
+
+    img.src = buildSvgDataUrl(appleSvg);
   }
 }
