@@ -161,19 +161,19 @@ describe('section arrow navigation', () => {
 describe('SettingsWindow cyclic tab navigation', () => {
   it('cycles forward and backward across all 5 settings tabs', () => {
     expect(SETTINGS_TAB_IDS).toEqual([
+      'about',
       'appearance',
       'general',
       'sound',
       'hotkeys',
-      'about',
     ]);
 
     const forward: readonly [SettingsTabId, SettingsTabId][] = [
+      ['about', 'appearance'],
       ['appearance', 'general'],
       ['general', 'sound'],
       ['sound', 'hotkeys'],
       ['hotkeys', 'about'],
-      ['about', 'appearance'],
     ];
 
     for (const key of ['ArrowRight', 'ArrowDown'] as const) {
@@ -183,11 +183,11 @@ describe('SettingsWindow cyclic tab navigation', () => {
     }
 
     const backward: readonly [SettingsTabId, SettingsTabId][] = [
-      ['appearance', 'about'],
       ['about', 'hotkeys'],
       ['hotkeys', 'sound'],
       ['sound', 'general'],
       ['general', 'appearance'],
+      ['appearance', 'about'],
     ];
 
     for (const key of ['ArrowLeft', 'ArrowUp'] as const) {
@@ -196,7 +196,7 @@ describe('SettingsWindow cyclic tab navigation', () => {
       }
     }
 
-    expect(resolveNextSettingsTab('appearance', 'Enter')).toBeNull();
+    expect(resolveNextSettingsTab('about', 'Enter')).toBeNull();
     expect(resolveNextSettingsTab('hotkeys', 'Space')).toBeNull();
   });
 });

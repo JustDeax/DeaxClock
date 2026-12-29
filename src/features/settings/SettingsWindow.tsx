@@ -28,7 +28,9 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ClockLogoIcon,
   ExternalLinkIcon,
+  GitHubIcon,
   GlobeIcon,
   IconButton,
   ModalWindow,
@@ -66,11 +68,11 @@ export interface SettingsWindowProps {
 }
 
 export const SETTINGS_TAB_IDS = [
+  'about',
   'appearance',
   'general',
   'sound',
   'hotkeys',
-  'about',
 ] as const;
 
 export type SettingsTabId = (typeof SETTINGS_TAB_IDS)[number];
@@ -104,11 +106,11 @@ const SETTINGS_TABS: readonly {
   readonly id: SettingsTabId;
   readonly labelKey: TranslationKey;
 }[] = [
+  { id: 'about', labelKey: 'settings.tab.about' },
   { id: 'appearance', labelKey: 'settings.tab.appearance' },
   { id: 'general', labelKey: 'settings.tab.general' },
   { id: 'sound', labelKey: 'settings.tab.sound' },
   { id: 'hotkeys', labelKey: 'settings.tab.hotkeys' },
-  { id: 'about', labelKey: 'settings.tab.about' },
 ];
 
 const SOUND_LABEL_KEYS: Readonly<Record<SoundPresetId, TranslationKey>> = {
@@ -170,7 +172,7 @@ export function SettingsWindow({
     installPrompt.subscribe,
     installPrompt.getSnapshot,
   );
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('appearance');
+  const [activeTab, setActiveTab] = useState<SettingsTabId>('about');
   const [colorWindowOpen, setColorWindowOpen] = useState(false);
   const [startPageWindowOpen, setStartPageWindowOpen] = useState(false);
   const [backupWindowOpen, setBackupWindowOpen] = useState(false);
@@ -182,7 +184,7 @@ export function SettingsWindow({
       setStartPageWindowOpen(false);
       setBackupWindowOpen(false);
       setShowInstallHint(false);
-      setActiveTab('appearance');
+      setActiveTab('about');
     }
   }, [open]);
 
@@ -255,7 +257,7 @@ export function SettingsWindow({
     setStartPageWindowOpen(false);
     setBackupWindowOpen(false);
     setShowInstallHint(false);
-    setActiveTab('appearance');
+    setActiveTab('about');
     onClose();
   };
 
@@ -395,7 +397,86 @@ export function SettingsWindow({
           aria-labelledby={`settings-tab-${activeTab}`}
           className="flex flex-col gap-5 pt-1"
         >
-          {/* TAB 1: Appearance */}
+          {/* TAB 1: About */}
+          {activeTab === 'about' && (
+            <div className="md-settings-group">
+              <div className="md-setting-row md-setting-row--stack gap-3 py-5">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: 'var(--md-sys-color-primary-container)',
+                      color: 'var(--md-sys-color-on-primary-container)',
+                    }}
+                  >
+                    <ClockLogoIcon size={22} filled />
+                  </span>
+                  <span className="md-title-large">
+                    {t(locale, 'common.appName')}
+                  </span>
+                </div>
+                <p
+                  className="md-body-medium m-0 whitespace-pre-line leading-relaxed"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  {t(locale, 'settings.aboutDescription')}
+                </p>
+              </div>
+
+              <a
+                href="https://github.com/JustDeax/DeaxClock"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="md-setting-row md-setting-row--interactive no-underline"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: 'var(--md-sys-color-surface-container)',
+                      color: 'var(--md-sys-color-on-surface)',
+                    }}
+                  >
+                    <GitHubIcon size={20} />
+                  </span>
+                  <div className="md-setting-info">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.sourceCode')}
+                    </span>
+                    <span className="md-setting-desc truncate">
+                      {t(locale, 'settings.sourceCodeDesc')}
+                    </span>
+                  </div>
+                </div>
+                <span
+                  className="inline-flex shrink-0"
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  <ExternalLinkIcon size={16} />
+                </span>
+              </a>
+
+              <div className="md-setting-row text-sm">
+                <span
+                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                >
+                  {t(locale, 'settings.author')}
+                </span>
+                <a
+                  href="https://github.com/JustDeax"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4"
+                  style={{ color: 'var(--md-sys-color-primary)' }}
+                >
+                  <span>JustDeax</span>
+                  <ExternalLinkIcon size={13} />
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: Appearance */}
           {activeTab === 'appearance' && (
             <>
               <div className="md-settings-group">
@@ -532,7 +613,7 @@ export function SettingsWindow({
             </>
           )}
 
-          {/* TAB 2: General */}
+          {/* TAB 3: General */}
           {activeTab === 'general' && (
             <>
               <div className="md-settings-group">
@@ -790,7 +871,7 @@ export function SettingsWindow({
             </>
           )}
 
-          {/* TAB 3: Sound */}
+          {/* TAB 4: Sound */}
           {activeTab === 'sound' && (
             <div className="md-settings-group">
               {/* Alarm Tone */}
@@ -951,7 +1032,7 @@ export function SettingsWindow({
             </div>
           )}
 
-          {/* TAB 4: Hotkeys */}
+          {/* TAB 5: Hotkeys */}
           {activeTab === 'hotkeys' && (
             <>
               <section
@@ -1091,41 +1172,6 @@ export function SettingsWindow({
                 </div>
               </section>
             </>
-          )}
-
-          {/* TAB 5: About */}
-          {activeTab === 'about' && (
-            <div className="md-settings-group">
-              <div className="md-setting-row md-setting-row--stack gap-3 py-5">
-                <span className="md-title-large">
-                  {t(locale, 'common.appName')}
-                </span>
-                <p
-                  className="md-body-medium m-0 whitespace-pre-line leading-relaxed"
-                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                >
-                  {t(locale, 'settings.aboutDescription')}
-                </p>
-              </div>
-
-              <div className="md-setting-row text-sm">
-                <span
-                  style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                >
-                  {t(locale, 'settings.author')}
-                </span>
-                <a
-                  href="https://github.com/JustDeax"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4"
-                  style={{ color: 'var(--md-sys-color-primary)' }}
-                >
-                  <span>JustDeax</span>
-                  <ExternalLinkIcon size={13} />
-                </a>
-              </div>
-            </div>
           )}
         </div>
       </ModalWindow>

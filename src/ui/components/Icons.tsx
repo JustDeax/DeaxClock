@@ -658,3 +658,12 @@ export function SnowflakeIcon({ size = 20, weight = 2.3, ...props }: IconProps) 
     </svg>
   );
 }
+
+export function GitHubIcon({ size = 20, weight = 2.25, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, weight, props)}>
+      <path d="M14.8 21v-3.5a4.5 4.5 0 0 0-1-3.2c2.9 0 5.7-1.8 5.7-5.2 0-1.2-.35-2.35-.95-3.3.25-1.1.25-2.2 0-3.2 0 0-1 0-2.85 1.4-2.45-.5-4.95-.5-7.4 0C6.45 2.6 5.45 2.6 5.45 2.6c-.25 1-.25 2.1 0 3.2a5.1 5.1 0 0 0-.95 3.3c0 3.4 2.8 5.2 5.7 5.2a4.5 4.5 0 0 0-1 3.2V21" />
+      <path d="M9.2 18.2c-4.2 1.6-4.7-1.9-6.5-2.1" />
+    </svg>
+  );
+}

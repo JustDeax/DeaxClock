@@ -244,7 +244,9 @@ export const en = {
   'settings.section.about': 'About',
   'settings.section.aboutAria': 'About Deax Clock',
   'settings.aboutDescription':
-    'Deax Clock is a fast, distraction-free Material Design 3 clock suite built to run 100% locally in your browser with zero backend or accounts. It brings together five focused tools: World Clock with live global city search and offline IANA fallback, a Countdown Timer with reorderable saved presets, customizable Pomodoro work and break cycles, a centisecond Stopwatch with split laps, and persistent Alarms powered by synthesized Web Audio alerts.\n\nYour focus history and productivity analytics stay privately on your device in IndexedDB, with one-click JSON Export and Import for full offline backups. Customize every detail with Light, Dark, and pure black AMOLED themes, 12 Material 3 palettes, custom HEX accents, and local color extraction from any image.',
+    'Deax Clock is a clean, everyday clock app that runs right in your browser — fast, private, and free of accounts or clutter.\n\nCheck time around the world, run countdown timers with saved presets, stay focused with Pomodoro sessions, time laps with a stopwatch, and set reliable alarms. All your settings, themes, and activity stats stay safely on your device.',
+  'settings.sourceCode': 'Source code',
+  'settings.sourceCodeDesc': 'GitHub repository · JustDeax/DeaxClock',
   'settings.author': 'Author',
   'settings.section.appearance': 'Appearance',
   'settings.section.appearanceAria': 'Appearance',

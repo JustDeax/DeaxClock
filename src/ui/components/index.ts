@@ -13,6 +13,7 @@ export {
   ExternalLinkIcon,
   FlagIcon,
   FlameIcon,
+  GitHubIcon,
   GlobeIcon,
   GripIcon,
   HourglassIcon,
