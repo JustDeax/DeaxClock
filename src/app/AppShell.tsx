@@ -32,6 +32,7 @@ import {
   HourglassIcon,
   IconButton,
   MoonIcon,
+  NewYearFireworksOverlay,
   PomodoroIcon,
   SettingsIcon,
   SnowfallOverlay,
@@ -449,6 +450,14 @@ export function AppShell({ container }: AppShellProps) {
           </div>
         </main>
       </div>
+
+      {/* Automatic New Year Night Fireworks Overlay (Dec 31 22:00 – Jan 1 05:59) */}
+      <NewYearFireworksOverlay
+        getNowMs={() => container.timeProvider.now()}
+        timeZone={container.timeProvider.getLocalTimeZone()}
+        tone={resolvedTheme}
+        motionEnabled={settings.animationsEnabled}
+      />
 
       {/* Ambient Seasonal Snowfall Overlay (above stage, beneath modals & alerts) */}
       <SnowfallOverlay
