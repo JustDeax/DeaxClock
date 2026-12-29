@@ -7,6 +7,7 @@ export interface NavigationItem<TId extends string> {
   readonly label: string;
   readonly shortLabel?: string;
   readonly icon: ReactNode;
+  readonly activeIcon?: ReactNode;
   readonly badge?: ReactNode;
 }
 
@@ -50,7 +51,9 @@ export function FloatingNavigation<TId extends string>({
             }}
             className="md-nav-item"
           >
-            <span className="md-nav-item__indicator">{item.icon}</span>
+            <span className="md-nav-item__indicator">
+              {isActive && item.activeIcon !== undefined ? item.activeIcon : item.icon}
+            </span>
             {item.badge}
             <span className="md-nav-item__label truncate max-w-full px-0.5">
               <span className="hidden sm:inline">{item.label}</span>

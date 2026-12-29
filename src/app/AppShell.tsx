@@ -291,13 +291,15 @@ export function AppShell({ container }: AppShellProps) {
         id: 'world-clock',
         label: t(locale, 'nav.worldClock'),
         shortLabel: t(locale, 'nav.worldClockShort'),
-        icon: <GlobeIcon size={22} />,
+        icon: <GlobeIcon size={23} />,
+        activeIcon: <GlobeIcon size={23} filled />,
       },
       {
         id: 'timer',
         label: t(locale, 'nav.timer'),
         shortLabel: t(locale, 'nav.timerShort'),
-        icon: <HourglassIcon size={22} />,
+        icon: <HourglassIcon size={23} />,
+        activeIcon: <HourglassIcon size={23} filled />,
         badge: (
           <NavRunningBadge
             store={container.timer}
@@ -309,7 +311,8 @@ export function AppShell({ container }: AppShellProps) {
         id: 'pomodoro',
         label: t(locale, 'nav.pomodoro'),
         shortLabel: t(locale, 'nav.pomodoroShort'),
-        icon: <PomodoroIcon size={22} />,
+        icon: <PomodoroIcon size={23} />,
+        activeIcon: <PomodoroIcon size={23} filled />,
         badge: (
           <NavRunningBadge
             store={container.pomodoro}
@@ -321,7 +324,8 @@ export function AppShell({ container }: AppShellProps) {
         id: 'stopwatch',
         label: t(locale, 'nav.stopwatch'),
         shortLabel: t(locale, 'nav.stopwatchShort'),
-        icon: <StopwatchIcon size={22} />,
+        icon: <StopwatchIcon size={23} />,
+        activeIcon: <StopwatchIcon size={23} filled />,
         badge: (
           <NavRunningBadge
             store={container.stopwatch}
@@ -333,7 +337,8 @@ export function AppShell({ container }: AppShellProps) {
         id: 'alarm',
         label: t(locale, 'nav.alarm'),
         shortLabel: t(locale, 'nav.alarmShort'),
-        icon: <AlarmIcon size={22} />,
+        icon: <AlarmIcon size={23} />,
+        activeIcon: <AlarmIcon size={23} filled />,
         badge: (
           <NavRunningBadge
             store={container.alarm}
@@ -405,9 +410,9 @@ export function AppShell({ container }: AppShellProps) {
             <IconButton
               icon={
                 isDarkSurface ? (
-                  <SunIcon size={20} />
+                  <SunIcon size={21} />
                 ) : (
-                  <MoonIcon size={20} />
+                  <MoonIcon size={21} />
                 )
               }
               label={
@@ -423,7 +428,7 @@ export function AppShell({ container }: AppShellProps) {
             />
 
             <IconButton
-              icon={<StatsIcon size={20} />}
+              icon={<StatsIcon size={21} filled={activePanel === 'statistics'} />}
               label={t(locale, 'shell.statistics')}
               variant="standard"
               size="md"
@@ -434,7 +439,12 @@ export function AppShell({ container }: AppShellProps) {
             />
 
             <IconButton
-              icon={<SettingsIcon size={20} />}
+              icon={
+                <SettingsIcon
+                  size={21}
+                  filled={activePanel === 'settings' || activePanel === 'backup'}
+                />
+              }
               label={t(locale, 'shell.settings')}
               variant="tonal"
               size="md"
