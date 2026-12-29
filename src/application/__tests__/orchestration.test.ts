@@ -530,4 +530,83 @@ describe('application orchestration & independence', () => {
 
     app.dispose();
   });
+
+  it('throttles stopwatch ticks to 1,000ms in background and switches to 50ms only while high-frequency consumers are active', () => {
+    const app = buildTestApp(1_700_000_000_000);
+    app.stopwatch.start();
+
+    // Background subscriber (e.g. GlobalStatusChip / NavRunningBadge) ticks at 1,000ms
+    const unsubBg = app.stopwatch.subscribe(() => undefined);
+    expect(app.scheduler.activeIntervals).toEqual([1_000]);
+
+    // Mounting StopwatchPage acquires high-frequency 50ms ticks
+    const releaseHf = app.stopwatch.acquireHighFrequency();
+    expect(app.scheduler.activeIntervals).toEqual([50]);
+
+    // Second high-frequency consumer keeps 50ms until all consumers release
+    const releaseHf2 = app.stopwatch.acquireHighFrequency();
+    releaseHf();
+    expect(app.scheduler.activeIntervals).toEqual([50]);
+
+    // Idempotent release of first handle must not drop the second consumer
+    releaseHf();
+    expect(app.scheduler.activeIntervals).toEqual([50]);
+
+    // Releasing final high-frequency consumer downgrades cleanly back to 1,000ms
+    releaseHf2();
+    expect(app.scheduler.activeIntervals).toEqual([1_000]);
+
+    unsubBg();
+    expect(app.scheduler.activeIntervalCount).toBe(0);
+    app.dispose();
+  });
+
+  it('skips redundant AlarmController notifications when displayed minute countdowns have not changed, while firing triggers promptly', () => {
+    const startMs = new Date(2026, 11, 27, 10, 0, 0, 0).getTime();
+    const app = buildTestApp(startMs);
+
+    app.alarm.addAlarm({
+      id: 'meeting',
+      hours: 10,
+      minutes: 2,
+      label: 'Sync',
+      status: 'once',
+    });
+
+    let notifications = 0;
+    const unsub = app.alarm.subscribe(() => {
+      notifications += 1;
+    });
+
+    // At 10:00:00, remaining is 2m00s -> formatted "00:02".
+    // Advancing 1s..59s stays inside "00:02" (remaining 1m59s..1m01s -> ceil = 2m).
+    for (let sec = 1; sec <= 59; sec += 1) {
+      app.timeProvider.advanceBy(MS_PER_SECOND);
+      app.scheduler.triggerIntervals();
+    }
+    expect(notifications).toBe(0);
+
+    // At 10:01:00, remaining is 1m00s -> formatted changes to "00:01" -> notifies once!
+    app.timeProvider.advanceBy(MS_PER_SECOND);
+    app.scheduler.triggerIntervals();
+    expect(notifications).toBe(1);
+    expect(app.alarm.getSnapshot().items[0]?.countdown?.formatted).toBe('00:01');
+
+    // Advancing 59 more seconds stays inside "00:01" -> 0 notifications
+    for (let sec = 1; sec <= 59; sec += 1) {
+      app.timeProvider.advanceBy(MS_PER_SECOND);
+      app.scheduler.triggerIntervals();
+    }
+    expect(notifications).toBe(1);
+    expect(app.alarm.getSnapshot().ringingAlarm).toBeNull();
+
+    // At exact trigger second 10:02:00 -> triggers immediately and notifies!
+    app.timeProvider.advanceBy(MS_PER_SECOND);
+    app.scheduler.triggerIntervals();
+    expect(notifications).toBe(2);
+    expect(app.alarm.getSnapshot().ringingAlarm?.id).toBe('meeting');
+
+    unsub();
+    app.dispose();
+  });
 });

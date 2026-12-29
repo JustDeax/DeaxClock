@@ -8,7 +8,7 @@ export const TAB_IDS = [
 
 export type TabId = (typeof TAB_IDS)[number];
 
-export const PANEL_IDS = ['settings', 'statistics', 'backup'] as const;
+export const PANEL_IDS = ['settings', 'statistics'] as const;
 
 export type PanelId = (typeof PANEL_IDS)[number];
 

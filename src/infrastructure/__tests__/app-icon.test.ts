@@ -460,6 +460,7 @@ describe('infrastructure/DomThemeApplier dynamic icons & theme-color', () => {
     const applier = new DomThemeApplier({
       doc: fake.doc,
       createImage: fake.createImage,
+      appleTouchDebounceMs: 0,
     });
 
     applier.apply(makeState({ resolvedTheme: 'dark', paletteId: 'ocean' }));
@@ -532,6 +533,7 @@ describe('infrastructure/DomThemeApplier dynamic icons & theme-color', () => {
     const applier = new DomThemeApplier({
       doc: fake.doc,
       createImage: fake.createImage,
+      appleTouchDebounceMs: 0,
     });
 
     applier.apply(makeState({ resolvedTheme: 'light', paletteId: 'indigo' }));
@@ -572,6 +574,7 @@ describe('infrastructure/DomThemeApplier dynamic icons & theme-color', () => {
       const applier = new DomThemeApplier({
         doc: fake.doc,
         createImage: fake.createImage,
+        appleTouchDebounceMs: 0,
       });
 
       applier.apply(makeState({ resolvedTheme: 'amoled', paletteId: 'slate' }));
@@ -589,6 +592,48 @@ describe('infrastructure/DomThemeApplier dynamic icons & theme-color', () => {
       expect(warnSpy).not.toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
+    }
+  });
+
+  it('debounces apple-touch-icon rasterization during rapid custom color changes while updating favicon immediately', () => {
+    vi.useFakeTimers();
+    try {
+      const fake = createFakeDom();
+      const applier = new DomThemeApplier({
+        doc: fake.doc,
+        createImage: fake.createImage,
+      });
+
+      const dragHexes = ['#FF0000', '#FF5500', '#FFAA00', '#00CC88'];
+      for (const hex of dragHexes) {
+        applier.apply(
+          makeState({
+            resolvedTheme: 'dark',
+            paletteId: 'indigo',
+            customAccentHex: hex,
+          }),
+        );
+      }
+
+      // Favicon updates synchronously, but apple-touch-icon waits for debounce
+      expect(fake.images).toHaveLength(0);
+      expect(
+        fake.getHeadElement('link[rel="icon"]')?.getAttribute('href'),
+      ).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+
+      vi.advanceTimersByTime(119);
+      expect(fake.images).toHaveLength(0);
+
+      // At 120ms, only a single rasterization runs for the latest color
+      vi.advanceTimersByTime(1);
+      expect(fake.images).toHaveLength(1);
+      fake.images[0]?.onload?.();
+      expect(fake.canvases).toHaveLength(1);
+      expect(
+        fake.getHeadElement('link[rel="apple-touch-icon"]')?.getAttribute('href'),
+      ).toBe(fake.canvases[0]?.dataUrl);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

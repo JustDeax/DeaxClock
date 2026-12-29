@@ -274,20 +274,6 @@ export function ChevronDownIcon({ size = 20, weight = 2.5, ...props }: IconProps
   );
 }
 
-export function MoreVertIcon({
-  size = 20,
-  weight = DEFAULT_ICON_WEIGHT,
-  ...props
-}: IconProps) {
-  return (
-    <svg {...baseProps(size, weight, props)} fill="currentColor" stroke="none">
-      <circle cx="12" cy="5.2" r="2.05" />
-      <circle cx="12" cy="12" r="2.05" />
-      <circle cx="12" cy="18.8" r="2.05" />
-    </svg>
-  );
-}
-
 export function SunIcon({
   size = 18,
   weight = DEFAULT_ICON_WEIGHT,
@@ -436,23 +422,6 @@ export function SearchIcon({ size = 20, weight = 2.45, ...props }: IconProps) {
     <svg {...baseProps(size, weight, props)}>
       <circle cx="10.8" cy="10.8" r="6.8" />
       <path d="m19.8 19.8-4-4" />
-    </svg>
-  );
-}
-
-export function BookmarkIcon({
-  size = 20,
-  weight = 2.35,
-  filled = false,
-  ...props
-}: IconProps) {
-  return (
-    <svg {...baseProps(size, weight, props)}>
-      <path
-        d="M6.2 5.8A2.8 2.8 0 0 1 9 3h6a2.8 2.8 0 0 1 2.8 2.8v14.4a.8.8 0 0 1-1.26.65L12 17.6l-4.54 3.25a.8.8 0 0 1-1.26-.65V5.8Z"
-        fill={filled ? 'currentColor' : 'none'}
-        fillOpacity={filled ? 0.22 : undefined}
-      />
     </svg>
   );
 }

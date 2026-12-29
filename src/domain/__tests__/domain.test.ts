@@ -70,7 +70,7 @@ describe('domain/shared', () => {
 
     expect(isPanelId('settings')).toBe(true);
     expect(isPanelId('statistics')).toBe(true);
-    expect(isPanelId('backup')).toBe(true);
+    expect(isPanelId('backup')).toBe(false);
     expect(isPanelId('modal')).toBe(false);
 
     expect(isDockPosition('left')).toBe(true);

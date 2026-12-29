@@ -348,4 +348,41 @@ describe('application/AppShellController', () => {
 
     reloaded.dispose();
   });
+
+  it('only invokes themeSurface.apply() when surface-affecting settings actually change', () => {
+    const storage = createMemoryStorage();
+    const navigation = createFakeNavigation(null);
+    const themeSurface = createFakeThemeSurface(false, 'en');
+
+    const controller = createAppShellController({
+      storage,
+      navigation,
+      themeSurface,
+    });
+    expect(themeSurface.appliedHistory).toHaveLength(1);
+
+    // Non-surface settings must NOT trigger redundant themeSurface.apply() calls
+    controller.setNavPosition('left');
+    controller.setStartPage('timer');
+    controller.setSnowfallEnabled(true);
+    controller.setShowWorldClockSeconds(false);
+    controller.setAlarmSoundId('bell');
+    controller.setTimerSoundId('marimba');
+    controller.setGraduallyIncreaseSound(false);
+    expect(themeSurface.appliedHistory).toHaveLength(1);
+
+    // Surface-affecting settings MUST invoke themeSurface.apply()
+    controller.setPaletteId('ocean');
+    expect(themeSurface.appliedHistory).toHaveLength(2);
+    controller.setCustomAccentHex('#FF6600');
+    expect(themeSurface.appliedHistory).toHaveLength(3);
+    controller.setAnimationsEnabled(false);
+    expect(themeSurface.appliedHistory).toHaveLength(4);
+    controller.setLocale('ru');
+    expect(themeSurface.appliedHistory).toHaveLength(5);
+    controller.setThemeMode('amoled');
+    expect(themeSurface.appliedHistory).toHaveLength(6);
+
+    controller.dispose();
+  });
 });

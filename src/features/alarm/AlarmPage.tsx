@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   formatAlarmTime,
   t,
@@ -16,7 +16,10 @@ import {
   useGridReorder,
 } from '../../ui';
 import { AlarmCard } from './AlarmCard';
-import { AlarmEditorWindow } from './AlarmEditorWindow';
+
+const LazyAlarmEditorWindow = lazy(() =>
+  import('./AlarmEditorWindow').then((m) => ({ default: m.AlarmEditorWindow })),
+);
 
 export interface AlarmPageProps {
   readonly controller: AlarmController;
@@ -232,21 +235,25 @@ export function AlarmPage({
         </div>
       )}
 
-      <AlarmEditorWindow
-        open={editorOpen}
-        editingAlarm={editingAlarm}
-        locale={locale}
-        onClose={() => {
-          setEditorOpen(false);
-        }}
-        onApply={({ id, hours, minutes, label, status, isEdit }) => {
-          if (isEdit) {
-            controller.updateAlarm({ id, hours, minutes, label, status });
-          } else {
-            controller.addAlarm({ id, hours, minutes, label, status });
-          }
-        }}
-      />
+      {editorOpen && (
+        <Suspense fallback={null}>
+          <LazyAlarmEditorWindow
+            open
+            editingAlarm={editingAlarm}
+            locale={locale}
+            onClose={() => {
+              setEditorOpen(false);
+            }}
+            onApply={({ id, hours, minutes, label, status, isEdit }) => {
+              if (isEdit) {
+                controller.updateAlarm({ id, hours, minutes, label, status });
+              } else {
+                controller.addAlarm({ id, hours, minutes, label, status });
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

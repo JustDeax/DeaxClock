@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useEffect,
   useMemo,
   useRef,
@@ -17,10 +19,7 @@ import {
 } from '../application';
 import {
   AlarmPage,
-  BackupWindow,
   PomodoroPage,
-  SettingsWindow,
-  StatisticsWindow,
   StopwatchPage,
   TimerPage,
   WorldClockPage,
@@ -32,7 +31,6 @@ import {
   HourglassIcon,
   IconButton,
   MoonIcon,
-  NewYearFireworksOverlay,
   PomodoroIcon,
   SettingsIcon,
   SnowfallOverlay,
@@ -43,7 +41,19 @@ import {
 } from '../ui';
 import type { AppContainer } from './container';
 import { useAppShell } from './hooks';
+import { NewYearFireworksGate } from './NewYearFireworksGate';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
+
+const LazySettingsWindow = lazy(() =>
+  import('../features/settings/SettingsWindow').then((m) => ({
+    default: m.SettingsWindow,
+  })),
+);
+const LazyStatisticsWindow = lazy(() =>
+  import('../features/statistics/StatisticsWindow').then((m) => ({
+    default: m.StatisticsWindow,
+  })),
+);
 
 export interface AppShellProps {
   readonly container: AppContainer;
@@ -232,6 +242,10 @@ export function AppShell({ container }: AppShellProps) {
   const { activeTab, activePanel, settings, resolvedTheme } = state;
   const { locale } = settings;
   const isDarkSurface = resolvedTheme === 'dark' || resolvedTheme === 'amoled';
+  const localTimeZone = useMemo(
+    () => container.timeProvider.getLocalTimeZone(),
+    [container],
+  );
 
   useEffect(() => {
     const measureChipFit = (): void => {
@@ -440,15 +454,12 @@ export function AppShell({ container }: AppShellProps) {
 
             <IconButton
               icon={
-                <SettingsIcon
-                  size={21}
-                  filled={activePanel === 'settings' || activePanel === 'backup'}
-                />
+                <SettingsIcon size={21} filled={activePanel === 'settings'} />
               }
               label={t(locale, 'shell.settings')}
               variant="tonal"
               size="md"
-              selected={activePanel === 'settings' || activePanel === 'backup'}
+              selected={activePanel === 'settings'}
               onClick={() => {
                 controller.togglePanel('settings');
               }}
@@ -468,10 +479,10 @@ export function AppShell({ container }: AppShellProps) {
         </main>
       </div>
 
-      {/* Automatic New Year Midnight Fireworks Overlay (Jan 1 00:00:00 – 00:05:00, standby from Dec 31 23:59:55) */}
-      <NewYearFireworksOverlay
+      {/* Automatic New Year Midnight Fireworks Gate (lazy-loads engine only during window or preview) */}
+      <NewYearFireworksGate
         getNowMs={() => container.timeProvider.now()}
-        timeZone={container.timeProvider.getLocalTimeZone()}
+        timeZone={localTimeZone}
         tone={resolvedTheme}
       />
 
@@ -481,39 +492,37 @@ export function AppShell({ container }: AppShellProps) {
         tone={resolvedTheme}
       />
 
-      {/* Shell Modal Windows */}
-      <SettingsWindow
-        open={activePanel === 'settings'}
-        onClose={() => {
-          controller.closePanel();
-        }}
-        state={state}
-        controller={controller}
-        alertService={container.alertService}
-        imageColorExtractor={container.imageColorExtractor}
-        backupService={container.backupService}
-        fileTransfer={container.fileTransfer}
-        installPrompt={container.installPrompt}
-      />
+      {/* Shell Modal Windows (lazy-loaded & mounted only when open) */}
+      {activePanel === 'settings' && (
+        <Suspense fallback={null}>
+          <LazySettingsWindow
+            open
+            onClose={() => {
+              controller.closePanel();
+            }}
+            state={state}
+            controller={controller}
+            alertService={container.alertService}
+            imageColorExtractor={container.imageColorExtractor}
+            backupService={container.backupService}
+            fileTransfer={container.fileTransfer}
+            installPrompt={container.installPrompt}
+          />
+        </Suspense>
+      )}
 
-      <StatisticsWindow
-        open={activePanel === 'statistics'}
-        onClose={() => {
-          controller.closePanel();
-        }}
-        controller={container.statistics}
-        locale={locale}
-      />
-
-      <BackupWindow
-        open={activePanel === 'backup'}
-        onClose={() => {
-          controller.closePanel();
-        }}
-        backupService={container.backupService}
-        fileTransfer={container.fileTransfer}
-        locale={locale}
-      />
+      {activePanel === 'statistics' && (
+        <Suspense fallback={null}>
+          <LazyStatisticsWindow
+            open
+            onClose={() => {
+              controller.closePanel();
+            }}
+            controller={container.statistics}
+            locale={locale}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -7,11 +7,7 @@ export {
   type Result,
   type ValidationError,
 } from './result';
-export {
-  SCHEMA_VERSION,
-  type SchemaVersion,
-  type VersionedEnvelope,
-} from './schema';
+export { SCHEMA_VERSION, type SchemaVersion } from './schema';
 export {
   MS_PER_DAY,
   MS_PER_HOUR,
@@ -39,11 +35,9 @@ export {
   type TabId,
 } from './navigation';
 export {
-  isFiniteNumber,
   isHexColor,
   isNonEmptyString,
   isNonNegativeInteger,
   isPlainObject,
   parseJsonSafe,
-  validateVersionedEnvelope,
 } from './validation';

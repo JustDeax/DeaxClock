@@ -1,13 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-export type ButtonVariant =
-  | 'filled'
-  | 'tonal'
-  | 'surface'
-  | 'elevated'
-  | 'outlined'
-  | 'text'
-  | 'hero';
+export type ButtonVariant = 'filled' | 'tonal' | 'surface' | 'hero';
 
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl' | 'circle';
 

@@ -7,6 +7,8 @@ export interface SnowfallOverlayProps {
   readonly tone: SnowfallTone;
 }
 
+type AlphaBucketIndex = 0 | 1 | 2 | 3;
+
 interface Snowflake {
   x: number;
   y: number;
@@ -15,12 +17,29 @@ interface Snowflake {
   swayAmp: number;
   swayFreq: number;
   phase: number;
-  alpha: number;
+  alphaBucket: AlphaBucketIndex;
 }
 
 const MAX_DPR = 1.5;
 const MAX_DELTA_SEC = 0.05;
+const TWO_PI = Math.PI * 2;
+const ALPHA_BUCKETS: readonly [number, number, number, number] = [
+  0.35, 0.55, 0.75, 0.92,
+];
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function depthToAlphaBucket(depth: number): AlphaBucketIndex {
+  if (depth < 0.25) {
+    return 0;
+  }
+  if (depth < 0.5) {
+    return 1;
+  }
+  if (depth < 0.75) {
+    return 2;
+  }
+  return 3;
+}
 
 function computeFlakeCount(width: number, height: number): number {
   const area = Math.max(1, width * height);
@@ -44,8 +63,8 @@ function createFlake(
     speedY: 18 + depth * 36,
     swayAmp: 8 + (1 - depth * 0.4) * 18,
     swayFreq: 0.45 + Math.random() * 0.75,
-    phase: Math.random() * Math.PI * 2,
-    alpha: 0.28 + depth * 0.52,
+    phase: Math.random() * TWO_PI,
+    alphaBucket: depthToAlphaBucket(depth),
   };
 }
 
@@ -57,8 +76,8 @@ function resetFlakeToTop(flake: Snowflake, width: number): void {
   flake.speedY = 18 + depth * 36;
   flake.swayAmp = 8 + (1 - depth * 0.4) * 18;
   flake.swayFreq = 0.45 + Math.random() * 0.75;
-  flake.phase = Math.random() * Math.PI * 2;
-  flake.alpha = 0.28 + depth * 0.52;
+  flake.phase = Math.random() * TWO_PI;
+  flake.alphaBucket = depthToAlphaBucket(depth);
 }
 
 function resolveFlakeFill(tone: SnowfallTone): string {
@@ -183,11 +202,30 @@ export function SnowfallOverlay({ enabled, tone }: SnowfallOverlayProps) {
         } else if (flake.x > width + flake.radius * 2) {
           flake.x = -flake.radius;
         }
+      }
 
-        ctx.globalAlpha = flake.alpha * alphaScale;
-        ctx.beginPath();
-        ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-        ctx.fill();
+      for (let bucket = 0; bucket < ALPHA_BUCKETS.length; bucket += 1) {
+        const bucketAlpha = ALPHA_BUCKETS[bucket];
+        if (bucketAlpha === undefined) {
+          continue;
+        }
+        let hasFlake = false;
+        for (let i = 0; i < len; i += 1) {
+          const flake = flakes[i];
+          if (flake === undefined || flake.alphaBucket !== bucket) {
+            continue;
+          }
+          if (!hasFlake) {
+            ctx.globalAlpha = bucketAlpha * alphaScale;
+            ctx.beginPath();
+            hasFlake = true;
+          }
+          ctx.moveTo(flake.x + flake.radius, flake.y);
+          ctx.arc(flake.x, flake.y, flake.radius, 0, TWO_PI);
+        }
+        if (hasFlake) {
+          ctx.fill();
+        }
       }
 
       ctx.globalAlpha = 1;

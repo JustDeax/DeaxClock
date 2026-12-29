@@ -18,15 +18,3 @@ export {
   AlarmPage,
   type AlarmPageProps,
 } from './alarm/AlarmPage';
-export {
-  SETTINGS_TAB_IDS,
-  SettingsWindow,
-  resolveNextSettingsTab,
-  type SettingsTabId,
-  type SettingsWindowProps,
-} from './settings/SettingsWindow';
-export {
-  StatisticsWindow,
-  type StatisticsWindowProps,
-} from './statistics/StatisticsWindow';
-export { BackupWindow, type BackupWindowProps } from './backup/BackupWindow';

@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
@@ -20,8 +20,13 @@ import {
   useGridReorder,
   type CircularProgressTone,
 } from '../../ui';
-import { AddSavedTimerWindow } from './AddSavedTimerWindow';
 import { SavedTimerCard } from './SavedTimerCard';
+
+const LazyAddSavedTimerWindow = lazy(() =>
+  import('./AddSavedTimerWindow').then((m) => ({
+    default: m.AddSavedTimerWindow,
+  })),
+);
 
 export interface TimerPageProps {
   readonly controller: TimerController;
@@ -332,17 +337,21 @@ export function TimerPage({ controller, locale }: TimerPageProps) {
         </div>
       )}
 
-      <AddSavedTimerWindow
-        open={addModalOpen}
-        onClose={() => {
-          setAddModalOpen(false);
-        }}
-        initialDurationMs={state.configuredDurationMs}
-        locale={locale}
-        onSave={({ id, name, durationMs }) => {
-          controller.addSavedTimer(id, name, durationMs);
-        }}
-      />
+      {addModalOpen && (
+        <Suspense fallback={null}>
+          <LazyAddSavedTimerWindow
+            open
+            onClose={() => {
+              setAddModalOpen(false);
+            }}
+            initialDurationMs={state.configuredDurationMs}
+            locale={locale}
+            onSave={({ id, name, durationMs }) => {
+              controller.addSavedTimer(id, name, durationMs);
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

@@ -14,7 +14,6 @@ import {
 import {
   SESSION_KINDS,
   SESSION_SOURCES,
-  STATISTICS_RANGES,
   type ActivitySessionRecord,
   type DailyBucket,
   type HourlyBucket,
@@ -47,13 +46,6 @@ export function isSessionKind(value: unknown): value is SessionKind {
   return (
     typeof value === 'string' &&
     (SESSION_KINDS as readonly string[]).includes(value)
-  );
-}
-
-export function isStatisticsRange(value: unknown): value is StatisticsRange {
-  return (
-    typeof value === 'string' &&
-    (STATISTICS_RANGES as readonly string[]).includes(value)
   );
 }
 

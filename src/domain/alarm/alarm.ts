@@ -85,17 +85,6 @@ export function createInitialAlarmState(
   };
 }
 
-export function sortAlarms(items: readonly AlarmItem[]): readonly AlarmItem[] {
-  return [...items].sort((a, b) => {
-    const timeA = a.hours * 60 + a.minutes;
-    const timeB = b.hours * 60 + b.minutes;
-    if (timeA !== timeB) {
-      return timeA - timeB;
-    }
-    return a.id.localeCompare(b.id);
-  });
-}
-
 export function formatAlarmTime(hours: number, minutes: number): string {
   const safeHours = clampInteger(hours, 0, MAX_ALARM_HOURS);
   const safeMinutes = clampInteger(minutes, 0, MAX_ALARM_MINUTES);

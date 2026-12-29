@@ -1,6 +1,6 @@
 import {
   createInitialWorldClockState,
-  getWorldClockSnapshot,
+  getWorldClockSnapshots,
   reduceWorldClock,
   validateWorldClockState,
   type AppLocale,
@@ -48,14 +48,16 @@ export interface WorldClockController
 
 function buildViewState(
   state: WorldClockState,
-  timeProvider: TimeProvider,
+  nowMs: TimestampMs,
+  localTimeZone: string,
   locale: AppLocale,
   lastStorageError: string | null,
 ): WorldClockViewState {
-  const nowMs = timeProvider.now();
-  const localTimeZone = timeProvider.getLocalTimeZone();
-  const snapshots = state.items.map((item) =>
-    getWorldClockSnapshot(item, nowMs, localTimeZone, locale),
+  const snapshots = getWorldClockSnapshots(
+    state.items,
+    nowMs,
+    localTimeZone,
+    locale,
   );
   return {
     state,
@@ -95,7 +97,13 @@ export function createWorldClockController(
   const initialError = loaded.ok ? null : loaded.error.message;
 
   const store = createExternalStore<WorldClockViewState>(
-    buildViewState(initialDomainState, timeProvider, readLocale(), initialError),
+    buildViewState(
+      initialDomainState,
+      timeProvider.now(),
+      localTz,
+      readLocale(),
+      initialError,
+    ),
   );
 
   let subscriberCount = 0;
@@ -104,14 +112,16 @@ export function createWorldClockController(
 
   const refreshClock = (): void => {
     const current = store.getSnapshot();
+    const currentLocalTz = timeProvider.getLocalTimeZone();
     const syncedState = reduceWorldClock(current.state, {
       type: 'SYNC_LOCAL_TIMEZONE',
-      timeZone: timeProvider.getLocalTimeZone(),
+      timeZone: currentLocalTz,
     });
     store.setState(
       buildViewState(
         syncedState,
-        timeProvider,
+        timeProvider.now(),
+        currentLocalTz,
         readLocale(),
         current.lastStorageError,
       ),
@@ -150,7 +160,8 @@ export function createWorldClockController(
     store.setState(
       buildViewState(
         initialDomainState,
-        timeProvider,
+        timeProvider.now(),
+        timeProvider.getLocalTimeZone(),
         readLocale(),
         writeResult.ok ? null : writeResult.error.message,
       ),

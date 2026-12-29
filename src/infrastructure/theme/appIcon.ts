@@ -35,7 +35,6 @@ export interface RenderClockIconOptions {
 
 export const AMOLED_SURFACE_HEX = '#000000';
 export const DEFAULT_APPLE_TOUCH_SAFE_ZONE_SCALE = 0.78;
-export const DEFAULT_MASKABLE_SAFE_ZONE_SCALE = 0.74;
 
 interface Rgb {
   readonly r: number;
@@ -294,6 +293,7 @@ export function resolveAppIconColors(
     ThemeSurfaceState,
     'resolvedTheme' | 'paletteId' | 'customAccentHex'
   >,
+  preDerivedAccentTokens?: Readonly<Record<CustomAccentProp, string>>,
 ): AppIconColors {
   const paletteTokens = PALETTE_ICON_TOKENS[state.paletteId];
   const base =
@@ -302,10 +302,9 @@ export function resolveAppIconColors(
     state.resolvedTheme === 'amoled' ? AMOLED_SURFACE_HEX : base.surface;
 
   if (state.customAccentHex !== null && isHexColor(state.customAccentHex)) {
-    const derived = deriveAccentTokens(
-      state.customAccentHex,
-      state.resolvedTheme,
-    );
+    const derived =
+      preDerivedAccentTokens ??
+      deriveAccentTokens(state.customAccentHex, state.resolvedTheme);
     return {
       surface,
       primary: derived['--md-sys-color-primary'],

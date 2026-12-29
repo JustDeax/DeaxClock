@@ -26,7 +26,6 @@ export {
   isFocusSession,
   isSessionKind,
   isSessionSource,
-  isStatisticsRange,
   startOfLocalDayMs,
   toLocalDateKey,
   validateActivitySessionRecord,

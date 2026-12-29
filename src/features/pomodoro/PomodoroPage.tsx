@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
@@ -17,7 +17,11 @@ import {
   SkipNextIcon,
   SlidersIcon,
 } from '../../ui';
-import { PomodoroIntervalsWindow } from './PomodoroIntervalsWindow';
+const LazyPomodoroIntervalsWindow = lazy(() =>
+  import('./PomodoroIntervalsWindow').then((m) => ({
+    default: m.PomodoroIntervalsWindow,
+  })),
+);
 
 export interface PomodoroPageProps {
   readonly controller: PomodoroController;
@@ -301,18 +305,22 @@ export function PomodoroPage({ controller, locale }: PomodoroPageProps) {
         )}
       </div>
 
-      <PomodoroIntervalsWindow
-        open={intervalsOpen}
-        onClose={() => {
-          setIntervalsOpen(false);
-        }}
-        config={config}
-        barrelsActive={snapshot.barrelsActive}
-        locale={locale}
-        onUpdateConfig={(patch) => {
-          controller.updateConfig(patch);
-        }}
-      />
+      {intervalsOpen && (
+        <Suspense fallback={null}>
+          <LazyPomodoroIntervalsWindow
+            open
+            onClose={() => {
+              setIntervalsOpen(false);
+            }}
+            config={config}
+            barrelsActive={snapshot.barrelsActive}
+            locale={locale}
+            onUpdateConfig={(patch) => {
+              controller.updateConfig(patch);
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

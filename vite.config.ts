@@ -11,6 +11,12 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       output: {
+        chunkFileNames(chunkInfo): string {
+          if (chunkInfo.name === 'NewYearFireworksOverlay') {
+            return 'assets/special-events-[hash].js';
+          }
+          return 'assets/[name]-[hash].js';
+        },
         manualChunks(id: string): string | undefined {
           const normalizedId = id.replace(/\\/g, '/');
           if (
@@ -19,9 +25,6 @@ export default defineConfig({
             normalizedId.includes('/node_modules/scheduler/')
           ) {
             return 'react-vendor';
-          }
-          if (normalizedId.includes('/src/ui/special-events/')) {
-            return 'special-events';
           }
           return undefined;
         },

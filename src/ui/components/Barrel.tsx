@@ -63,9 +63,11 @@ export function Barrel({
     onChange(wrapRange(normalized + delta, min, max));
   };
 
+  const hasOnChange = onChange !== undefined;
+
   useEffect(() => {
     const element = containerRef.current;
-    if (element === null || !active || onChange === undefined) {
+    if (element === null || !active || !hasOnChange) {
       return;
     }
 
@@ -81,7 +83,7 @@ export function Barrel({
     return () => {
       element.removeEventListener('wheel', handleNativeWheel);
     };
-  }, [active, onChange]);
+  }, [active, hasOnChange]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!active || onChange === undefined) {

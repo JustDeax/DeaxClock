@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-export type IconButtonVariant = 'standard' | 'tonal' | 'filled' | 'outlined';
-export type IconButtonSize = 'sm' | 'md' | 'lg';
+export type IconButtonVariant = 'standard' | 'tonal';
+export type IconButtonSize = 'sm' | 'md';
 
 export interface IconButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {

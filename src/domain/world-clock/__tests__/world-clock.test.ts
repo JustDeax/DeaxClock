@@ -9,6 +9,8 @@ import {
   formatIanaLocationLabel,
   formatUtcOffset,
   getWorldClockSnapshot,
+  getWorldClockSnapshots,
+  isValidTimeZone,
   parseIanaTimeZone,
   reduceWorldClock,
   validateWorldClockState,
@@ -228,5 +230,52 @@ describe('domain/world-clock', () => {
       ],
     });
     expect(invalid.ok).toBe(false);
+  });
+
+  it('batches world clock snapshots with cached Intl.DateTimeFormat accurately across time zones and locales', () => {
+    const nowMs = Date.UTC(2026, 11, 28, 23, 15, 42);
+    const localTimeZone = 'America/New_York';
+    let state = createInitialWorldClockState(localTimeZone);
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: TOKYO_CITY });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: DELHI_CITY });
+    state = reduceWorldClock(state, { type: 'ADD_CITY', city: NEW_YORK_CITY });
+
+    expect(isValidTimeZone('Asia/Tokyo')).toBe(true);
+    expect(isValidTimeZone('Asia/Tokyo')).toBe(true);
+    expect(isValidTimeZone('Invalid/Zone')).toBe(false);
+    expect(isValidTimeZone('Invalid/Zone')).toBe(false);
+
+    for (const locale of ['en', 'ru'] as const) {
+      const batched = getWorldClockSnapshots(
+        state.items,
+        nowMs,
+        localTimeZone,
+        locale,
+      );
+      const individual = state.items.map((item) =>
+        getWorldClockSnapshot(item, nowMs, localTimeZone, locale),
+      );
+      expect(batched).toEqual(individual);
+      expect(batched).toHaveLength(4);
+      expect(batched[0]?.formattedTime).toBe('18:15');
+      expect(batched[0]?.dayDifference).toBe(0);
+      expect(batched[1]?.formattedTime).toBe('08:15');
+      expect(batched[1]?.utcOffsetLabel).toBe('UTC+9');
+      expect(batched[1]?.dayDifference).toBe(1);
+      expect(batched[2]?.formattedTime).toBe('04:45');
+      expect(batched[2]?.utcOffsetLabel).toBe('UTC+5:30');
+      expect(batched[2]?.dayDifference).toBe(1);
+    }
+
+    // Subsequent tick reuses cached formatters cleanly
+    const nextTick = getWorldClockSnapshots(
+      state.items,
+      nowMs + 1_000,
+      localTimeZone,
+      'en',
+    );
+    expect(nextTick[0]?.formattedSeconds).toBe('43');
+    expect(nextTick[1]?.formattedSeconds).toBe('43');
+    expect(getWorldClockSnapshots([], nowMs, localTimeZone, 'en')).toEqual([]);
   });
 });

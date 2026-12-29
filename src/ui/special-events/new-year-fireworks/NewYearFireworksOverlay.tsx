@@ -5,28 +5,26 @@ import {
   CLIMAX_NEW_YEAR_SCHEDULE,
   IDLE_NEW_YEAR_SCHEDULE,
   INTENSE_NEW_YEAR_SCHEDULE,
+  NEW_YEAR_PREVIEW_EVENT,
   evaluateNewYearSchedule,
   type NewYearFireworksPhase,
   type NewYearScheduleSnapshot,
 } from './newYearSchedule';
+
+export { NEW_YEAR_PREVIEW_EVENT };
 
 export type ForcedNewYearFireworksPhase = Exclude<
   NewYearFireworksPhase,
   'idle' | 'standby'
 >;
 
-export interface NewYearPreviewEventDetail {
-  readonly offsetSec?: number;
-}
-
 export interface NewYearFireworksOverlayProps {
   readonly getNowMs?: () => number;
   readonly timeZone?: string;
   readonly tone: FireworksTone;
   readonly forcePhase?: ForcedNewYearFireworksPhase | boolean;
+  readonly initialPreviewDetail?: unknown;
 }
-
-export const NEW_YEAR_PREVIEW_EVENT = 'deax-clock:preview-new-year';
 
 interface PreviewClockAnchor {
   readonly baseTimestampMs: number;
@@ -76,6 +74,7 @@ export function NewYearFireworksOverlay({
   timeZone,
   tone,
   forcePhase,
+  initialPreviewDetail,
 }: NewYearFireworksOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const getNowMsRef = useRef(getNowMs);
@@ -85,14 +84,34 @@ export function NewYearFireworksOverlay({
   toneRef.current = tone;
 
   const previewRef = useRef<PreviewClockAnchor | null>(null);
+  const initialPreviewAppliedRef = useRef(false);
+  if (
+    !initialPreviewAppliedRef.current &&
+    forcePhase === undefined &&
+    initialPreviewDetail !== undefined &&
+    initialPreviewDetail !== false
+  ) {
+    initialPreviewAppliedRef.current = true;
+    const offsetSec = parsePreviewOffsetSec(initialPreviewDetail);
+    previewRef.current = {
+      baseTimestampMs: PREVIEW_MIDNIGHT_UTC_MS + offsetSec * 1000,
+      startedAtPerfMs:
+        typeof performance !== 'undefined' ? performance.now() : 0,
+    };
+  }
+
   const engineRef = useRef<FireworksEngine | null>(null);
   const loopControllerRef = useRef<CanvasLoopController | null>(null);
 
-  const [schedule, setSchedule] = useState<NewYearScheduleSnapshot>(() =>
-    forcePhase !== undefined
-      ? getForcedSchedule(forcePhase)
-      : evaluateNewYearSchedule(getNowMs(), timeZone),
-  );
+  const [schedule, setSchedule] = useState<NewYearScheduleSnapshot>(() => {
+    if (forcePhase !== undefined) {
+      return getForcedSchedule(forcePhase);
+    }
+    if (previewRef.current !== null) {
+      return evaluateNewYearSchedule(previewRef.current.baseTimestampMs, 'UTC');
+    }
+    return evaluateNewYearSchedule(getNowMs(), timeZone);
+  });
   const [isDraining, setIsDraining] = useState(false);
 
   const scheduleRef = useRef<NewYearScheduleSnapshot>(schedule);

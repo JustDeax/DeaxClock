@@ -1,3 +1,5 @@
+export const NEW_YEAR_PREVIEW_EVENT = 'deax-clock:preview-new-year';
+
 export type NewYearFireworksPhase =
   | 'idle'
   | 'standby'
@@ -26,6 +28,18 @@ interface CalendarDateParts {
 }
 
 export const IDLE_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
+  active: false,
+  standby: false,
+  phase: 'idle',
+  elapsedSinceMidnightSec: null,
+  minLaunchIntervalSec: 0,
+  maxLaunchIntervalSec: 0,
+  maxConcurrentRockets: 0,
+  volleyChance: 0,
+  nextPollMs: 60_000,
+});
+
+const NEAR_WINDOW_IDLE_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
   active: false,
   standby: false,
   phase: 'idle',
@@ -226,6 +240,9 @@ export function evaluateNewYearSchedule(
     }
     if (hour === 23 && minute >= 58) {
       return APPROACHING_MIDNIGHT_IDLE_SCHEDULE;
+    }
+    if (hour === 23 && minute >= 55) {
+      return NEAR_WINDOW_IDLE_SCHEDULE;
     }
     return IDLE_NEW_YEAR_SCHEDULE;
   }

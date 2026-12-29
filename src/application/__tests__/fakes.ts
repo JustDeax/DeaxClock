@@ -174,6 +174,10 @@ export class FakeScheduler implements SchedulerPort {
     return this.intervals.size;
   }
 
+  public get activeIntervals(): readonly number[] {
+    return [...this.intervals].map((entry) => entry.intervalMs);
+  }
+
   public every(intervalMs: number, callback: () => void): () => void {
     const entry = { intervalMs, callback };
     this.intervals.add(entry);

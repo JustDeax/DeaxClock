@@ -12,13 +12,7 @@ export {
 } from './hooks/useGridReorder';
 export {
   NEW_YEAR_PREVIEW_EVENT,
-  NewYearFireworksOverlay,
   evaluateNewYearSchedule,
-  type FireworksTone,
-  type ForcedNewYearFireworksPhase,
-  type NewYearFireworksOverlayProps,
   type NewYearFireworksPhase,
-  type NewYearPreviewEventDetail,
   type NewYearScheduleSnapshot,
-  type ShellKind,
-} from './special-events/new-year-fireworks';
+} from './special-events/new-year-fireworks/newYearSchedule';

@@ -102,20 +102,31 @@ function createMockCanvasContext(): MockCanvasContextTracker {
 }
 
 describe('evaluateNewYearSchedule', () => {
-  it('stays completely inactive before 00:00 and activates standby in the final 5 seconds of Dec 31', () => {
+  it('stays completely inactive before 00:00 with 60s idle polling far from midnight, faster near-window polling, and standby in the final 5 seconds of Dec 31', () => {
     const dec31_2200 = Date.UTC(2026, 11, 31, 22, 0, 0);
+    const dec31_2354_59 = Date.UTC(2026, 11, 31, 23, 54, 59);
     const dec31_2355 = Date.UTC(2026, 11, 31, 23, 55, 0);
+    const dec31_2357_59 = Date.UTC(2026, 11, 31, 23, 57, 59);
     const dec31_2359_50 = Date.UTC(2026, 11, 31, 23, 59, 50);
     const dec31_2359_55 = Date.UTC(2026, 11, 31, 23, 59, 55);
     const dec31_2359_56 = Date.UTC(2026, 11, 31, 23, 59, 56);
     const dec31_2359_59_999 = Date.UTC(2026, 11, 31, 23, 59, 59, 999);
 
+    expect(IDLE_NEW_YEAR_SCHEDULE.nextPollMs).toBe(60_000);
     expect(evaluateNewYearSchedule(dec31_2200, 'UTC')).toEqual(
       IDLE_NEW_YEAR_SCHEDULE,
     );
-    expect(evaluateNewYearSchedule(dec31_2355, 'UTC')).toEqual(
+    expect(evaluateNewYearSchedule(dec31_2354_59, 'UTC')).toEqual(
       IDLE_NEW_YEAR_SCHEDULE,
     );
+
+    for (const nearWindowTs of [dec31_2355, dec31_2357_59]) {
+      const nearWindow = evaluateNewYearSchedule(nearWindowTs, 'UTC');
+      expect(nearWindow.active).toBe(false);
+      expect(nearWindow.standby).toBe(false);
+      expect(nearWindow.phase).toBe('idle');
+      expect(nearWindow.nextPollMs).toBe(1_500);
+    }
 
     const nearMidnight = evaluateNewYearSchedule(dec31_2359_50, 'UTC');
     expect(nearMidnight.active).toBe(false);
@@ -214,6 +225,7 @@ describe('evaluateNewYearSchedule', () => {
       expect(snapshot.standby).toBe(false);
       expect(snapshot.phase).toBe('idle');
       expect(snapshot.maxConcurrentRockets).toBe(0);
+      expect(snapshot.nextPollMs).toBe(60_000);
     }
   });
 

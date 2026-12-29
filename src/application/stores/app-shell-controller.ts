@@ -168,7 +168,16 @@ export function createAppShellController(
       JSON.stringify(nextSettings),
     );
 
-    syncSurface(nextSettings, nextResolvedTheme);
+    const surfaceChanged =
+      nextResolvedTheme !== currentState.resolvedTheme ||
+      nextSettings.locale !== currentState.settings.locale ||
+      nextSettings.paletteId !== currentState.settings.paletteId ||
+      nextSettings.customAccentHex !== currentState.settings.customAccentHex ||
+      nextSettings.animationsEnabled !== currentState.settings.animationsEnabled;
+
+    if (surfaceChanged) {
+      syncSurface(nextSettings, nextResolvedTheme);
+    }
 
     store.setState({
       ...currentState,

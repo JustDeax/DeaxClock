@@ -6,32 +6,9 @@ import {
   type ClientIoError,
   type ImageColorExtractorPort,
   type PaletteId,
-  type TranslationKey,
 } from '../../application';
 import { Button, ImageIcon, ModalWindow } from '../../ui';
-
-export interface PaletteDescriptor {
-  readonly id: PaletteId;
-  readonly labelKey: TranslationKey;
-  readonly primary: string;
-  readonly container: string;
-  readonly surface: string;
-}
-
-export const PALETTE_DESCRIPTORS: readonly PaletteDescriptor[] = [
-  { id: 'indigo', labelKey: 'palette.indigo', primary: '#5A73C8', container: '#DBE1FF', surface: '#F9F9FF' },
-  { id: 'teal', labelKey: 'palette.teal', primary: '#168F8E', container: '#9CF1F0', surface: '#F4FBFA' },
-  { id: 'sage', labelKey: 'palette.sage', primary: '#5C9452', container: '#C2F0B4', surface: '#F7FBF2' },
-  { id: 'rose', labelKey: 'palette.rose', primary: '#C9684A', container: '#FFDBCE', surface: '#FFF8F6' },
-  { id: 'amber', labelKey: 'palette.amber', primary: '#C9901E', container: '#FFDF9E', surface: '#FFF8F1' },
-  { id: 'violet', labelKey: 'palette.violet', primary: '#A86499', container: '#FFD7F3', surface: '#FFF7FA' },
-  { id: 'ocean', labelKey: 'palette.ocean', primary: '#2485C7', container: '#CCE5FF', surface: '#F7F9FF' },
-  { id: 'emerald', labelKey: 'palette.emerald', primary: '#1C9A6E', container: '#89F8C7', surface: '#F4FBF6' },
-  { id: 'coral', labelKey: 'palette.coral', primary: '#E66445', container: '#FFDBD1', surface: '#FFF8F6' },
-  { id: 'crimson', labelKey: 'palette.crimson', primary: '#D14767', container: '#FFD9DF', surface: '#FFF8F8' },
-  { id: 'lavender', labelKey: 'palette.lavender', primary: '#836FE0', container: '#E6DEFF', surface: '#FAF8FF' },
-  { id: 'slate', labelKey: 'palette.slate', primary: '#617B91', container: '#C9E6FF', surface: '#F7F9FB' },
-];
+import { PALETTE_DESCRIPTORS } from './palettes';
 
 function getImageErrorMessage(
   locale: AppLocale,

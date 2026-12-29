@@ -1,20 +1,6 @@
-import type { ReactNode } from 'react';
-import {
-  t,
-  type AppLocale,
-  type TabId,
-  type TranslationKey,
-} from '../../application';
-import {
-  AlarmIcon,
-  Button,
-  CheckIcon,
-  GlobeIcon,
-  HourglassIcon,
-  ModalWindow,
-  PomodoroIcon,
-  StopwatchIcon,
-} from '../../ui';
+import { t, type AppLocale, type TabId } from '../../application';
+import { Button, CheckIcon, ModalWindow } from '../../ui';
+import { START_PAGE_OPTIONS } from './startPages';
 
 export interface StartPageWindowProps {
   readonly open: boolean;
@@ -23,46 +9,6 @@ export interface StartPageWindowProps {
   readonly locale: AppLocale;
   readonly onSelect: (tab: TabId) => void;
 }
-
-export interface StartPageOption {
-  readonly id: TabId;
-  readonly labelKey: TranslationKey;
-  readonly descriptionKey: TranslationKey;
-  readonly icon: ReactNode;
-}
-
-export const START_PAGE_OPTIONS: readonly StartPageOption[] = [
-  {
-    id: 'world-clock',
-    labelKey: 'nav.worldClock',
-    descriptionKey: 'settings.startPageDesc.worldClock',
-    icon: <GlobeIcon size={20} />,
-  },
-  {
-    id: 'timer',
-    labelKey: 'nav.timer',
-    descriptionKey: 'settings.startPageDesc.timer',
-    icon: <HourglassIcon size={20} />,
-  },
-  {
-    id: 'pomodoro',
-    labelKey: 'nav.pomodoro',
-    descriptionKey: 'settings.startPageDesc.pomodoro',
-    icon: <PomodoroIcon size={20} />,
-  },
-  {
-    id: 'stopwatch',
-    labelKey: 'nav.stopwatch',
-    descriptionKey: 'settings.startPageDesc.stopwatch',
-    icon: <StopwatchIcon size={20} />,
-  },
-  {
-    id: 'alarm',
-    labelKey: 'nav.alarm',
-    descriptionKey: 'settings.startPageDesc.alarm',
-    icon: <AlarmIcon size={20} />,
-  },
-];
 
 export function StartPageWindow({
   open,

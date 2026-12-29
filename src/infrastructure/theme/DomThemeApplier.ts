@@ -12,27 +12,34 @@ import {
   renderThemedClockIconSvg,
   resolveAppIconColors,
   type AppIconColors,
+  type CustomAccentProp,
 } from './appIcon';
 
 export { deriveAccentTokens } from './appIcon';
 
 const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)';
 const APPLE_TOUCH_ICON_SIZE = 180;
+const DEFAULT_APPLE_TOUCH_DEBOUNCE_MS = 120;
 
 export interface DomThemeApplierOptions {
   readonly doc?: Document;
   readonly createImage?: () => HTMLImageElement;
+  readonly appleTouchDebounceMs?: number;
 }
 
 export class DomThemeApplier implements ThemeSurfacePort {
   private readonly doc?: Document;
   private readonly createImage?: () => HTMLImageElement;
+  private readonly appleTouchDebounceMs: number;
   private lastIconSignature: string | null = null;
   private appleIconRenderSeq = 0;
+  private appleIconTimerId: ReturnType<typeof setTimeout> | null = null;
 
   public constructor(options?: DomThemeApplierOptions) {
     this.doc = options?.doc;
     this.createImage = options?.createImage;
+    this.appleTouchDebounceMs =
+      options?.appleTouchDebounceMs ?? DEFAULT_APPLE_TOUCH_DEBOUNCE_MS;
   }
 
   public apply(state: ThemeSurfaceState): void {
@@ -50,16 +57,17 @@ export class DomThemeApplier implements ThemeSurfacePort {
     root.style.colorScheme =
       state.resolvedTheme === 'light' ? 'light' : 'dark';
 
+    let derivedTokens: Readonly<Record<CustomAccentProp, string>> | undefined;
     if (
       state.customAccentHex !== null &&
       isHexColor(state.customAccentHex)
     ) {
-      const tokens = deriveAccentTokens(
+      derivedTokens = deriveAccentTokens(
         state.customAccentHex,
         state.resolvedTheme,
       );
       for (const prop of CUSTOM_ACCENT_PROPS) {
-        root.style.setProperty(prop, tokens[prop]);
+        root.style.setProperty(prop, derivedTokens[prop]);
       }
     } else {
       for (const prop of CUSTOM_ACCENT_PROPS) {
@@ -67,7 +75,7 @@ export class DomThemeApplier implements ThemeSurfacePort {
       }
     }
 
-    const colors = resolveAppIconColors(state);
+    const colors = resolveAppIconColors(state, derivedTokens);
     this.updateThemeColorMeta(doc, colors.surface);
 
     const signature = `${colors.surface}|${colors.primary}|${colors.primaryContainer}|${colors.onPrimaryContainer}`;
@@ -78,7 +86,7 @@ export class DomThemeApplier implements ThemeSurfacePort {
 
     const faviconSvg = renderThemedClockIconSvg(colors);
     this.updateFaviconLink(doc, buildSvgDataUrl(faviconSvg));
-    this.renderAppleTouchIcon(doc, colors);
+    this.scheduleAppleTouchIcon(doc, colors);
   }
 
   public getSystemPrefersDark(): boolean {
@@ -161,8 +169,31 @@ export class DomThemeApplier implements ThemeSurfacePort {
     }
   }
 
-  private renderAppleTouchIcon(doc: Document, colors: AppIconColors): void {
+  private scheduleAppleTouchIcon(doc: Document, colors: AppIconColors): void {
     const seq = ++this.appleIconRenderSeq;
+    if (this.appleIconTimerId !== null) {
+      clearTimeout(this.appleIconTimerId);
+      this.appleIconTimerId = null;
+    }
+
+    if (this.appleTouchDebounceMs <= 0) {
+      this.renderAppleTouchIcon(doc, colors, seq);
+      return;
+    }
+
+    this.appleIconTimerId = setTimeout(() => {
+      this.appleIconTimerId = null;
+      if (seq === this.appleIconRenderSeq) {
+        this.renderAppleTouchIcon(doc, colors, seq);
+      }
+    }, this.appleTouchDebounceMs);
+  }
+
+  private renderAppleTouchIcon(
+    doc: Document,
+    colors: AppIconColors,
+    seq: number,
+  ): void {
     const img =
       this.createImage !== undefined
         ? this.createImage()

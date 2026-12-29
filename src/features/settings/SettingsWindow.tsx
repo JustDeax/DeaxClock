@@ -1,4 +1,6 @@
 import {
+  Suspense,
+  lazy,
   useEffect,
   useMemo,
   useState,
@@ -45,15 +47,18 @@ import {
   TransferIcon,
   VolumeIcon,
 } from '../../ui';
-import { BackupWindow } from '../backup/BackupWindow';
-import {
-  ColorSchemeWindow,
-  PALETTE_DESCRIPTORS,
-} from './ColorSchemeWindow';
-import {
-  START_PAGE_OPTIONS,
-  StartPageWindow,
-} from './StartPageWindow';
+import { PALETTE_DESCRIPTORS } from './palettes';
+import { START_PAGE_OPTIONS } from './startPages';
+
+const LazyColorSchemeWindow = lazy(() =>
+  import('./ColorSchemeWindow').then((m) => ({ default: m.ColorSchemeWindow })),
+);
+const LazyStartPageWindow = lazy(() =>
+  import('./StartPageWindow').then((m) => ({ default: m.StartPageWindow })),
+);
+const LazyBackupWindow = lazy(() =>
+  import('../backup/BackupWindow').then((m) => ({ default: m.BackupWindow })),
+);
 
 export interface SettingsWindowProps {
   readonly open: boolean;
@@ -1176,45 +1181,57 @@ export function SettingsWindow({
         </div>
       </ModalWindow>
 
-      {/* Nested M3 Sub-Windows */}
-      <ColorSchemeWindow
-        open={open && colorWindowOpen}
-        onClose={() => {
-          setColorWindowOpen(false);
-        }}
-        activePaletteId={settings.paletteId}
-        customAccentHex={settings.customAccentHex}
-        locale={locale}
-        onSelectPalette={(paletteId) => {
-          controller.setPaletteId(paletteId);
-        }}
-        onSelectCustomAccent={(hex) => {
-          controller.setCustomAccentHex(hex);
-        }}
-        imageColorExtractor={imageColorExtractor}
-      />
+      {/* Nested M3 Sub-Windows (lazy-loaded & mounted only when open) */}
+      {open && colorWindowOpen && (
+        <Suspense fallback={null}>
+          <LazyColorSchemeWindow
+            open
+            onClose={() => {
+              setColorWindowOpen(false);
+            }}
+            activePaletteId={settings.paletteId}
+            customAccentHex={settings.customAccentHex}
+            locale={locale}
+            onSelectPalette={(paletteId) => {
+              controller.setPaletteId(paletteId);
+            }}
+            onSelectCustomAccent={(hex) => {
+              controller.setCustomAccentHex(hex);
+            }}
+            imageColorExtractor={imageColorExtractor}
+          />
+        </Suspense>
+      )}
 
-      <StartPageWindow
-        open={open && startPageWindowOpen}
-        onClose={() => {
-          setStartPageWindowOpen(false);
-        }}
-        value={settings.startPage}
-        locale={locale}
-        onSelect={(tab) => {
-          controller.setStartPage(tab);
-        }}
-      />
+      {open && startPageWindowOpen && (
+        <Suspense fallback={null}>
+          <LazyStartPageWindow
+            open
+            onClose={() => {
+              setStartPageWindowOpen(false);
+            }}
+            value={settings.startPage}
+            locale={locale}
+            onSelect={(tab) => {
+              controller.setStartPage(tab);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <BackupWindow
-        open={open && backupWindowOpen}
-        onClose={() => {
-          setBackupWindowOpen(false);
-        }}
-        backupService={backupService}
-        fileTransfer={fileTransfer}
-        locale={locale}
-      />
+      {open && backupWindowOpen && (
+        <Suspense fallback={null}>
+          <LazyBackupWindow
+            open
+            onClose={() => {
+              setBackupWindowOpen(false);
+            }}
+            backupService={backupService}
+            fileTransfer={fileTransfer}
+            locale={locale}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

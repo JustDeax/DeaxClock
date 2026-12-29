@@ -91,6 +91,23 @@ function hasActiveAlarms(state: AlarmState): boolean {
   return state.items.some((alarm) => alarm.status !== 'off');
 }
 
+function hasIdenticalDisplayedCountdowns(
+  prevItems: readonly AlarmViewItem[],
+  nextItems: readonly AlarmViewItem[],
+): boolean {
+  if (prevItems.length !== nextItems.length) {
+    return false;
+  }
+  for (let i = 0; i < prevItems.length; i += 1) {
+    if (
+      prevItems[i]?.countdown?.formatted !== nextItems[i]?.countdown?.formatted
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function createAlarmController(
   deps: AlarmControllerDeps,
 ): AlarmController {
@@ -156,7 +173,14 @@ export function createAlarmController(
       nextError = persist(result.state);
     }
 
-    store.setState(buildViewState(result.state, nowMs, nextError));
+    const nextView = buildViewState(result.state, nowMs, nextError);
+    if (
+      result.state !== current.state ||
+      nextError !== current.lastStorageError ||
+      !hasIdenticalDisplayedCountdowns(current.items, nextView.items)
+    ) {
+      store.setState(nextView);
+    }
     syncChecker(result.state);
 
     if (result.triggeredAlarms.length > 0) {
@@ -173,7 +197,14 @@ export function createAlarmController(
         ? persist(result.state)
         : current.lastStorageError;
 
-    store.setState(buildViewState(result.state, nowMs, nextError));
+    const nextView = buildViewState(result.state, nowMs, nextError);
+    if (
+      result.state !== current.state ||
+      nextError !== current.lastStorageError ||
+      !hasIdenticalDisplayedCountdowns(current.items, nextView.items)
+    ) {
+      store.setState(nextView);
+    }
     syncChecker(result.state);
 
     if (result.triggeredAlarms.length > 0) {

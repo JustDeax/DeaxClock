@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   formatIanaLocationLabel,
   t,
@@ -15,7 +15,9 @@ import {
   TrashIcon,
   useGridReorder,
 } from '../../ui';
-import { AddCityWindow } from './AddCityWindow';
+const LazyAddCityWindow = lazy(() =>
+  import('./AddCityWindow').then((m) => ({ default: m.AddCityWindow })),
+);
 
 export interface WorldClockPageProps {
   readonly controller: WorldClockController;
@@ -290,18 +292,22 @@ export function WorldClockPage({
         </div>
       )}
 
-      <AddCityWindow
-        open={addWindowOpen}
-        onClose={() => {
-          setAddWindowOpen(false);
-        }}
-        existingItems={view.state.items}
-        citySearch={citySearch}
-        locale={locale}
-        onSelectCity={(city) => {
-          controller.addCity(city);
-        }}
-      />
+      {addWindowOpen && (
+        <Suspense fallback={null}>
+          <LazyAddCityWindow
+            open
+            onClose={() => {
+              setAddWindowOpen(false);
+            }}
+            existingItems={view.state.items}
+            citySearch={citySearch}
+            locale={locale}
+            onSelectCity={(city) => {
+              controller.addCity(city);
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

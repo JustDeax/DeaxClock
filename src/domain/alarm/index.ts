@@ -9,7 +9,6 @@ export {
   getAlarmCountdown,
   isAlarmStatus,
   reduceAlarms,
-  sortAlarms,
   validateAlarmItem,
   validateAlarmState,
   type AlarmAction,

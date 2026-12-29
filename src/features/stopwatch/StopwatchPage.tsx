@@ -1,10 +1,11 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { memo, useEffect, useMemo, useSyncExternalStore } from 'react';
 import {
   formatStopwatchTime,
   t,
   type AppLocale,
   type DurationMs,
   type StopwatchController,
+  type StopwatchLap,
 } from '../../application';
 import {
   Button,
@@ -31,11 +32,67 @@ function formatLapTime(ms: DurationMs): string {
   return `${main}.${padTwo(parts.centiseconds)}`;
 }
 
+interface RecordedLapsListProps {
+  readonly laps: readonly StopwatchLap[];
+}
+
+const RecordedLapsList = memo(function RecordedLapsList({
+  laps,
+}: RecordedLapsListProps) {
+  const reversedLaps = useMemo(() => [...laps].reverse(), [laps]);
+
+  const lapExtremes = useMemo(() => {
+    if (laps.length < 2) {
+      return { minDelta: null, maxDelta: null };
+    }
+    let minDelta = Number.POSITIVE_INFINITY;
+    let maxDelta = Number.NEGATIVE_INFINITY;
+    for (const lap of laps) {
+      if (lap.deltaMs < minDelta) {
+        minDelta = lap.deltaMs;
+      }
+      if (lap.deltaMs > maxDelta) {
+        maxDelta = lap.deltaMs;
+      }
+    }
+    if (minDelta === maxDelta) {
+      return { minDelta: null, maxDelta: null };
+    }
+    return { minDelta, maxDelta };
+  }, [laps]);
+
+  return (
+    <>
+      {reversedLaps.map((lap) => {
+        const isFastest =
+          lapExtremes.minDelta !== null && lap.deltaMs === lapExtremes.minDelta;
+        const isSlowest =
+          lapExtremes.maxDelta !== null && lap.deltaMs === lapExtremes.maxDelta;
+        const toneClass = isFastest
+          ? 'md-lap-row--fastest'
+          : isSlowest
+            ? 'md-lap-row--slowest'
+            : '';
+
+        return (
+          <div key={lap.index} className={`md-lap-row ${toneClass}`}>
+            <span>#{lap.index}</span>
+            <span>+{formatLapTime(lap.deltaMs)}</span>
+            <span>{formatLapTime(lap.totalElapsedMs)}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+});
+
 export function StopwatchPage({ controller, locale }: StopwatchPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
   );
+
+  useEffect(() => controller.acquireHighFrequency(), [controller]);
 
   const { state, snapshot } = view;
   const isRunning = state.status === 'running';
@@ -51,31 +108,6 @@ export function StopwatchPage({ controller, locale }: StopwatchPageProps) {
     ? `${padTwo(hours)}:${padTwo(minutes)}:${padTwo(seconds)}`
     : `${padTwo(minutes)}:${padTwo(seconds)}`;
   const centiReadout = `.${padTwo(centiseconds)}`;
-
-  const reversedLaps = useMemo(
-    () => [...state.laps].reverse(),
-    [state.laps],
-  );
-
-  const lapExtremes = useMemo(() => {
-    if (state.laps.length < 2) {
-      return { minDelta: null, maxDelta: null };
-    }
-    let minDelta = Number.POSITIVE_INFINITY;
-    let maxDelta = Number.NEGATIVE_INFINITY;
-    for (const lap of state.laps) {
-      if (lap.deltaMs < minDelta) {
-        minDelta = lap.deltaMs;
-      }
-      if (lap.deltaMs > maxDelta) {
-        maxDelta = lap.deltaMs;
-      }
-    }
-    if (minDelta === maxDelta) {
-      return { minDelta: null, maxDelta: null };
-    }
-    return { minDelta, maxDelta };
-  }, [state.laps]);
 
   const hasLapsPanel = state.laps.length > 0 && snapshot.currentLap !== null;
 
@@ -175,27 +207,7 @@ export function StopwatchPage({ controller, locale }: StopwatchPageProps) {
           </div>
 
           {/* Recorded Laps (Newest First) */}
-          {reversedLaps.map((lap) => {
-            const isFastest =
-              lapExtremes.minDelta !== null &&
-              lap.deltaMs === lapExtremes.minDelta;
-            const isSlowest =
-              lapExtremes.maxDelta !== null &&
-              lap.deltaMs === lapExtremes.maxDelta;
-            const toneClass = isFastest
-              ? 'md-lap-row--fastest'
-              : isSlowest
-                ? 'md-lap-row--slowest'
-                : '';
-
-            return (
-              <div key={lap.index} className={`md-lap-row ${toneClass}`}>
-                <span>#{lap.index}</span>
-                <span>+{formatLapTime(lap.deltaMs)}</span>
-                <span>{formatLapTime(lap.totalElapsedMs)}</span>
-              </div>
-            );
-          })}
+          <RecordedLapsList laps={state.laps} />
         </div>
       )}
     </section>
