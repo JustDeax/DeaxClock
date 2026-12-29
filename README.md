@@ -7,30 +7,27 @@
 <!-- Replace # with your live deployment URL -->
 [Website](#) | [Local Download](https://github.com/JustDeax/DeaxClock/releases)
 
-Fast, distraction-free Material Design 3 clock website with zero backend.
+A fast, clean Material Design 3 clock app right in your browser — no accounts, no ads, no clutter.
 
 </div>
 
 ## Features
 
-- [x] **World Clock** — local clock with optional seconds, live Open-Meteo city search with offline IANA fallback, and drag-to-reorder
-- [x] **Timer** — 3-barrel picker, large countdown ring, looping alerts with gradual volume ramp, and reorderable saved presets
-- [x] **Pomodoro** — customizable work, short break, and long break cycles with progress indicators
-- [x] **Stopwatch** — centisecond precision with live split laps and fastest/slowest highlights
-- [x] **Alarms** — one-time and daily recurring alarms, snooze, fullscreen alert overlay, and browser notifications
-- [x] **Material Design 3 Expressive** — System / Light / Dark / AMOLED themes, 12 palettes, custom HEX and image accent extraction, seasonal snowfall, and midnight New Year fireworks
-- [x] **Keyboard Shortcuts** — arrow navigation across tabs and settings, `Space` / `Backspace` / `Enter` controls
-- [x] **Privacy & Offline First** — local statistics in IndexedDB, EN / RU localization, installable PWA, and JSON Export / Import
+- [x] **World Clock** — See your local time at a glance (with or without seconds) and search any city in the world, even offline.
+- [x] **Timer** — Set countdowns in seconds, save favorite presets for one-click reuse, and drag cards into any order.
+- [x] **Pomodoro** — Stay focused with customizable work, short break, and long break sessions.
+- [x] **Stopwatch** — Measure time accurately with split laps and automatic highlights for your fastest and slowest laps.
+- [x] **Alarms** — Create one-time or daily alarms with snooze, gentle volume ramp-up, and browser notifications.
+- [x] **Personalization** — Light, Dark, and pure black AMOLED themes, 12 color palettes, custom colors, or colors pulled from any image.
+- [x] **Seasonal Touches** — Gentle winter snowfall and a midnight New Year fireworks celebration.
+- [x] **Keyboard Shortcuts** — Switch tabs with arrow keys and control timers smoothly with `Space`, `Backspace`, and `Enter`.
+- [x] **Private & Offline** — Built-in focus statistics, English & Russian languages, easy backup/restore, and home-screen install on mobile. Everything stays on your device.
 
 ## Tech Stack
 
-- React 19
-- TypeScript
-- Vite
-- Tailwind CSS v4
-- CSS Custom Properties (M3 tokens)
-- Web Audio API
-- IndexedDB
+- React 19, TypeScript, Vite
+- Tailwind CSS v4 & Material Design 3 CSS tokens
+- Web Audio API & IndexedDB
 - Vitest
 
 ## Build
@@ -42,7 +39,7 @@ npm install
 npm run dev
 ```
 
-Verify types, run tests, and build the static bundle into `dist/`:
+Build the static site into `dist/`:
 
 ```bash
 npm run typecheck && npm test && npm run build
