@@ -655,7 +655,7 @@ describe('PWA static icon assets, manifest.webmanifest, and index.html anti-FOUC
     };
 
     expect(manifest.description).toBe(
-      'Fast, distraction-free Material Design 3 clock website with zero backend.',
+      'Deax Clock is a clean, calm clock app for focus and everyday productivity',
     );
     expect(manifest.icons).toEqual([
       {
