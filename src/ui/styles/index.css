@@ -1874,12 +1874,12 @@
   align-items: center;
   justify-content: center;
   min-height: 36px;
-  padding: 7px 14px;
+  padding: 7px 11px;
   border: none;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: transparent;
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -2036,6 +2036,40 @@
 .md-setting-row[data-selected='true'] .md-setting-desc {
   color: var(--md-sys-color-on-primary-container);
   opacity: 0.84;
+}
+
+.md-kbd-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.md-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-typescale-font-brand);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.md-kbd-sep {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface-variant);
+  user-select: none;
 }
 
 /* Theme Palette Swatches Grid */

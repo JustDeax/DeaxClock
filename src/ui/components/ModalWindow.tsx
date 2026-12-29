@@ -19,7 +19,7 @@ export interface ModalWindowProps {
 
 const SIZE_CLASSES: Readonly<Record<ModalWindowSize, string>> = {
   sm: 'max-w-[460px]',
-  md: 'max-w-[540px]',
+  md: 'max-w-[560px]',
   lg: 'max-w-[680px]',
 };
 

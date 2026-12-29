@@ -1,42 +1,108 @@
 import { useEffect } from 'react';
-import { TAB_IDS, type AppShellController } from '../application';
+import type { AppContainer } from './container';
+import {
+  dispatchStageKeyboardShortcut,
+  type ShortcutTargetContext,
+} from './keyboardShortcuts';
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
+function isEditableElement(target: EventTarget | null): boolean {
+  if (target instanceof HTMLElement) {
+    const tag = target.tagName;
+    if (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      target.isContentEditable
+    ) {
+      return true;
+    }
   }
-  const tag = target.tagName;
-  return (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    target.isContentEditable
-  );
+
+  if (target instanceof Element) {
+    return (
+      target.closest('input, textarea, select, [contenteditable="true"]') !==
+      null
+    );
+  }
+
+  return false;
 }
 
-export function useKeyboardShortcuts(controller: AppShellController): void {
+function buildTargetContext(
+  target: EventTarget | null,
+  container: AppContainer,
+): ShortcutTargetContext {
+  const element = target instanceof Element ? target : null;
+
+  return {
+    isEditable: isEditableElement(target),
+    isInsideDragHandle:
+      element !== null && element.closest('.md-drag-handle') !== null,
+    isInsideSpinbutton:
+      element !== null && element.closest('[role="spinbutton"]') !== null,
+    isLinkOrSwitch:
+      element !== null && element.closest('a, [role="switch"]') !== null,
+    isNonTransportEnterTarget:
+      element !== null &&
+      element.closest(
+        'a, .md-top-bar, .md-nav-rail, [data-hotkey-enter-ignore="true"]',
+      ) !== null,
+    hasActiveAlert: container.alertService.getSnapshot().activeAlert !== null,
+    hasOpenModal:
+      container.appShell.getSnapshot().activePanel !== null ||
+      document.querySelector('[role="dialog"][aria-modal="true"]') !== null,
+  };
+}
+
+export function useKeyboardShortcuts(container: AppContainer): void {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (isEditableTarget(event.target)) {
-        return;
-      }
+      const context = buildTargetContext(event.target, container);
+      const handled = dispatchStageKeyboardShortcut(event, context, {
+        activeTab: container.appShell.getSnapshot().activeTab,
+        setActiveTab: (tab) => {
+          container.appShell.setActiveTab(tab);
+        },
+        closePanel: () => {
+          container.appShell.closePanel();
+        },
+        togglePanel: (panel) => {
+          container.appShell.togglePanel(panel);
+        },
+        timer: {
+          toggleStartPause: () => {
+            container.timer.toggleStartPause();
+          },
+          reset: () => {
+            container.timer.reset();
+          },
+        },
+        pomodoro: {
+          toggleStartPause: () => {
+            container.pomodoro.toggleStartPause();
+          },
+          resetPhase: () => {
+            container.pomodoro.resetPhase();
+          },
+          nextPhase: () => {
+            container.pomodoro.nextPhase();
+          },
+        },
+        stopwatch: {
+          toggleStartPause: () => {
+            container.stopwatch.toggleStartPause();
+          },
+          reset: () => {
+            container.stopwatch.reset();
+          },
+          lap: () => {
+            container.stopwatch.lap();
+          },
+        },
+      });
 
-      if (event.altKey && !event.ctrlKey && !event.metaKey) {
-        if (event.key >= '1' && event.key <= '5') {
-          const tabIndex = Number(event.key) - 1;
-          const targetTab = TAB_IDS[tabIndex];
-          if (targetTab !== undefined) {
-            event.preventDefault();
-            controller.closePanel();
-            controller.setActiveTab(targetTab);
-          }
-          return;
-        }
-
-        if (event.key === ',') {
-          event.preventDefault();
-          controller.togglePanel('settings');
-        }
+      if (handled) {
+        event.preventDefault();
       }
     };
 
@@ -44,5 +110,5 @@ export function useKeyboardShortcuts(controller: AppShellController): void {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [controller]);
+  }, [container]);
 }

@@ -259,6 +259,7 @@ export function PomodoroPage({ controller, locale }: PomodoroPageProps) {
             variant="surface"
             size="lg"
             fullWidth
+            data-hotkey-enter-ignore="true"
             leadingIcon={<SlidersIcon size={19} />}
             onClick={() => {
               setIntervalsOpen(true);
@@ -289,6 +290,7 @@ export function PomodoroPage({ controller, locale }: PomodoroPageProps) {
         {hasTotals && (
           <button
             type="button"
+            data-hotkey-enter-ignore="true"
             onClick={() => {
               controller.resetAll();
             }}

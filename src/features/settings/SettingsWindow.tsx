@@ -65,7 +65,40 @@ export interface SettingsWindowProps {
   readonly installPrompt: InstallPromptPort;
 }
 
-type SettingsTabId = 'appearance' | 'general' | 'sound' | 'about';
+export const SETTINGS_TAB_IDS = [
+  'appearance',
+  'general',
+  'sound',
+  'hotkeys',
+  'about',
+] as const;
+
+export type SettingsTabId = (typeof SETTINGS_TAB_IDS)[number];
+
+export function resolveNextSettingsTab(
+  current: SettingsTabId,
+  key: string,
+): SettingsTabId | null {
+  const index = SETTINGS_TAB_IDS.indexOf(current);
+  if (index === -1) {
+    return null;
+  }
+
+  if (key === 'ArrowRight' || key === 'ArrowDown') {
+    const next = SETTINGS_TAB_IDS[(index + 1) % SETTINGS_TAB_IDS.length];
+    return next ?? null;
+  }
+
+  if (key === 'ArrowLeft' || key === 'ArrowUp') {
+    const prev =
+      SETTINGS_TAB_IDS[
+        (index - 1 + SETTINGS_TAB_IDS.length) % SETTINGS_TAB_IDS.length
+      ];
+    return prev ?? null;
+  }
+
+  return null;
+}
 
 const SETTINGS_TABS: readonly {
   readonly id: SettingsTabId;
@@ -74,6 +107,7 @@ const SETTINGS_TABS: readonly {
   { id: 'appearance', labelKey: 'settings.tab.appearance' },
   { id: 'general', labelKey: 'settings.tab.general' },
   { id: 'sound', labelKey: 'settings.tab.sound' },
+  { id: 'hotkeys', labelKey: 'settings.tab.hotkeys' },
   { id: 'about', labelKey: 'settings.tab.about' },
 ];
 
@@ -244,6 +278,61 @@ export function SettingsWindow({
   const anySubWindowOpen =
     colorWindowOpen || startPageWindowOpen || backupWindowOpen;
   const modalTitle = t(locale, 'settings.title');
+
+  useEffect(() => {
+    if (!open || anySubWindowOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('input, textarea, select, [contenteditable="true"]') !==
+            null
+        ) {
+          return;
+        }
+      } else if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]') !==
+          null
+      ) {
+        return;
+      }
+
+      const nextTab = resolveNextSettingsTab(activeTab, event.key);
+      if (nextTab === null) {
+        return;
+      }
+
+      event.preventDefault();
+      setActiveTab(nextTab);
+      document
+        .getElementById(`settings-tab-${nextTab}`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, anySubWindowOpen, activeTab]);
 
   const categoryTabs = (
     <div
@@ -862,7 +951,149 @@ export function SettingsWindow({
             </div>
           )}
 
-          {/* TAB 4: About */}
+          {/* TAB 4: Hotkeys */}
+          {activeTab === 'hotkeys' && (
+            <>
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.hotkeys.section.navigationAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.hotkeys.section.navigation')}
+                </h3>
+                <div className="md-settings-group">
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.switchSections')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">←</kbd>
+                      <kbd className="md-kbd">→</kbd>
+                      <kbd className="md-kbd">↑</kbd>
+                      <kbd className="md-kbd">↓</kbd>
+                    </span>
+                  </div>
+
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.switchSettingsTabs')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">←</kbd>
+                      <kbd className="md-kbd">→</kbd>
+                      <kbd className="md-kbd">↑</kbd>
+                      <kbd className="md-kbd">↓</kbd>
+                    </span>
+                  </div>
+
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.jumpToSection')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">Alt</kbd>
+                      <span aria-hidden="true" className="md-kbd-sep">
+                        +
+                      </span>
+                      <kbd className="md-kbd">1–5</kbd>
+                    </span>
+                  </div>
+
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.toggleSettings')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">Alt</kbd>
+                      <span aria-hidden="true" className="md-kbd-sep">
+                        +
+                      </span>
+                      <kbd className="md-kbd">,</kbd>
+                    </span>
+                  </div>
+
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.closeOverlay')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">Esc</kbd>
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.hotkeys.section.playbackAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.hotkeys.section.playback')}
+                </h3>
+                <div className="md-settings-group">
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.startPause')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">
+                        {t(locale, 'settings.hotkeys.key.space')}
+                      </kbd>
+                    </span>
+                  </div>
+
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.reset')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">Backspace</kbd>
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.hotkeys.section.stopwatchAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.hotkeys.section.stopwatch')}
+                </h3>
+                <div className="md-settings-group">
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.addLap')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">Enter</kbd>
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.hotkeys.section.pomodoroAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.hotkeys.section.pomodoro')}
+                </h3>
+                <div className="md-settings-group">
+                  <div className="md-setting-row">
+                    <span className="md-setting-name">
+                      {t(locale, 'settings.hotkeys.nextPhase')}
+                    </span>
+                    <span className="md-kbd-group">
+                      <kbd className="md-kbd">Enter</kbd>
+                    </span>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+
+          {/* TAB 5: About */}
           {activeTab === 'about' && (
             <div className="md-settings-group">
               <div className="md-setting-row md-setting-row--stack gap-3 py-5">

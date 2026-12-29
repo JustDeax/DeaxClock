@@ -220,7 +220,7 @@ function renderActiveTab(
 export function AppShell({ container }: AppShellProps) {
   const controller = container.appShell;
   const state = useAppShell(controller);
-  useKeyboardShortcuts(controller);
+  useKeyboardShortcuts(container);
 
   const headerRef = useRef<HTMLElement | null>(null);
   const brandRef = useRef<HTMLDivElement | null>(null);
