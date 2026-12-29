@@ -268,7 +268,22 @@ export function NewYearFireworksOverlay({
     let rafId: number | null = null;
     let lastTimeMs = 0;
 
-    const engine = new FireworksEngine({ width, height });
+    const reducedMotionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+
+    const hardwareConcurrency =
+      typeof navigator !== 'undefined'
+        ? navigator.hardwareConcurrency
+        : undefined;
+
+    const engine = new FireworksEngine({
+      width,
+      height,
+      hardwareConcurrency,
+      gentleMode: reducedMotionQuery?.matches ?? false,
+    });
     engine.setTone(toneRef.current);
     engineRef.current = engine;
 
@@ -320,13 +335,12 @@ export function NewYearFireworksOverlay({
         return;
       }
 
-      const dtSec =
-        lastTimeMs === 0
-          ? 0.016
-          : Math.min(
-              Math.max((timestampMs - lastTimeMs) / 1000, 0),
-              MAX_DELTA_SEC,
-            );
+      let dtSec = 0.016;
+      if (lastTimeMs !== 0) {
+        const rawFrameMs = timestampMs - lastTimeMs;
+        engine.recordFrameDurationMs(rawFrameMs);
+        dtSec = Math.min(Math.max(rawFrameMs / 1000, 0), MAX_DELTA_SEC);
+      }
       lastTimeMs = timestampMs;
 
       engine.setTone(toneRef.current);
@@ -388,12 +402,22 @@ export function NewYearFireworksOverlay({
       }
     };
 
+    const handleReducedMotionChange = (event: MediaQueryListEvent): void => {
+      engine.setGentleMode(event.matches);
+    };
+
     resizeCanvas();
     loopControllerRef.current = { syncActivity };
     syncActivity();
 
     window.addEventListener('resize', resizeCanvas, { passive: true });
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    if (
+      reducedMotionQuery !== null &&
+      typeof reducedMotionQuery.addEventListener === 'function'
+    ) {
+      reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
+    }
 
     return () => {
       stopLoop();
@@ -403,6 +427,15 @@ export function NewYearFireworksOverlay({
       engineRef.current = null;
       window.removeEventListener('resize', resizeCanvas);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (
+        reducedMotionQuery !== null &&
+        typeof reducedMotionQuery.removeEventListener === 'function'
+      ) {
+        reducedMotionQuery.removeEventListener(
+          'change',
+          handleReducedMotionChange,
+        );
+      }
     };
   }, [shouldMountCanvas]);
 

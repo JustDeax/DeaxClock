@@ -69,10 +69,10 @@ export const CLIMAX_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
   standby: false,
   phase: 'climax',
   elapsedSinceMidnightSec: 0,
-  minLaunchIntervalSec: 0.18,
-  maxLaunchIntervalSec: 0.32,
-  maxConcurrentRockets: 10,
-  volleyChance: 0.9,
+  minLaunchIntervalSec: 0.16,
+  maxLaunchIntervalSec: 0.28,
+  maxConcurrentRockets: 12,
+  volleyChance: 0.92,
   nextPollMs: 80,
 });
 
@@ -81,11 +81,11 @@ export const INTENSE_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze(
     active: true,
     standby: false,
     phase: 'intense',
-    elapsedSinceMidnightSec: 2.5,
-    minLaunchIntervalSec: 0.38,
-    maxLaunchIntervalSec: 0.72,
-    maxConcurrentRockets: 7,
-    volleyChance: 0.65,
+    elapsedSinceMidnightSec: 3.0,
+    minLaunchIntervalSec: 0.3,
+    maxLaunchIntervalSec: 0.58,
+    maxConcurrentRockets: 9,
+    volleyChance: 0.75,
     nextPollMs: 200,
   },
 );
@@ -95,17 +95,17 @@ export const AMBIENT_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze(
     active: true,
     standby: false,
     phase: 'ambient',
-    elapsedSinceMidnightSec: 17.5,
-    minLaunchIntervalSec: 2.0,
-    maxLaunchIntervalSec: 3.6,
-    maxConcurrentRockets: 2,
-    volleyChance: 0.15,
+    elapsedSinceMidnightSec: 18.0,
+    minLaunchIntervalSec: 1.7,
+    maxLaunchIntervalSec: 3.2,
+    maxConcurrentRockets: 3,
+    volleyChance: 0.18,
     nextPollMs: 500,
   },
 );
 
-const CLIMAX_END_SEC = 2.5;
-const INTENSE_END_SEC = 17.5;
+const CLIMAX_END_SEC = 3.0;
+const INTENSE_END_SEC = 18.0;
 const AMBIENT_END_SEC = 300;
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>();

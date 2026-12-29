@@ -16,6 +16,8 @@ export interface FireworksEngineOptions {
   readonly width: number;
   readonly height: number;
   readonly maxParticles?: number;
+  readonly hardwareConcurrency?: number;
+  readonly gentleMode?: boolean;
   readonly random?: () => number;
 }
 
@@ -35,6 +37,8 @@ export interface FireworksEngineStats {
   readonly pendingBursts: number;
   readonly screenFlashAlpha: number;
   readonly pooledParticles: number;
+  readonly adaptiveBudget: number;
+  readonly spawnRateMultiplier: number;
 }
 
 interface RgbColor {
@@ -130,9 +134,21 @@ interface Particle {
   secondaryColor: string;
 }
 
-const DEFAULT_MAX_PARTICLES = 2400;
+const MIN_ADAPTIVE_PARTICLES = 1200;
+const MAX_ADAPTIVE_PARTICLES = 4000;
+const MOBILE_MAX_ADAPTIVE_PARTICLES = 2400;
+const ADAPTIVE_SAMPLE_WINDOW_MS = 600;
+const ADAPTIVE_FAST_FRAME_MS = 14;
+const ADAPTIVE_SLOW_FRAME_MS = 22;
+const ADAPTIVE_MAX_VALID_FRAME_MS = 120;
+const ADAPTIVE_BUDGET_STEP_UP = 250;
+const ADAPTIVE_BUDGET_STEP_DOWN = 350;
+const MIN_FLASH_PULSE_INTERVAL_SEC = 0.4;
+const MAX_SECONDARY_FLASH_ENERGY = 0.14;
+const MAX_SINGLE_FLASH_PULSE = 0.08;
 const MOBILE_BREAKPOINT_PX = 768;
 const MOBILE_DENSITY_SCALE = 0.62;
+const GENTLE_DENSITY_SCALE = 0.52;
 const MAX_STEP_SEC = 0.05;
 const ROCKET_TRAIL_LENGTH = 9;
 const PARTICLE_TRAIL_CAPACITY = 12;
@@ -299,10 +315,17 @@ export class FireworksEngine {
   private width: number;
   private height: number;
   private readonly maxParticles: number;
+  private readonly minAdaptiveParticles: number;
   private readonly random: () => number;
 
   private schedule: NewYearScheduleSnapshot = IDLE_NEW_YEAR_SCHEDULE;
   private tone: FireworksTone = 'dark';
+  private gentleMode: boolean;
+  private adaptiveBudget: number;
+  private emaFrameMs = 16.6;
+  private adaptiveSampleElapsedMs = 0;
+  private spawnRateMultiplier = 1;
+  private timeSinceLastFlashPulseSec = MIN_FLASH_PULSE_INTERVAL_SEC;
 
   private rockets: Rocket[] = [];
   private rocketPool: Rocket[] = [];
@@ -316,7 +339,7 @@ export class FireworksEngine {
     age: 0,
     attackSec: SCREEN_FLASH_ATTACK_SEC,
     decaySec: SCREEN_FLASH_DECAY_SEC,
-    peakScale: 1,
+    peakScale: 0,
     secondaryEnergy: 0,
     currentAlpha: 0,
   };
@@ -328,16 +351,90 @@ export class FireworksEngine {
   public constructor(options: FireworksEngineOptions) {
     this.width = Math.max(1, options.width);
     this.height = Math.max(1, options.height);
-    this.maxParticles = Math.max(
-      64,
-      Math.round(options.maxParticles ?? DEFAULT_MAX_PARTICLES),
+    this.maxParticles =
+      options.maxParticles !== undefined
+        ? Math.max(64, Math.round(options.maxParticles))
+        : MAX_ADAPTIVE_PARTICLES;
+    this.minAdaptiveParticles = Math.min(
+      MIN_ADAPTIVE_PARTICLES,
+      this.maxParticles,
     );
+    this.gentleMode = options.gentleMode ?? false;
     this.random = options.random ?? Math.random;
+
+    const cores = options.hardwareConcurrency;
+    const hasFiniteCores = cores !== undefined && Number.isFinite(cores);
+    let initialBudget = 2400;
+    if (this.isMobileViewport() || (hasFiniteCores && cores <= 4)) {
+      initialBudget = 1600;
+    } else if (hasFiniteCores && cores >= 8) {
+      initialBudget = 2800;
+    }
+
+    this.adaptiveBudget = this.clamp(
+      initialBudget,
+      this.getAdaptiveMinCap(),
+      this.getAdaptiveMaxCap(),
+    );
   }
 
   public resize(width: number, height: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
+    this.adaptiveBudget = this.clamp(
+      this.adaptiveBudget,
+      this.getAdaptiveMinCap(),
+      this.getAdaptiveMaxCap(),
+    );
+  }
+
+  public setGentleMode(enabled: boolean): void {
+    this.gentleMode = enabled;
+    if (enabled) {
+      this.screenFlash.active = false;
+      this.screenFlash.peakScale = 0;
+      this.screenFlash.secondaryEnergy = 0;
+      this.screenFlash.currentAlpha = 0;
+    }
+  }
+
+  public recordFrameDurationMs(frameMs: number): void {
+    if (
+      !Number.isFinite(frameMs) ||
+      frameMs <= 0 ||
+      frameMs > ADAPTIVE_MAX_VALID_FRAME_MS
+    ) {
+      return;
+    }
+
+    this.emaFrameMs = this.emaFrameMs * 0.85 + frameMs * 0.15;
+    this.adaptiveSampleElapsedMs += frameMs;
+
+    if (this.adaptiveSampleElapsedMs < ADAPTIVE_SAMPLE_WINDOW_MS) {
+      return;
+    }
+
+    const minCap = this.getAdaptiveMinCap();
+    const maxCap = this.getAdaptiveMaxCap();
+
+    if (this.emaFrameMs < ADAPTIVE_FAST_FRAME_MS) {
+      this.adaptiveBudget = Math.min(
+        maxCap,
+        this.adaptiveBudget + ADAPTIVE_BUDGET_STEP_UP,
+      );
+      this.spawnRateMultiplier = Math.max(1, this.spawnRateMultiplier - 0.12);
+    } else if (this.emaFrameMs > ADAPTIVE_SLOW_FRAME_MS) {
+      this.adaptiveBudget = Math.max(
+        minCap,
+        this.adaptiveBudget - ADAPTIVE_BUDGET_STEP_DOWN,
+      );
+      this.spawnRateMultiplier = Math.min(
+        1.85,
+        this.spawnRateMultiplier + 0.2,
+      );
+    }
+
+    this.adaptiveSampleElapsedMs = 0;
   }
 
   public setSchedule(schedule: NewYearScheduleSnapshot): void {
@@ -406,9 +503,10 @@ export class FireworksEngine {
     this.pendingBursts.length = 0;
     this.screenFlash.active = false;
     this.screenFlash.age = 0;
-    this.screenFlash.peakScale = 1;
+    this.screenFlash.peakScale = 0;
     this.screenFlash.secondaryEnergy = 0;
     this.screenFlash.currentAlpha = 0;
+    this.timeSinceLastFlashPulseSec = MIN_FLASH_PULSE_INTERVAL_SEC;
     this.climaxTriggeredForSession = false;
     this.nextLaunchTimerSec = 0.25;
   }
@@ -421,6 +519,8 @@ export class FireworksEngine {
       pendingBursts: this.pendingBursts.length,
       screenFlashAlpha: this.screenFlash.currentAlpha,
       pooledParticles: this.particlePool.length,
+      adaptiveBudget: this.adaptiveBudget,
+      spawnRateMultiplier: this.spawnRateMultiplier,
     };
   }
 
@@ -437,7 +537,9 @@ export class FireworksEngine {
   public triggerMidnightClimax(): void {
     this.climaxTriggeredForSession = true;
 
-    const immediateCount = this.randomInt(10, 12);
+    const immediateCount = this.gentleMode
+      ? this.randomInt(7, 9)
+      : this.randomInt(15, 18);
     const kindDeck = this.buildVariedShellDeck(immediateCount);
     const spanStart = this.width * 0.1;
     const spanWidth = this.width * 0.8;
@@ -460,21 +562,25 @@ export class FireworksEngine {
       const kind = kindDeck[i] ?? this.pickShellKind();
       const color =
         kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor();
-      const scale = this.randomRange(0.85, 1.32);
+      const scale = this.gentleMode
+        ? this.randomRange(1.0, 1.35)
+        : this.randomRange(1.15, 1.65);
 
       this.detonateShell(x, y, kind, color, scale, true);
     }
 
-    // Queue a dense staggered cascade wave (7-9 aerial bursts over 0.08s..0.48s)
-    const cascadeCount = this.randomInt(7, 9);
+    // Queue a dense staggered cascade wave over 0.08s..0.52s
+    const cascadeCount = this.gentleMode
+      ? this.randomInt(4, 6)
+      : this.randomInt(9, 13);
     const cascadeDeck = this.buildVariedShellDeck(cascadeCount);
 
     for (let i = 0; i < cascadeCount; i += 1) {
       const progress = (i + 0.5) / cascadeCount;
       const delaySec = this.clamp(
-        0.08 + progress * 0.36 + this.randomRange(-0.03, 0.04),
+        0.08 + progress * 0.4 + this.randomRange(-0.03, 0.04),
         0.08,
-        0.48,
+        0.52,
       );
       const x = this.randomRange(this.width * 0.1, this.width * 0.9);
       const y = this.randomRange(this.height * 0.14, this.height * 0.52);
@@ -488,16 +594,32 @@ export class FireworksEngine {
         y,
         kind,
         color,
-        scale: this.randomRange(0.88, 1.26),
+        scale: this.gentleMode
+          ? this.randomRange(0.95, 1.25)
+          : this.randomRange(1.08, 1.52),
         largeHalo: true,
-        flashPulse: i % 2 === 0 ? this.randomRange(0.055, 0.095) : 0.035,
+        flashPulse: this.gentleMode
+          ? 0
+          : i % 2 === 0
+            ? this.randomRange(0.05, 0.08)
+            : 0.035,
       });
     }
 
-    this.triggerScreenFlash(1.0);
+    if (!this.gentleMode) {
+      this.triggerScreenFlash(1.0);
+    }
   }
 
   public triggerScreenFlash(intensity = 1.0): void {
+    if (this.gentleMode) {
+      this.screenFlash.active = false;
+      this.screenFlash.peakScale = 0;
+      this.screenFlash.secondaryEnergy = 0;
+      this.screenFlash.currentAlpha = 0;
+      return;
+    }
+
     const clamped = this.clamp(intensity, 0.1, 1.0);
     this.screenFlash.active = true;
     this.screenFlash.age = 0;
@@ -505,6 +627,7 @@ export class FireworksEngine {
     this.screenFlash.decaySec = SCREEN_FLASH_DECAY_SEC;
     this.screenFlash.peakScale = clamped;
     this.screenFlash.secondaryEnergy = 0;
+    this.timeSinceLastFlashPulseSec = 0;
     this.screenFlash.currentAlpha = this.computeScreenFlashAlpha();
   }
 
@@ -583,12 +706,12 @@ export class FireworksEngine {
       preferredColor ??
       (kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor());
     const secondaryColor = this.pickContrastingColor(primaryColor);
-    const clampedScale = this.clamp(burstScale, 0.72, 1.4);
+    const clampedScale = this.clamp(burstScale, 0.78, 1.75);
     const speedScale = this.computeViewportSpeedScale() * clampedScale;
 
     const haloRadius = largeHalo
-      ? this.randomRange(140, 220) * this.computeHaloViewportScale()
-      : this.randomRange(84, 136) * this.computeHaloViewportScale();
+      ? this.randomRange(175, 280) * this.computeHaloViewportScale()
+      : this.randomRange(105, 168) * this.computeHaloViewportScale();
 
     this.flashes.push({
       x,
@@ -678,14 +801,18 @@ export class FireworksEngine {
       this.launchAmbientWave(maxConcurrentRockets, volleyChance);
     }
 
-    const minDelay = Math.max(0.14, minLaunchIntervalSec);
-    const maxDelay = Math.max(minDelay, maxLaunchIntervalSec);
+    const minDelay =
+      Math.max(0.14, minLaunchIntervalSec) * this.spawnRateMultiplier;
+    const maxDelay = Math.max(
+      minDelay,
+      maxLaunchIntervalSec * this.spawnRateMultiplier,
+    );
     this.nextLaunchTimerSec = this.randomRange(minDelay, maxDelay);
   }
 
   private launchClimaxWave(maxConcurrentRockets: number): void {
     const effectiveCap = this.getEffectiveMaxParticles();
-    const waveSize = this.random() < 0.62 ? 3 : 2;
+    const waveSize = this.gentleMode ? 2 : this.random() < 0.55 ? 4 : 3;
     const anchorX = this.randomRange(this.width * 0.14, this.width * 0.86);
 
     for (let i = 0; i < waveSize; i += 1) {
@@ -700,9 +827,9 @@ export class FireworksEngine {
             );
       const y = this.randomRange(this.height * 0.14, this.height * 0.5);
 
-      // Climax prioritizes instant aerial bursts (75%) + ultra-fast streaks (25%)
+      // Climax prioritizes instant aerial bursts (78%) + ultra-fast streaks (22%)
       if (
-        this.random() < 0.75 &&
+        this.random() < 0.78 &&
         this.particles.length < Math.floor(effectiveCap * 0.92)
       ) {
         const kind = this.pickShellKind();
@@ -713,16 +840,16 @@ export class FireworksEngine {
           y,
           kind,
           color,
-          this.randomRange(0.86, 1.24),
+          this.randomRange(1.05, 1.45),
           true,
         );
-        this.addScreenFlashPulse(0.03);
+        this.addScreenFlashPulse(0.04);
       } else if (this.rockets.length < maxConcurrentRockets) {
         this.spawnRocket({
           x,
           targetY: y,
           flightDurationSec: this.randomRange(0.36, 0.54),
-          burstScale: this.randomRange(0.92, 1.18),
+          burstScale: this.randomRange(1.05, 1.35),
         });
       }
     }
@@ -733,10 +860,13 @@ export class FireworksEngine {
     volleyChance: number,
   ): void {
     const effectiveCap = this.getEffectiveMaxParticles();
-    let count = 1;
-    if (this.random() < volleyChance) {
-      count = this.random() < 0.42 ? 3 : 2;
-    }
+    const count = this.gentleMode
+      ? this.random() < volleyChance
+        ? 2
+        : 1
+      : this.random() < volleyChance
+        ? 3
+        : 2;
 
     const firstX = this.randomRange(this.width * 0.14, this.width * 0.86);
 
@@ -752,9 +882,9 @@ export class FireworksEngine {
             );
       const targetY = this.randomRange(this.height * 0.15, this.height * 0.48);
 
-      // Mix of fast rising rockets (65%) and direct aerial blooms (35%)
+      // Mix of fast rising rockets (52%) and direct aerial blooms (48%)
       if (
-        this.random() < 0.35 &&
+        this.random() < 0.48 &&
         this.particles.length < Math.floor(effectiveCap * 0.86)
       ) {
         const kind = this.pickShellKind();
@@ -765,7 +895,7 @@ export class FireworksEngine {
           targetY,
           kind,
           color,
-          this.randomRange(0.85, 1.12),
+          this.randomRange(0.98, 1.3),
           false,
         );
       } else if (this.rockets.length < maxConcurrentRockets) {
@@ -773,7 +903,7 @@ export class FireworksEngine {
           x,
           targetY,
           flightDurationSec: this.randomRange(0.55, 0.85),
-          burstScale: this.randomRange(0.88, 1.12),
+          burstScale: this.randomRange(1.0, 1.25),
         });
       }
     }
@@ -794,11 +924,14 @@ export class FireworksEngine {
     this.spawnRocket({
       x: firstX,
       flightDurationSec: this.randomRange(0.82, 1.18),
-      burstScale: this.randomRange(0.86, 1.06),
+      burstScale: this.randomRange(0.95, 1.2),
     });
 
+    const effectiveVolleyChance = this.gentleMode
+      ? volleyChance * 0.5
+      : volleyChance;
     if (
-      this.random() < volleyChance &&
+      this.random() < effectiveVolleyChance &&
       this.rockets.length < maxConcurrentRockets
     ) {
       const direction = this.random() < 0.5 ? 1 : -1;
@@ -808,7 +941,7 @@ export class FireworksEngine {
       this.spawnRocket({
         x: pairedX,
         flightDurationSec: this.randomRange(0.85, 1.2),
-        burstScale: this.randomRange(0.84, 1.04),
+        burstScale: this.randomRange(0.95, 1.18),
       });
     }
   }
@@ -843,18 +976,29 @@ export class FireworksEngine {
   }
 
   private addScreenFlashPulse(amount: number): void {
-    if (amount <= 0) {
+    if (this.gentleMode || amount <= 0) {
       return;
     }
+    if (this.timeSinceLastFlashPulseSec < MIN_FLASH_PULSE_INTERVAL_SEC) {
+      return;
+    }
+
+    const clampedPulse = Math.min(MAX_SINGLE_FLASH_PULSE, amount);
+    this.timeSinceLastFlashPulseSec = 0;
     this.screenFlash.secondaryEnergy = Math.min(
-      0.34,
-      this.screenFlash.secondaryEnergy + amount,
+      MAX_SECONDARY_FLASH_ENERGY,
+      this.screenFlash.secondaryEnergy + clampedPulse,
     );
     this.screenFlash.active = true;
     this.screenFlash.currentAlpha = this.computeScreenFlashAlpha();
   }
 
   private updateScreenFlash(dt: number): void {
+    this.timeSinceLastFlashPulseSec = Math.min(
+      10,
+      this.timeSinceLastFlashPulseSec + dt,
+    );
+
     if (!this.screenFlash.active) {
       this.screenFlash.currentAlpha = 0;
       return;
@@ -1088,7 +1232,7 @@ export class FireworksEngine {
     speedScale: number,
   ): void {
     const count = this.scaleCount(this.randomInt(56, 78));
-    const baseSpeed = this.randomRange(185, 255) * speedScale;
+    const baseSpeed = this.randomRange(215, 295) * speedScale;
 
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + this.randomRange(-0.07, 0.07);
@@ -1105,7 +1249,7 @@ export class FireworksEngine {
         this.randomRange(1.25, 1.85),
         0.966,
         118,
-        this.randomRange(1.9, 2.8),
+        this.randomRange(2.4, 3.6),
         color,
         0.28,
         1,
@@ -1125,7 +1269,7 @@ export class FireworksEngine {
     speedScale: number,
   ): void {
     const count = this.scaleCount(this.randomInt(44, 64));
-    const baseSpeed = this.randomRange(160, 220) * speedScale;
+    const baseSpeed = this.randomRange(185, 255) * speedScale;
 
     for (let i = 0; i < count; i += 1) {
       const angle = (Math.PI * 2 * i) / count + this.randomRange(-0.09, 0.09);
@@ -1139,7 +1283,7 @@ export class FireworksEngine {
         this.randomRange(2.05, 2.85),
         0.946,
         82,
-        this.randomRange(1.6, 2.5),
+        this.randomRange(2.0, 3.1),
         color,
         0.2,
         0.96,
@@ -1161,7 +1305,7 @@ export class FireworksEngine {
   ): void {
     const outerCount = this.scaleCount(this.randomInt(42, 58));
     const innerCount = this.scaleCount(this.randomInt(18, 28));
-    const outerSpeed = this.randomRange(195, 255) * speedScale;
+    const outerSpeed = this.randomRange(225, 295) * speedScale;
     const innerSpeed = outerSpeed * 0.48;
 
     for (let i = 0; i < outerCount; i += 1) {
@@ -1177,7 +1321,7 @@ export class FireworksEngine {
         this.randomRange(1.2, 1.65),
         0.962,
         112,
-        this.randomRange(2.0, 2.9),
+        this.randomRange(2.4, 3.6),
         outerColor,
         0.24,
         1,
@@ -1202,7 +1346,7 @@ export class FireworksEngine {
         this.randomRange(0.95, 1.35),
         0.956,
         96,
-        this.randomRange(1.8, 2.5),
+        this.randomRange(2.2, 3.1),
         innerColor,
         0.22,
         1,
@@ -1224,7 +1368,7 @@ export class FireworksEngine {
   ): void {
     const ringCount = this.scaleCount(this.randomInt(36, 48));
     const coreCount = this.scaleCount(this.randomInt(14, 20));
-    const ringSpeed = this.randomRange(195, 250) * speedScale;
+    const ringSpeed = this.randomRange(225, 288) * speedScale;
 
     const tiltX = this.randomRange(0.35, 1.15);
     const roll = this.randomRange(0, Math.PI * 2);
@@ -1252,7 +1396,7 @@ export class FireworksEngine {
         this.randomRange(1.25, 1.68),
         0.964,
         94,
-        this.randomRange(1.8, 2.7) * Math.max(0.8, perspective),
+        this.randomRange(2.4, 3.5) * Math.max(0.8, perspective),
         ringColor,
         0.25,
         1,
@@ -1277,7 +1421,7 @@ export class FireworksEngine {
         this.randomRange(1.0, 1.45),
         0.952,
         86,
-        this.randomRange(1.6, 2.4),
+        this.randomRange(2.1, 3.0),
         coreColor,
         0.2,
         0.95,
@@ -1298,7 +1442,7 @@ export class FireworksEngine {
     speedScale: number,
   ): void {
     const primaryCount = this.scaleCount(this.randomInt(18, 26));
-    const baseSpeed = this.randomRange(185, 240) * speedScale;
+    const baseSpeed = this.randomRange(215, 276) * speedScale;
 
     for (let i = 0; i < primaryCount; i += 1) {
       const angle =
@@ -1313,7 +1457,7 @@ export class FireworksEngine {
         this.randomRange(1.15, 1.5),
         0.964,
         108,
-        this.randomRange(2.4, 3.3),
+        this.randomRange(2.9, 4.1),
         primaryColor,
         0.3,
         1,
@@ -1334,13 +1478,13 @@ export class FireworksEngine {
     primaryColor: string,
     secondaryColor: string,
   ): void {
-    const microCount = this.isMobileViewport() ? 4 : 5;
+    const microCount = this.gentleMode ? 3 : this.isMobileViewport() ? 4 : 5;
     const microColor = this.tone === 'light' ? secondaryColor : '#F8FAFF';
 
     for (let i = 0; i < microCount; i += 1) {
       const angle =
         (Math.PI * 2 * i) / microCount + this.randomRange(-0.35, 0.35);
-      const speed = this.randomRange(48, 108);
+      const speed = this.randomRange(56, 124);
 
       this.pushParticle(
         x,
@@ -1350,12 +1494,12 @@ export class FireworksEngine {
         this.randomRange(0.32, 0.58),
         0.915,
         115,
-        this.randomRange(1.3, 2.2),
+        this.randomRange(1.6, 2.6),
         i % 2 === 0 ? microColor : primaryColor,
         0.35,
         1,
         3,
-        true,
+        !this.gentleMode,
         'crackle-micro',
         null,
         primaryColor,
@@ -1440,8 +1584,8 @@ export class FireworksEngine {
       Math.hypot(this.width * 0.65, this.height * 0.72),
     );
 
-    const veilAlpha = strength * (isLight ? 0.11 : 0.14);
-    const domePeakAlpha = strength * (isLight ? 0.28 : 0.36);
+    const veilAlpha = strength * (isLight ? 0.14 : 0.18);
+    const domePeakAlpha = strength * (isLight ? 0.34 : 0.44);
 
     ctx.globalAlpha = 1;
     ctx.fillStyle = isLight
@@ -1597,7 +1741,10 @@ export class FireworksEngine {
           ? Math.pow(1 - progress, 1.35)
           : Math.pow(1 - progress, 1.65);
 
-      if (particle.twinkle) {
+      if (
+        particle.twinkle &&
+        !(this.gentleMode && particle.role === 'crackle-micro')
+      ) {
         const wave = Math.sin(
           particle.age * particle.twinkleFreq + particle.twinklePhase,
         );
@@ -1632,8 +1779,8 @@ export class FireworksEngine {
         ctx.globalAlpha = alpha * (particle.role === 'willow' ? 0.68 : 0.54);
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = Math.max(
-          0.65,
-          particle.size * (1 - progress * 0.45) * 0.9,
+          0.85,
+          particle.size * (1 - progress * 0.42) * 0.96,
         );
         ctx.beginPath();
         ctx.moveTo(startX, startY);
@@ -1704,29 +1851,44 @@ export class FireworksEngine {
     return this.width < MOBILE_BREAKPOINT_PX;
   }
 
+  private getAdaptiveMaxCap(): number {
+    return this.isMobileViewport()
+      ? Math.min(this.maxParticles, MOBILE_MAX_ADAPTIVE_PARTICLES)
+      : this.maxParticles;
+  }
+
+  private getAdaptiveMinCap(): number {
+    return Math.min(this.minAdaptiveParticles, this.getAdaptiveMaxCap());
+  }
+
   private getEffectiveMaxParticles(): number {
-    if (!this.isMobileViewport()) {
-      return this.maxParticles;
+    const capped = Math.min(this.adaptiveBudget, this.getAdaptiveMaxCap());
+    if (!this.gentleMode) {
+      return Math.max(64, Math.round(capped));
     }
-    return Math.min(
-      this.maxParticles,
-      Math.max(64, Math.round(this.maxParticles * MOBILE_DENSITY_SCALE)),
+    const minGentleCap = Math.min(
+      600,
+      Math.max(64, Math.round(this.maxParticles * 0.5)),
     );
+    return Math.max(minGentleCap, Math.round(capped * 0.5));
   }
 
   private scaleCount(desktopCount: number): number {
-    const scale = this.isMobileViewport() ? MOBILE_DENSITY_SCALE : 1;
-    return Math.max(8, Math.round(desktopCount * scale));
+    let scale = this.isMobileViewport() ? MOBILE_DENSITY_SCALE : 1;
+    if (this.gentleMode) {
+      scale *= GENTLE_DENSITY_SCALE;
+    }
+    return Math.max(6, Math.round(desktopCount * scale));
   }
 
   private computeViewportSpeedScale(): number {
     const minDimension = Math.min(this.width, this.height);
-    return this.clamp(minDimension / 820, 0.62, 1.18);
+    return this.clamp(minDimension / 680, 0.82, 1.52);
   }
 
   private computeHaloViewportScale(): number {
     const minDimension = Math.min(this.width, this.height);
-    return this.clamp(minDimension / 760, 0.72, 1.18);
+    return this.clamp(minDimension / 640, 0.88, 1.48);
   }
 
   private pickShellKind(): ShellKind {

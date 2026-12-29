@@ -137,13 +137,12 @@ describe('evaluateNewYearSchedule', () => {
     }
   });
 
-  it('evaluates climax (0..2.5s), intense (2.5..17.5s), ambient (17.5..300s), and idle (>= 00:05:00)', () => {
+  it('evaluates climax (0..3.0s), intense (3.0..18.0s), ambient (18.0..300s), and idle (>= 00:05:00)', () => {
     const jan01_0000_000 = Date.UTC(2027, 0, 1, 0, 0, 0, 0);
     const jan01_0001_500 = Date.UTC(2027, 0, 1, 0, 0, 1, 500);
-    const jan01_0002_500 = Date.UTC(2027, 0, 1, 0, 0, 2, 500);
+    const jan01_0002_999 = Date.UTC(2027, 0, 1, 0, 0, 2, 999);
     const jan01_0003_000 = Date.UTC(2027, 0, 1, 0, 0, 3, 0);
-    const jan01_0017_000 = Date.UTC(2027, 0, 1, 0, 0, 17, 0);
-    const jan01_0017_500 = Date.UTC(2027, 0, 1, 0, 0, 17, 500);
+    const jan01_0017_999 = Date.UTC(2027, 0, 1, 0, 0, 17, 999);
     const jan01_0018_000 = Date.UTC(2027, 0, 1, 0, 0, 18, 0);
     const jan01_0230_000 = Date.UTC(2027, 0, 1, 0, 2, 30, 0);
     const jan01_0459_999 = Date.UTC(2027, 0, 1, 0, 4, 59, 999);
@@ -156,34 +155,35 @@ describe('evaluateNewYearSchedule', () => {
     expect(climaxStart.phase).toBe('climax');
     expect(climaxStart.elapsedSinceMidnightSec).toBe(0);
     expect(climaxStart.nextPollMs).toBe(80);
+    expect(climaxStart.maxConcurrentRockets).toBe(12);
 
     const climaxMid = evaluateNewYearSchedule(jan01_0001_500, 'UTC');
     expect(climaxMid.active).toBe(true);
     expect(climaxMid.phase).toBe('climax');
     expect(climaxMid.elapsedSinceMidnightSec).toBeCloseTo(1.5, 3);
 
-    const intenseStart = evaluateNewYearSchedule(jan01_0002_500, 'UTC');
+    const climaxEnd = evaluateNewYearSchedule(jan01_0002_999, 'UTC');
+    expect(climaxEnd.phase).toBe('climax');
+    expect(climaxEnd.elapsedSinceMidnightSec).toBeCloseTo(2.999, 3);
+
+    const intenseStart = evaluateNewYearSchedule(jan01_0003_000, 'UTC');
     expect(intenseStart.active).toBe(true);
     expect(intenseStart.phase).toBe('intense');
-    expect(intenseStart.elapsedSinceMidnightSec).toBeCloseTo(2.5, 3);
+    expect(intenseStart.elapsedSinceMidnightSec).toBeCloseTo(3.0, 3);
     expect(intenseStart.nextPollMs).toBe(200);
+    expect(intenseStart.maxConcurrentRockets).toBe(9);
 
-    expect(evaluateNewYearSchedule(jan01_0003_000, 'UTC').phase).toBe(
-      'intense',
-    );
-    expect(evaluateNewYearSchedule(jan01_0017_000, 'UTC').phase).toBe(
+    expect(evaluateNewYearSchedule(jan01_0017_999, 'UTC').phase).toBe(
       'intense',
     );
 
-    const ambientStart = evaluateNewYearSchedule(jan01_0017_500, 'UTC');
+    const ambientStart = evaluateNewYearSchedule(jan01_0018_000, 'UTC');
     expect(ambientStart.active).toBe(true);
     expect(ambientStart.phase).toBe('ambient');
-    expect(ambientStart.elapsedSinceMidnightSec).toBeCloseTo(17.5, 3);
+    expect(ambientStart.elapsedSinceMidnightSec).toBeCloseTo(18.0, 3);
     expect(ambientStart.nextPollMs).toBe(500);
+    expect(ambientStart.maxConcurrentRockets).toBe(3);
 
-    expect(evaluateNewYearSchedule(jan01_0018_000, 'UTC').phase).toBe(
-      'ambient',
-    );
     expect(evaluateNewYearSchedule(jan01_0230_000, 'UTC').phase).toBe(
       'ambient',
     );
@@ -282,9 +282,9 @@ describe('FireworksEngine', () => {
     engine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
     const instantStats = engine.getStats();
 
-    expect(instantStats.particles).toBeGreaterThan(400);
-    expect(instantStats.flashes).toBeGreaterThanOrEqual(10);
-    expect(instantStats.pendingBursts).toBeGreaterThanOrEqual(7);
+    expect(instantStats.particles).toBeGreaterThan(600);
+    expect(instantStats.flashes).toBeGreaterThanOrEqual(15);
+    expect(instantStats.pendingBursts).toBeGreaterThanOrEqual(9);
     expect(instantStats.screenFlashAlpha).toBeGreaterThan(0);
 
     // Calling setSchedule repeatedly inside climax must not duplicate the opening mega-volley
@@ -493,5 +493,138 @@ describe('FireworksEngine', () => {
       expect(tracker.ctx.globalCompositeOperation).toBe('source-over');
       expect(tracker.ctx.globalAlpha).toBe(1);
     }
+  });
+
+  it('adapts particle budget and spawn rate to real frame durations while ignoring spikes', () => {
+    const engine = new FireworksEngine({
+      width: 1280,
+      height: 720,
+      hardwareConcurrency: 6,
+      random: createDeterministicRandom(2027),
+    });
+
+    expect(engine.getStats().adaptiveBudget).toBe(2400);
+    expect(engine.getStats().spawnRateMultiplier).toBe(1);
+
+    // Spikes > 120ms and invalid durations must be ignored completely
+    for (let i = 0; i < 40; i += 1) {
+      engine.recordFrameDurationMs(250);
+      engine.recordFrameDurationMs(0);
+      engine.recordFrameDurationMs(-16);
+      engine.recordFrameDurationMs(Number.NaN);
+    }
+    expect(engine.getStats().adaptiveBudget).toBe(2400);
+    expect(engine.getStats().spawnRateMultiplier).toBe(1);
+
+    // Sustained fast frames (10ms) scale adaptiveBudget smoothly up to 4000
+    for (let i = 0; i < 500; i += 1) {
+      engine.recordFrameDurationMs(10);
+    }
+    const fastStats = engine.getStats();
+    expect(fastStats.adaptiveBudget).toBe(4000);
+    expect(fastStats.spawnRateMultiplier).toBe(1);
+
+    // Sustained slow frames (30ms) throttle adaptiveBudget down to 1200 and raise spawnRateMultiplier
+    for (let i = 0; i < 250; i += 1) {
+      engine.recordFrameDurationMs(30);
+    }
+    const slowStats = engine.getStats();
+    expect(slowStats.adaptiveBudget).toBe(1200);
+    expect(slowStats.spawnRateMultiplier).toBeGreaterThan(1);
+    expect(slowStats.spawnRateMultiplier).toBeLessThanOrEqual(1.85);
+
+    // Hardware concurrency hints and mobile ceiling (2400)
+    const highCoreDesktop = new FireworksEngine({
+      width: 1440,
+      height: 900,
+      hardwareConcurrency: 12,
+    });
+    expect(highCoreDesktop.getStats().adaptiveBudget).toBe(2800);
+
+    const lowCoreMobile = new FireworksEngine({
+      width: 390,
+      height: 844,
+      hardwareConcurrency: 4,
+    });
+    expect(lowCoreMobile.getStats().adaptiveBudget).toBe(1600);
+    for (let i = 0; i < 500; i += 1) {
+      lowCoreMobile.recordFrameDurationMs(10);
+    }
+    expect(lowCoreMobile.getStats().adaptiveBudget).toBe(2400);
+  });
+
+  it('keeps fireworks running in gentleMode (prefers-reduced-motion) with zero screen flash and reduced density', () => {
+    const normalEngine = new FireworksEngine({
+      width: 1280,
+      height: 720,
+      random: createDeterministicRandom(808),
+    });
+    const gentleEngine = new FireworksEngine({
+      width: 1280,
+      height: 720,
+      gentleMode: true,
+      random: createDeterministicRandom(808),
+    });
+
+    normalEngine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
+    gentleEngine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
+
+    const normalInstant = normalEngine.getStats();
+    const gentleInstant = gentleEngine.getStats();
+
+    expect(gentleInstant.particles).toBeGreaterThan(0);
+    expect(gentleInstant.flashes).toBeGreaterThanOrEqual(7);
+    expect(gentleInstant.pendingBursts).toBeGreaterThanOrEqual(4);
+    expect(gentleInstant.screenFlashAlpha).toBe(0);
+    expect(gentleInstant.particles).toBeLessThan(normalInstant.particles);
+
+    // Advance through peak flash and cascade detonations: gentleMode must never flash
+    for (let step = 0; step < 60; step += 1) {
+      gentleEngine.update(1 / 60, true);
+      expect(gentleEngine.getStats().screenFlashAlpha).toBe(0);
+    }
+    expect(gentleEngine.getStats().particles).toBeGreaterThan(0);
+
+    // Enabling gentleMode dynamically mid-flash immediately clears the screen flash
+    expect(normalEngine.getStats().screenFlashAlpha).toBeGreaterThan(0);
+    normalEngine.setGentleMode(true);
+    expect(normalEngine.getStats().screenFlashAlpha).toBe(0);
+  });
+
+  it('throttles secondary screen flash pulses to WCAG 2.3.1 limits (< 2.5/sec, energy <= 0.14)', () => {
+    const engine = new FireworksEngine({
+      width: 1280,
+      height: 720,
+      random: createDeterministicRandom(31415),
+    });
+
+    // Trigger climax (main flash + dense cascade bursts inside 0.08..0.52s)
+    engine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
+    // Advance past main flash attack (45ms) and well past 1.1s decay while stopping spawn
+    for (let step = 0; step < 80; step += 1) {
+      engine.update(1 / 60, false);
+    }
+    expect(engine.getStats().screenFlashAlpha).toBe(0);
+
+    // Now simulate rapid climax waves where multiple aerial bursts fire within < 400ms
+    let maxSecondaryAlpha = 0;
+    let pulseIncreaseCount = 0;
+    let prevAlpha = 0;
+
+    // Run 1.2s of continuous climax waves (~72 frames); with 0.4s cooldown at most 3 pulses can occur
+    for (let step = 0; step < 72; step += 1) {
+      engine.update(1 / 60, true);
+      const alpha = engine.getStats().screenFlashAlpha;
+      maxSecondaryAlpha = Math.max(maxSecondaryAlpha, alpha);
+      if (alpha > prevAlpha + 0.005) {
+        pulseIncreaseCount += 1;
+      }
+      prevAlpha = alpha;
+    }
+
+    expect(maxSecondaryAlpha).toBeGreaterThan(0);
+    expect(maxSecondaryAlpha).toBeLessThanOrEqual(0.14 + 1e-6);
+    expect(pulseIncreaseCount).toBeGreaterThanOrEqual(1);
+    expect(pulseIncreaseCount).toBeLessThanOrEqual(3);
   });
 });
