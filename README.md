@@ -13,7 +13,7 @@ A fast, clean Material Design 3 clock app right in your browser — no accounts,
 
 ## Features
 
-- [x] **World Clock** — See your local time at a glance (with or without seconds) and search any city in the world, even offline.
+- [x] **World Clock** — See your local time at a glance and search any city in the world, even offline.
 - [x] **Timer** — Set countdowns in seconds, save favorite presets for one-click reuse, and drag cards into any order.
 - [x] **Pomodoro** — Stay focused with customizable work, short break, and long break sessions.
 - [x] **Stopwatch** — Measure time accurately with split laps and automatic highlights for your fastest and slowest laps.

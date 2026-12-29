@@ -1,7 +1,7 @@
 {
   "name": "Deax Clock",
   "short_name": "Deax Clock",
-  "description": "100% client-side Material Design 3 clock suite with World Clock, Timer, Pomodoro, Stopwatch, and Alarms.",
+  "description": "Fast, distraction-free Material Design 3 clock website with zero backend.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
