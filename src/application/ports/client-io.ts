@@ -3,6 +3,7 @@ import type { Result } from '../../domain';
 export interface ClientIoError {
   readonly code:
     | 'IMAGE_DECODE_FAILED'
+    | 'IMAGE_NO_VISIBLE_COLORS'
     | 'FILE_DOWNLOAD_FAILED'
     | 'FILE_READ_FAILED';
   readonly message: string;

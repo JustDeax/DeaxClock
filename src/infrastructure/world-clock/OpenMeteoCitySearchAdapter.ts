@@ -179,7 +179,8 @@ export class OpenMeteoCitySearchAdapter implements CitySearchPort {
       return {
         items: this.listFallbackTimeZones(trimmed),
         source: 'offline',
-        errorMessage: 'Online search unavailable — showing local IANA time zones.',
+        errorMessage:
+          'Online search unavailable — showing built-in cities and time zones.',
       };
     }
 
@@ -216,7 +217,7 @@ export class OpenMeteoCitySearchAdapter implements CitySearchPort {
         return {
           items: this.listFallbackTimeZones(trimmed),
           source: 'offline',
-          errorMessage: `Online lookup failed (HTTP ${response.status}) — showing local IANA time zones.`,
+          errorMessage: `Online search failed (HTTP ${response.status}) — showing built-in cities and time zones.`,
         };
       }
 
@@ -225,7 +226,8 @@ export class OpenMeteoCitySearchAdapter implements CitySearchPort {
         return {
           items: this.listFallbackTimeZones(trimmed),
           source: 'offline',
-          errorMessage: 'Unexpected geocoding response — showing local IANA time zones.',
+          errorMessage:
+            'Unexpected search response — showing built-in cities and time zones.',
         };
       }
 
@@ -250,7 +252,8 @@ export class OpenMeteoCitySearchAdapter implements CitySearchPort {
         return {
           items: this.listFallbackTimeZones(trimmed),
           source: 'offline',
-          errorMessage: 'Unexpected geocoding payload — showing local IANA time zones.',
+          errorMessage:
+            'Unexpected search response — showing built-in cities and time zones.',
         };
       }
 
@@ -279,9 +282,9 @@ export class OpenMeteoCitySearchAdapter implements CitySearchPort {
         };
       }
       const reason = timedOut
-        ? 'Search timed out — showing local IANA time zones.'
-        : 'Offline mode — showing local IANA time zones.';
-      console.warn('Open-Meteo city search failed, using IANA fallback:', error);
+        ? 'Search timed out — showing built-in cities and time zones.'
+        : 'Offline mode — showing built-in cities and time zones.';
+      console.warn('City search failed, using built-in fallback:', error);
       return {
         items: this.listFallbackTimeZones(trimmed),
         source: 'offline',

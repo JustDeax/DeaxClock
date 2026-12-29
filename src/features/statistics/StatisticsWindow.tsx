@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   formatDurationHms,
   getIntlLocaleTag,
+  localizeBuiltInTimerLabel,
   t,
   type ActivitySessionRecord,
   type AppLocale,
@@ -191,7 +192,11 @@ function sessionSubtitle(
     parts.push(t(locale, 'pomodoro.phase.work'));
   }
   if (session.label !== undefined) {
-    parts.push(session.label);
+    const label =
+      session.source === 'timer'
+        ? (localizeBuiltInTimerLabel(locale, session.label) ?? session.label)
+        : session.label;
+    parts.push(label);
   }
   return parts.join(' · ');
 }

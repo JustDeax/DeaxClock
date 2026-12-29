@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import {
   formatDurationHms,
+  localizeBuiltInTimerLabel,
   t,
   type AppLocale,
   type PomodoroPhase,
@@ -167,6 +168,9 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
 
   // Fullscreen Expressive Alert Overlay for Pomodoro & Timer completion
   const isPomodoro = activeAlert.kind === 'pomodoro';
+  const localizedTimerLabel = isPomodoro
+    ? null
+    : localizeBuiltInTimerLabel(locale, activeAlert.label);
 
   return (
     <div
@@ -198,9 +202,9 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
               {phaseName(locale, activeAlert.nextPhase)}
             </strong>
           </>
-        ) : activeAlert.label !== null && activeAlert.label.length > 0 ? (
+        ) : localizedTimerLabel !== null && localizedTimerLabel.length > 0 ? (
           t(locale, 'alert.timerFinishedWithLabel', {
-            label: activeAlert.label,
+            label: localizedTimerLabel,
           })
         ) : (
           t(locale, 'alert.timerFinished')

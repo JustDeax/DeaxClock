@@ -2,6 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   durationPartsToMs,
   formatDurationHms,
+  localizeBuiltInTimerLabel,
   t,
   type AppLocale,
   type DurationMs,
@@ -55,28 +56,11 @@ function formatCompactDuration(ms: DurationMs): string {
   return full.startsWith('00:') ? full.slice(3) : full;
 }
 
-function getLocalizedPresetName(
-  id: string | null,
-  rawName: string,
-  locale: AppLocale,
-): string {
-  if (id === 'default-quick-break' && rawName === 'Quick Break') {
-    return t(locale, 'timer.preset.quickBreak');
-  }
-  if (id === 'default-focus-sprint' && rawName === 'Focus Sprint') {
-    return t(locale, 'timer.preset.focusSprint');
-  }
-  if (id === 'default-deep-work' && rawName === 'Deep Work') {
-    return t(locale, 'timer.preset.deepWork');
-  }
-  return rawName;
-}
-
 function getSavedTimerDisplayName(
   timer: SavedTimer,
   locale: AppLocale,
 ): string {
-  return getLocalizedPresetName(timer.id, timer.name, locale);
+  return localizeBuiltInTimerLabel(locale, timer.name) ?? timer.name;
 }
 
 export function TimerPage({ controller, locale }: TimerPageProps) {
@@ -110,10 +94,10 @@ export function TimerPage({ controller, locale }: TimerPageProps) {
     (isPaused && snapshot.remainingMs > 0) ||
     state.configuredDurationMs > 0;
 
-  const localizedActiveLabel =
-    state.activeLabel !== null
-      ? getLocalizedPresetName(state.activeSavedTimerId, state.activeLabel, locale)
-      : null;
+  const localizedActiveLabel = localizeBuiltInTimerLabel(
+    locale,
+    state.activeLabel,
+  );
 
   const ringSubtitle = isFinished
     ? t(locale, 'timer.timesUp')

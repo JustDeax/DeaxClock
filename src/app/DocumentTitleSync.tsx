@@ -3,6 +3,7 @@ import {
   durationPartsToMs,
   formatAlarmTime,
   formatDurationHms,
+  localizeBuiltInTimerLabel,
   t,
   type AlarmController,
   type AppLocale,
@@ -54,9 +55,10 @@ function selectTimerTitle(
     return null;
   }
   const app = t(locale, 'common.appName');
+  const localizedLabel = localizeBuiltInTimerLabel(locale, state.activeLabel);
   if (state.status === 'finished') {
-    return state.activeLabel !== null && state.activeLabel.length > 0
-      ? t(locale, 'title.timerDoneWithLabel', { label: state.activeLabel, app })
+    return localizedLabel !== null && localizedLabel.length > 0
+      ? t(locale, 'title.timerDoneWithLabel', { label: localizedLabel, app })
       : t(locale, 'title.timerDone', { app });
   }
 
@@ -67,10 +69,10 @@ function selectTimerTitle(
   if (state.status === 'paused') {
     return t(locale, 'title.timerPaused', { time: compact, app });
   }
-  return state.activeLabel !== null && state.activeLabel.length > 0
+  return localizedLabel !== null && localizedLabel.length > 0
     ? t(locale, 'title.timerRunningWithLabel', {
         time: compact,
-        label: state.activeLabel,
+        label: localizedLabel,
         app,
       })
     : t(locale, 'title.timerRunning', { time: compact, app });

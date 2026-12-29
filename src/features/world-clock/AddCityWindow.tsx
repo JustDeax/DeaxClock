@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  formatUtcOffset,
+  getUtcOffsetMinutes,
   t,
   type AppLocale,
   type CityDefinition,
@@ -29,6 +31,7 @@ const DEBOUNCE_DELAY_MS = 300;
 
 interface CityRowProps {
   readonly city: CityDefinition;
+  readonly utcOffset: string;
   readonly alreadyAdded: boolean;
   readonly addedLabel: string;
   readonly addLabel: string;
@@ -51,11 +54,15 @@ function isCityAlreadyAdded(
 
 function CityRow({
   city,
+  utcOffset,
   alreadyAdded,
   addedLabel,
   addLabel,
   onSelect,
 }: CityRowProps) {
+  const subtitle =
+    city.country.length > 0 ? `${city.country} · ${utcOffset}` : utcOffset;
+
   return (
     <button
       type="button"
@@ -71,7 +78,7 @@ function CityRow({
           className="md-body-small truncate"
           style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
         >
-          {city.country} · {city.timeZone}
+          {subtitle}
         </div>
       </div>
 
@@ -104,6 +111,10 @@ export function AddCityWindow({
   const [source, setSource] = useState<CitySearchSource>('offline');
   const [hasFallbackError, setHasFallbackError] = useState(false);
   const [loading, setLoading] = useState(false);
+  const nowMs = useMemo(() => {
+    void open;
+    return Date.now();
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -253,11 +264,11 @@ export function AddCityWindow({
                   </h3>
 
                   {isSearchingOnlineQuery ? (
-                    <Chip variant={source === 'online' ? 'primary' : 'surface'}>
-                      {source === 'online'
-                        ? t(locale, 'worldClock.openMeteoBadge')
-                        : t(locale, 'worldClock.offlineIanaBadge')}
-                    </Chip>
+                    source === 'offline' ? (
+                      <Chip variant="surface">
+                        {t(locale, 'worldClock.offline')}
+                      </Chip>
+                    ) : null
                   ) : (
                     <span
                       className="md-body-small"
@@ -275,6 +286,9 @@ export function AddCityWindow({
                     <CityRow
                       key={city.id}
                       city={city}
+                      utcOffset={formatUtcOffset(
+                        getUtcOffsetMinutes(city.timeZone, nowMs),
+                      )}
                       alreadyAdded={isCityAlreadyAdded(city, existingItems)}
                       addedLabel={t(locale, 'worldClock.added')}
                       addLabel={t(locale, 'worldClock.add')}

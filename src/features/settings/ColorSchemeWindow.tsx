@@ -3,6 +3,7 @@ import {
   isHexColor,
   t,
   type AppLocale,
+  type ClientIoError,
   type ImageColorExtractorPort,
   type PaletteId,
   type TranslationKey,
@@ -31,6 +32,20 @@ export const PALETTE_DESCRIPTORS: readonly PaletteDescriptor[] = [
   { id: 'lavender', labelKey: 'palette.lavender', primary: '#836FE0', container: '#E6DEFF', surface: '#FAF8FF' },
   { id: 'slate', labelKey: 'palette.slate', primary: '#617B91', container: '#C9E6FF', surface: '#F7F9FB' },
 ];
+
+function getImageErrorMessage(
+  locale: AppLocale,
+  code: ClientIoError['code'],
+): string {
+  switch (code) {
+    case 'IMAGE_DECODE_FAILED':
+      return t(locale, 'colorScheme.error.decodeFailed');
+    case 'IMAGE_NO_VISIBLE_COLORS':
+      return t(locale, 'colorScheme.error.noVisibleColors');
+    default:
+      return t(locale, 'colorScheme.error.generic');
+  }
+}
 
 export interface ColorSchemeWindowProps {
   readonly open: boolean;
@@ -87,7 +102,10 @@ export function ColorSchemeWindow({
     });
     const result = await imageColorExtractor.extractAccentHex(file);
     if (!result.ok) {
-      setImageStatus({ kind: 'error', message: result.error.message });
+      setImageStatus({
+        kind: 'error',
+        message: getImageErrorMessage(locale, result.error.code),
+      });
       return;
     }
     setHexDraft(result.value);

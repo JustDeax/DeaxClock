@@ -1,6 +1,7 @@
 import {
   formatAlarmTime,
   formatDurationHms,
+  localizeBuiltInTimerLabel,
   t,
   type AlarmItem,
   type AppLocale,
@@ -261,10 +262,11 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
       playConfiguredSound(settings.timerSoundId, true);
 
       const { locale } = settings;
+      const localizedLabel = localizeBuiltInTimerLabel(locale, event.label);
       const title =
-        event.label !== null && event.label.length > 0
+        localizedLabel !== null && localizedLabel.length > 0
           ? t(locale, 'notify.timerFinishedTitleWithLabel', {
-              label: event.label,
+              label: localizedLabel,
             })
           : t(locale, 'notify.timerFinishedTitle');
       const body = t(locale, 'notify.timerFinishedBody', {

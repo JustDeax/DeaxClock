@@ -153,7 +153,7 @@ export class ImageColorExtractor implements ImageColorExtractorPort {
       const hex = extractVibrantHexFromRgba(imageData.data);
       if (hex === null) {
         return err({
-          code: 'IMAGE_DECODE_FAILED',
+          code: 'IMAGE_NO_VISIBLE_COLORS',
           message: 'Image contains no visible pixels to extract a color from.',
         });
       }

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import {
   t,
   type AppLocale,
+  type BackupImportError,
   type BackupService,
   type FileTransferPort,
 } from '../../application';
@@ -24,6 +25,22 @@ interface FeedbackMessage {
   readonly kind: 'success' | 'error';
   readonly title: string;
   readonly detail: string;
+}
+
+function getBackupImportErrorDetail(
+  locale: AppLocale,
+  error: BackupImportError,
+): string {
+  if (error.kind === 'storage') {
+    return t(locale, 'backup.error.storageFailed');
+  }
+  if (
+    error.error.code === 'UNSUPPORTED_BACKUP_VERSION' ||
+    error.error.code === 'UNSUPPORTED_SCHEMA_VERSION'
+  ) {
+    return t(locale, 'backup.error.unsupportedVersion');
+  }
+  return t(locale, 'backup.error.invalidFormat');
 }
 
 export function BackupWindow({
@@ -52,7 +69,7 @@ export function BackupWindow({
       setFeedback({
         kind: 'error',
         title: t(locale, 'backup.exportFailed'),
-        detail: result.error.message,
+        detail: t(locale, 'backup.error.exportFailed'),
       });
       return;
     }
@@ -65,7 +82,7 @@ export function BackupWindow({
       setFeedback({
         kind: 'error',
         title: t(locale, 'backup.downloadFailed'),
-        detail: downloadResult.error.message,
+        detail: t(locale, 'backup.error.downloadFailed'),
       });
       return;
     }
@@ -99,7 +116,7 @@ export function BackupWindow({
       setFeedback({
         kind: 'error',
         title: t(locale, 'backup.readFailed'),
-        detail: textResult.error.message,
+        detail: t(locale, 'backup.error.readFailed'),
       });
       return;
     }
@@ -108,15 +125,10 @@ export function BackupWindow({
     setBusy(false);
 
     if (!importResult.ok) {
-      const detail =
-        importResult.error.kind === 'validation'
-          ? `${importResult.error.error.code}: ${importResult.error.error.message}${importResult.error.error.field !== undefined ? ` (${importResult.error.error.field})` : ''}`
-          : importResult.error.error.message;
-
       setFeedback({
         kind: 'error',
         title: t(locale, 'backup.importRejected'),
-        detail,
+        detail: getBackupImportErrorDetail(locale, importResult.error),
       });
       return;
     }

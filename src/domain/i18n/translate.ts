@@ -29,3 +29,21 @@ export function t(
 export function getIntlLocaleTag(locale: AppLocale): string {
   return locale === 'ru' ? 'ru-RU' : 'en-US';
 }
+
+const BUILT_IN_TIMER_LABEL_KEYS: Readonly<Record<string, TranslationKey>> = {
+  'Quick Break': 'timer.preset.quickBreak',
+  'Focus Sprint': 'timer.preset.focusSprint',
+  'Deep Work': 'timer.preset.deepWork',
+  Timer: 'timer.defaultName',
+};
+
+export function localizeBuiltInTimerLabel(
+  locale: AppLocale,
+  label: string | null,
+): string | null {
+  if (label === null) {
+    return null;
+  }
+  const key = BUILT_IN_TIMER_LABEL_KEYS[label];
+  return key !== undefined ? t(locale, key) : label;
+}

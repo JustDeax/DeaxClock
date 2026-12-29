@@ -3,6 +3,7 @@ export { ru } from './ru';
 export {
   TRANSLATIONS,
   getIntlLocaleTag,
+  localizeBuiltInTimerLabel,
   t,
   type TranslationParams,
 } from './translate';
