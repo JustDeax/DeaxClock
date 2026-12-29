@@ -308,6 +308,11 @@ export const ru: TranslationDictionary = {
   'settings.permission.unsupported': 'Не поддерживаются в этом браузере',
   'settings.permission.default': 'Показывать оповещения, когда вкладка в фоне',
   'settings.enable': 'Включить',
+  'settings.section.worldClock': 'Мировое время',
+  'settings.section.worldClockAria': 'Настройки мирового времени',
+  'settings.worldClockSeconds': 'Показывать секунды',
+  'settings.worldClockSecondsDesc':
+    'Отображать секунды на главных часах и карточках городов',
   'settings.section.data': 'Данные и резервная копия',
   'settings.section.dataAria': 'Данные и резервная копия',
   'settings.exportImport': 'Экспорт / Импорт',

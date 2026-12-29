@@ -57,6 +57,7 @@ export interface AppSettings {
   readonly navPosition: DockPosition;
   readonly animationsEnabled: boolean;
   readonly snowfallEnabled: boolean;
+  readonly showWorldClockSeconds: boolean;
   readonly alarmSoundId: SoundPresetId;
   readonly timerSoundId: SoundPresetId;
   readonly graduallyIncreaseSound: boolean;
@@ -72,6 +73,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   navPosition: 'bottom',
   animationsEnabled: true,
   snowfallEnabled: false,
+  showWorldClockSeconds: true,
   alarmSoundId: 'chime',
   timerSoundId: 'bell',
   graduallyIncreaseSound: true,
@@ -228,6 +230,11 @@ export function validateAppSettings(
       ? raw['snowfallEnabled']
       : defaultSnowfallEnabled;
 
+  const showWorldClockSeconds =
+    typeof raw['showWorldClockSeconds'] === 'boolean'
+      ? raw['showWorldClockSeconds']
+      : DEFAULT_APP_SETTINGS.showWorldClockSeconds;
+
   const alarmSoundId = isSoundPresetId(raw['alarmSoundId'])
     ? raw['alarmSoundId']
     : DEFAULT_APP_SETTINGS.alarmSoundId;
@@ -251,6 +258,7 @@ export function validateAppSettings(
     navPosition,
     animationsEnabled,
     snowfallEnabled,
+    showWorldClockSeconds,
     alarmSoundId,
     timerSoundId,
     graduallyIncreaseSound,

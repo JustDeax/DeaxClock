@@ -90,7 +90,9 @@ describe('domain/settings', () => {
     expect(resolveTheme('amoled', false)).toBe('amoled');
   });
 
-  it('validates settings with safe fallbacks, AMOLED mode, snowfallEnabled, and rejects incompatible schemas', () => {
+  it('validates settings with safe fallbacks, AMOLED mode, snowfallEnabled, showWorldClockSeconds, and rejects incompatible schemas', () => {
+    expect(DEFAULT_APP_SETTINGS.showWorldClockSeconds).toBe(true);
+
     const valid = validateAppSettings({
       schemaVersion: SCHEMA_VERSION,
       themeMode: 'amoled',
@@ -99,6 +101,7 @@ describe('domain/settings', () => {
       startPage: 'timer',
       animationsEnabled: false,
       snowfallEnabled: true,
+      showWorldClockSeconds: false,
     });
 
     expect(valid.ok).toBe(true);
@@ -109,10 +112,11 @@ describe('domain/settings', () => {
       expect(valid.value.startPage).toBe('timer');
       expect(valid.value.animationsEnabled).toBe(false);
       expect(valid.value.snowfallEnabled).toBe(true);
+      expect(valid.value.showWorldClockSeconds).toBe(false);
       expect(valid.value.alarmSoundId).toBe(DEFAULT_APP_SETTINGS.alarmSoundId);
     }
 
-    // Legacy payload without snowfallEnabled falls back safely to false
+    // Legacy payload without snowfallEnabled / showWorldClockSeconds falls back safely
     const legacy = validateAppSettings({
       schemaVersion: SCHEMA_VERSION,
       themeMode: 'dark',
@@ -120,6 +124,7 @@ describe('domain/settings', () => {
     expect(legacy.ok).toBe(true);
     if (legacy.ok) {
       expect(legacy.value.snowfallEnabled).toBe(false);
+      expect(legacy.value.showWorldClockSeconds).toBe(true);
     }
 
     const wrongVersion = validateAppSettings({ schemaVersion: 99 });

@@ -29,6 +29,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   IconButton,
   ModalWindow,
   MonitorIcon,
@@ -587,42 +588,6 @@ export function SettingsWindow({
                       </span>
                     </button>
                   ))}
-
-                {/* Export / Import */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBackupWindowOpen(true);
-                  }}
-                  className="md-setting-row md-setting-row--interactive"
-                >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                      style={{
-                        backgroundColor:
-                          'var(--md-sys-color-tertiary-container)',
-                        color: 'var(--md-sys-color-on-tertiary-container)',
-                      }}
-                    >
-                      <TransferIcon size={20} />
-                    </span>
-                    <div className="md-setting-info">
-                      <span className="md-setting-name">
-                        {t(locale, 'settings.exportImport')}
-                      </span>
-                      <span className="md-setting-desc">
-                        {t(locale, 'settings.exportImportDesc')}
-                      </span>
-                    </div>
-                  </div>
-                  <span
-                    className="inline-flex shrink-0"
-                    style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-                  >
-                    <ChevronRightIcon size={20} />
-                  </span>
-                </button>
               </div>
 
               {installState.isMobile &&
@@ -640,6 +605,99 @@ export function SettingsWindow({
                     </span>
                   </div>
                 )}
+
+              {/* Sub-section: World Clock */}
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.section.worldClockAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.section.worldClock')}
+                </h3>
+
+                <div className="md-settings-group">
+                  <div className="md-setting-row">
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: settings.showWorldClockSeconds
+                            ? 'var(--md-sys-color-primary-container)'
+                            : 'var(--md-sys-color-surface-container)',
+                          color: settings.showWorldClockSeconds
+                            ? 'var(--md-sys-color-on-primary-container)'
+                            : 'var(--md-sys-color-on-surface-variant)',
+                        }}
+                      >
+                        <GlobeIcon size={20} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Switch
+                          checked={settings.showWorldClockSeconds}
+                          onCheckedChange={(enabled) => {
+                            controller.setShowWorldClockSeconds(enabled);
+                          }}
+                          label={t(locale, 'settings.worldClockSeconds')}
+                          description={t(
+                            locale,
+                            'settings.worldClockSecondsDesc',
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Sub-section: Data & Backup */}
+              <section
+                className="md-settings-section"
+                aria-label={t(locale, 'settings.section.dataAria')}
+              >
+                <h3 className="md-settings-section-title">
+                  {t(locale, 'settings.section.data')}
+                </h3>
+
+                <div className="md-settings-group">
+                  {/* Export / Import */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBackupWindowOpen(true);
+                    }}
+                    className="md-setting-row md-setting-row--interactive"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor:
+                            'var(--md-sys-color-tertiary-container)',
+                          color: 'var(--md-sys-color-on-tertiary-container)',
+                        }}
+                      >
+                        <TransferIcon size={20} />
+                      </span>
+                      <div className="md-setting-info">
+                        <span className="md-setting-name">
+                          {t(locale, 'settings.exportImport')}
+                        </span>
+                        <span className="md-setting-desc">
+                          {t(locale, 'settings.exportImportDesc')}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className="inline-flex shrink-0"
+                      style={{
+                        color: 'var(--md-sys-color-on-surface-variant)',
+                      }}
+                    >
+                      <ChevronRightIcon size={20} />
+                    </span>
+                  </button>
+                </div>
+              </section>
             </>
           )}
 

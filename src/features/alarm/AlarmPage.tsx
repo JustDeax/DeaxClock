@@ -181,27 +181,15 @@ export function AlarmPage({
         </div>
       )}
 
-      {/* Expressive Empty State or Seamless Reorderable Alarm Cards Grid */}
+      {/* Minimal Empty State or Seamless Reorderable Alarm Cards Grid */}
       {view.items.length === 0 ? (
-        <div className="md-empty-state my-auto">
-          <div className="md-empty-state-icon">
-            <AlarmIcon size={32} />
-          </div>
-          <h2
+        <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+          <p
             className="md-title-large m-0"
-            style={{ color: 'var(--md-sys-color-on-surface)' }}
+            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
           >
             {t(locale, 'alarm.emptyTitle')}
-          </h2>
-          <Button
-            variant="filled"
-            size="md"
-            leadingIcon={<PlusIcon size={20} />}
-            onClick={openAddWindow}
-            className="mt-2"
-          >
-            {t(locale, 'alarm.addAlarm')}
-          </Button>
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">

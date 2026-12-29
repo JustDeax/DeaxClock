@@ -304,6 +304,11 @@ export const en = {
   'settings.permission.unsupported': 'Not supported in this browser',
   'settings.permission.default': 'Allow alerts when tab is in background',
   'settings.enable': 'Enable',
+  'settings.section.worldClock': 'World Clock',
+  'settings.section.worldClockAria': 'World clock settings',
+  'settings.worldClockSeconds': 'Show seconds',
+  'settings.worldClockSecondsDesc':
+    'Display seconds on the local clock and city cards',
   'settings.section.data': 'Data & Backup',
   'settings.section.dataAria': 'Data and backup',
   'settings.exportImport': 'Export / Import',

@@ -1154,6 +1154,25 @@
   transition: transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive);
 }
 
+.md-barrel--xl {
+  border-radius: var(--md-sys-shape-corner-xl);
+  padding: clamp(12px, 2vw, 20px) clamp(14px, 2.4vw, 26px);
+}
+
+.md-barrel--xl .md-barrel__arrow {
+  width: 44px;
+  height: 34px;
+}
+
+.md-barrel__neighbor--xl {
+  font-size: clamp(1.45rem, 3.2vw, 2.35rem);
+  line-height: 1.1;
+}
+
+.md-barrel__current--xl {
+  font-size: clamp(3.35rem, 8.2vw, 6.4rem);
+}
+
 /* ==========================================================================
    M3 Expressive Progress Ring Shell
    ========================================================================== */
@@ -1163,6 +1182,7 @@
   display: grid;
   place-items: center;
   max-width: 100%;
+  container-type: inline-size;
 }
 
 .md-ring-svg {
@@ -1338,13 +1358,34 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
+  gap: clamp(18px, 2.8dvh, 28px);
   padding-bottom: 20px;
 }
 
 .md-center-stage--top {
   justify-content: flex-start;
   padding-top: 16px;
+}
+
+.md-timer-idle-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-bottom: 20px;
+}
+
+.md-timer-hero-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  margin-top: auto;
+  margin-bottom: auto;
+  padding-block: 16px;
+  max-width: 100%;
 }
 
 .md-controls-row {
@@ -1482,32 +1523,36 @@
 .md-time-picker-stage {
   background-color: var(--md-sys-color-surface-container);
   border-radius: var(--md-sys-shape-corner-xl);
-  padding: clamp(20px, 4vw, 34px) clamp(16px, 4.5vw, 44px);
+  padding: clamp(22px, 3.8vw, 40px) clamp(18px, 4.8vw, 54px);
 }
 
 .md-time-sep {
   font-family: var(--md-sys-typescale-font-brand);
-  font-size: clamp(2.1rem, 5.5vw, 3.6rem);
+  font-size: clamp(2.75rem, 6.8vw, 5.25rem);
   font-weight: 800;
   color: var(--md-sys-color-primary);
   line-height: 1;
 }
 
+.md-barrel-tray .md-time-sep {
+  font-size: clamp(2.1rem, 5.5vw, 3.2rem);
+}
+
 .md-ring-digits {
   font-family: var(--md-sys-typescale-font-brand);
   font-weight: 800;
-  font-size: clamp(3.3rem, 11vw, 5.8rem);
+  font-size: clamp(3.75rem, 23.5cqw, 8.25rem);
   letter-spacing: -0.045em;
   line-height: 1;
   color: var(--md-sys-color-on-surface);
 }
 
 .md-ring-digits--has-hours {
-  font-size: clamp(2.5rem, 8.2vw, 4.3rem);
+  font-size: clamp(2.55rem, 15.6cqw, 5.5rem);
 }
 
 .md-ring-sub {
-  font-size: 14px;
+  font-size: clamp(14.5px, 3.3cqw, 18.5px);
   font-weight: 600;
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -1524,12 +1569,12 @@
 }
 
 .md-pomo-tab {
-  height: 40px;
-  padding: 0 20px;
+  height: 44px;
+  padding: 0 24px;
   border: none;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: transparent;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   color: var(--md-sys-color-on-surface-variant);
@@ -1542,6 +1587,7 @@
 
 @media (max-width: 480px) {
   .md-pomo-tab {
+    height: 38px;
     padding: 0 12px;
     font-size: 13px;
   }
@@ -1592,8 +1638,8 @@
 }
 
 .md-pomo-dot {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-surface-container-highest);
   transition:
@@ -1606,7 +1652,7 @@
 }
 
 .md-pomo-dot--current {
-  width: 24px;
+  width: 28px;
   background-color: var(--md-pomo-accent, var(--md-sys-color-primary));
 }
 

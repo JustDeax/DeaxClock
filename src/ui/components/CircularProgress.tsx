@@ -5,7 +5,7 @@ export type CircularProgressTone = 'primary' | 'tertiary' | 'secondary' | 'error
 export interface CircularProgressProps {
   /** Normalized progress value between 0 and 1 */
   readonly progress: number;
-  /** Optional max width in px; defaults to stage-scale min(82vw, 420px) */
+  /** Optional max width in px; defaults to stage-scale clamp(300px, min(88vw, 56dvh), 550px) */
   readonly size?: number;
   readonly strokeWidth?: number;
   readonly tone?: CircularProgressTone;
@@ -34,7 +34,9 @@ export function CircularProgress({
   );
   const dashOffset = 100 * (1 - clamped);
   const resolvedWidth =
-    size !== undefined ? `min(82vw, ${size}px)` : 'min(82vw, 420px)';
+    size !== undefined
+      ? `min(82vw, ${size}px)`
+      : 'clamp(300px, min(88vw, 56dvh), 550px)';
 
   return (
     <div

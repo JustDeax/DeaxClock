@@ -53,6 +53,7 @@ export interface AppShellController extends ExternalStore<AppShellState> {
   setStartPage(startPage: TabId): void;
   setAnimationsEnabled(enabled: boolean): void;
   setSnowfallEnabled(enabled: boolean): void;
+  setShowWorldClockSeconds(enabled: boolean): void;
   setAlarmSoundId(soundId: SoundPresetId): void;
   setTimerSoundId(soundId: SoundPresetId): void;
   setGraduallyIncreaseSound(enabled: boolean): void;
@@ -274,6 +275,10 @@ export function createAppShellController(
 
     setSnowfallEnabled(snowfallEnabled: boolean): void {
       updateSettings((current) => ({ ...current, snowfallEnabled }));
+    },
+
+    setShowWorldClockSeconds(showWorldClockSeconds: boolean): void {
+      updateSettings((current) => ({ ...current, showWorldClockSeconds }));
     },
 
     setAlarmSoundId(alarmSoundId: SoundPresetId): void {

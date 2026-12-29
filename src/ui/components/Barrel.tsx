@@ -11,7 +11,7 @@ export interface BarrelProps {
   readonly label: string;
   readonly decreaseLabel?: string;
   readonly increaseLabel?: string;
-  readonly size?: 'md' | 'lg';
+  readonly size?: 'md' | 'lg' | 'xl';
   readonly formatValue?: (val: number) => string;
 }
 
@@ -97,10 +97,27 @@ export function Barrel({
   };
 
   const currentTextClass =
-    size === 'lg' ? 'md-display-medium' : 'md-headline-medium';
-  const neighborTextClass = size === 'lg' ? 'md-title-large' : 'md-title-medium';
+    size === 'xl'
+      ? 'md-barrel__current--xl'
+      : size === 'lg'
+        ? 'md-display-medium'
+        : 'md-headline-medium';
+  const neighborTextClass =
+    size === 'xl'
+      ? 'md-barrel__neighbor--xl'
+      : size === 'lg'
+        ? 'md-title-large'
+        : 'md-title-medium';
   const minWidthClass =
-    size === 'lg' ? 'min-w-[5.25rem] sm:min-w-[6.75rem]' : 'min-w-[4.5rem]';
+    size === 'xl'
+      ? 'min-w-[5.75rem] sm:min-w-[8.75rem] lg:min-w-[10.5rem]'
+      : size === 'lg'
+        ? 'min-w-[5.25rem] sm:min-w-[6.75rem]'
+        : 'min-w-[4.5rem]';
+  const barrelSizeClass = size === 'xl' ? 'md-barrel--xl' : '';
+  const arrowIconSize = size === 'xl' ? 24 : 20;
+  const unitLabelClass =
+    size === 'xl' ? 'md-label-medium uppercase' : 'md-label-small uppercase';
   const rollClass =
     directionRef.current === 'up'
       ? 'md-barrel-roll-up'
@@ -119,7 +136,7 @@ export function Barrel({
         aria-readonly={!active}
         data-active={active ? 'true' : 'false'}
         onKeyDown={handleKeyDown}
-        className={`md-barrel ${minWidthClass}`}
+        className={`md-barrel ${barrelSizeClass} ${minWidthClass}`}
       >
         <button
           type="button"
@@ -130,7 +147,7 @@ export function Barrel({
           }}
           className="md-barrel__arrow"
         >
-          <ChevronUpIcon size={20} />
+          <ChevronUpIcon size={arrowIconSize} />
         </button>
 
         <div className="flex flex-col items-center justify-center overflow-hidden py-0.5 leading-none">
@@ -175,12 +192,12 @@ export function Barrel({
           }}
           className="md-barrel__arrow"
         >
-          <ChevronDownIcon size={20} />
+          <ChevronDownIcon size={arrowIconSize} />
         </button>
       </div>
 
       <span
-        className="md-label-small uppercase"
+        className={unitLabelClass}
         style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
       >
         {label}

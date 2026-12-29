@@ -301,4 +301,51 @@ describe('application/AppShellController', () => {
 
     reloadedWinter.dispose();
   });
+
+  it('toggles and persists showWorldClockSeconds and resets it back to true on resetSettings()', () => {
+    const storage = createMemoryStorage();
+    const navigation = createFakeNavigation(null);
+    const themeSurface = createFakeThemeSurface(false, 'en');
+
+    const controller = createAppShellController({
+      storage,
+      navigation,
+      themeSurface,
+    });
+
+    expect(controller.getSnapshot().settings.showWorldClockSeconds).toBe(true);
+
+    controller.setShowWorldClockSeconds(false);
+    expect(controller.getSnapshot().settings.showWorldClockSeconds).toBe(false);
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toContain(
+      '"showWorldClockSeconds":false',
+    );
+    controller.dispose();
+
+    // Reloading from storage preserves explicit false value
+    const reloaded = createAppShellController({
+      storage,
+      navigation,
+      themeSurface,
+    });
+    expect(reloaded.getSnapshot().settings.showWorldClockSeconds).toBe(false);
+
+    reloaded.setShowWorldClockSeconds(true);
+    expect(reloaded.getSnapshot().settings.showWorldClockSeconds).toBe(true);
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toContain(
+      '"showWorldClockSeconds":true',
+    );
+
+    reloaded.setShowWorldClockSeconds(false);
+    expect(reloaded.getSnapshot().settings.showWorldClockSeconds).toBe(false);
+
+    // resetSettings() restores default true
+    reloaded.resetSettings();
+    expect(reloaded.getSnapshot().settings.showWorldClockSeconds).toBe(true);
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toContain(
+      '"showWorldClockSeconds":true',
+    );
+
+    reloaded.dispose();
+  });
 });

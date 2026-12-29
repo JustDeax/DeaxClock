@@ -188,6 +188,7 @@ function renderActiveTab(
   tab: TabId,
   container: AppContainer,
   locale: AppLocale,
+  showWorldClockSeconds: boolean,
 ): ReactNode {
   switch (tab) {
     case 'world-clock':
@@ -196,6 +197,7 @@ function renderActiveTab(
           controller={container.worldClock}
           citySearch={container.citySearch}
           locale={locale}
+          showSeconds={showWorldClockSeconds}
         />
       );
     case 'timer':
@@ -446,7 +448,12 @@ export function AppShell({ container }: AppShellProps) {
 
         <main className="md-stage">
           <div className="md-stage__inner">
-            {renderActiveTab(activeTab, container, locale)}
+            {renderActiveTab(
+              activeTab,
+              container,
+              locale,
+              settings.showWorldClockSeconds,
+            )}
           </div>
         </main>
       </div>

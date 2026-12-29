@@ -137,94 +137,94 @@ export function TimerPage({ controller, locale }: TimerPageProps) {
       className="md-animate-page flex flex-1 flex-col gap-8"
     >
       {isIdle ? (
-        /* Idle Setup Stage: Seamless Barrel Picker + Hero Start + Saved Timers */
-        <div
-          className={`md-center-stage ${state.savedTimers.length > 0 ? 'md-center-stage--top' : ''}`}
-        >
-          <div className="md-time-picker-stage flex items-center justify-center gap-2 sm:gap-4">
-            <Barrel
-              value={hours}
-              min={0}
-              max={99}
-              active={snapshot.barrelsActive}
-              label={hoursLabel}
-              decreaseLabel={t(locale, 'common.decreaseUnit', {
-                label: hoursLabel,
-              })}
-              increaseLabel={t(locale, 'common.increaseUnit', {
-                label: hoursLabel,
-              })}
-              size="lg"
-              onChange={(nextHours) => {
-                controller.setDurationParts({
-                  hours: nextHours,
-                  minutes,
-                  seconds,
-                });
-              }}
-            />
-            <span className="md-time-sep pb-6" aria-hidden="true">
-              :
-            </span>
-            <Barrel
-              value={minutes}
-              min={0}
-              max={59}
-              active={snapshot.barrelsActive}
-              label={minutesLabel}
-              decreaseLabel={t(locale, 'common.decreaseUnit', {
-                label: minutesLabel,
-              })}
-              increaseLabel={t(locale, 'common.increaseUnit', {
-                label: minutesLabel,
-              })}
-              size="lg"
-              onChange={(nextMinutes) => {
-                controller.setDurationParts({
-                  hours,
-                  minutes: nextMinutes,
-                  seconds,
-                });
-              }}
-            />
-            <span className="md-time-sep pb-6" aria-hidden="true">
-              :
-            </span>
-            <Barrel
-              value={seconds}
-              min={0}
-              max={59}
-              active={snapshot.barrelsActive}
-              label={secondsLabel}
-              decreaseLabel={t(locale, 'common.decreaseUnit', {
-                label: secondsLabel,
-              })}
-              increaseLabel={t(locale, 'common.increaseUnit', {
-                label: secondsLabel,
-              })}
-              size="lg"
-              onChange={(nextSeconds) => {
-                controller.setDurationParts({
-                  hours,
-                  minutes,
-                  seconds: nextSeconds,
-                });
-              }}
-            />
-          </div>
+        /* Idle Setup Stage: Optically Centered Barrel Picker + Hero Start + Saved Timers */
+        <div className="md-timer-idle-stage">
+          <div className="md-timer-hero-group">
+            <div className="md-time-picker-stage flex items-center justify-center gap-2.5 sm:gap-5 lg:gap-6">
+              <Barrel
+                value={hours}
+                min={0}
+                max={99}
+                active={snapshot.barrelsActive}
+                label={hoursLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: hoursLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: hoursLabel,
+                })}
+                size="xl"
+                onChange={(nextHours) => {
+                  controller.setDurationParts({
+                    hours: nextHours,
+                    minutes,
+                    seconds,
+                  });
+                }}
+              />
+              <span className="md-time-sep pb-6" aria-hidden="true">
+                :
+              </span>
+              <Barrel
+                value={minutes}
+                min={0}
+                max={59}
+                active={snapshot.barrelsActive}
+                label={minutesLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: minutesLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: minutesLabel,
+                })}
+                size="xl"
+                onChange={(nextMinutes) => {
+                  controller.setDurationParts({
+                    hours,
+                    minutes: nextMinutes,
+                    seconds,
+                  });
+                }}
+              />
+              <span className="md-time-sep pb-6" aria-hidden="true">
+                :
+              </span>
+              <Barrel
+                value={seconds}
+                min={0}
+                max={59}
+                active={snapshot.barrelsActive}
+                label={secondsLabel}
+                decreaseLabel={t(locale, 'common.decreaseUnit', {
+                  label: secondsLabel,
+                })}
+                increaseLabel={t(locale, 'common.increaseUnit', {
+                  label: secondsLabel,
+                })}
+                size="xl"
+                onChange={(nextSeconds) => {
+                  controller.setDurationParts({
+                    hours,
+                    minutes,
+                    seconds: nextSeconds,
+                  });
+                }}
+              />
+            </div>
 
-          {/* Hero Start Action */}
-          <div className="md-controls-row">
-            <Button
-              variant="hero"
-              leadingIcon={<PlayIcon size={24} />}
-              disabled={!canStart}
-              onClick={() => {
-                controller.toggleStartPause();
-              }}
-            >
-              {t(locale, 'common.start')}
-            </Button>
+            {/* Hero Start Action */}
+            <div className="md-controls-row">
+              <Button
+                variant="hero"
+                leadingIcon={<PlayIcon size={24} />}
+                disabled={!canStart}
+                onClick={() => {
+                  controller.toggleStartPause();
+                }}
+              >
+                {t(locale, 'common.start')}
+              </Button>
+            </div>
           </div>
 
           {/* Compact Saved Timers Section (Reorderable, No dashed borders) */}

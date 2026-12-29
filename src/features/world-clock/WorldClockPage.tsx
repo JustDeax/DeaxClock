@@ -21,6 +21,7 @@ export interface WorldClockPageProps {
   readonly controller: WorldClockController;
   readonly citySearch: CitySearchPort;
   readonly locale: AppLocale;
+  readonly showSeconds?: boolean;
 }
 
 function formatDayDiffLabel(
@@ -74,6 +75,7 @@ export function WorldClockPage({
   controller,
   citySearch,
   locale,
+  showSeconds = true,
 }: WorldClockPageProps) {
   const view = useSyncExternalStore(
     controller.subscribe,
@@ -154,9 +156,11 @@ export function WorldClockPage({
                     </span>
                     <span>{mm}</span>
                   </span>
-                  <span className="md-clock-hero__seconds">
-                    {currentSnap.formattedSeconds}
-                  </span>
+                  {showSeconds && (
+                    <span className="md-clock-hero__seconds">
+                      {currentSnap.formattedSeconds}
+                    </span>
+                  )}
                 </>
               );
             })()}
@@ -258,14 +262,16 @@ export function WorldClockPage({
                           <span className="md-city-time md-tabular-nums">
                             {snap.formattedTime}
                           </span>
-                          <span
-                            className="md-title-medium md-tabular-nums"
-                            style={{
-                              color: 'var(--md-sys-color-on-surface-variant)',
-                            }}
-                          >
-                            {snap.formattedSeconds}
-                          </span>
+                          {showSeconds && (
+                            <span
+                              className="md-title-medium md-tabular-nums"
+                              style={{
+                                color: 'var(--md-sys-color-on-surface-variant)',
+                              }}
+                            >
+                              {snap.formattedSeconds}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
