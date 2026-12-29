@@ -61,6 +61,8 @@ export interface AlertService extends ExternalStore<AlertViewState> {
   stopSound(): void;
   dismissAlert(): void;
   clearAlarmAlert(): void;
+  clearTimerAlert(): void;
+  clearPomodoroAlert(): void;
   getNotificationPermission(): NotificationPermissionState;
   requestNotificationPermission(): Promise<NotificationPermissionState>;
   notifyTimerFinished(event: TimerFinishedEvent): void;
@@ -85,6 +87,7 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
   let lastSoundRequest: {
     readonly preset: SoundPresetId;
     readonly loop: boolean;
+    readonly graduallyIncrease: boolean;
   } | null = null;
 
   const store = createExternalStore<AlertViewState>({
@@ -98,11 +101,14 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
   const playConfiguredSound = (
     preset: SoundPresetId,
     loop: boolean,
+    graduallyIncreaseOverride?: boolean,
   ): void => {
     const settings = getSettings();
-    lastSoundRequest = { preset, loop };
+    const graduallyIncrease =
+      graduallyIncreaseOverride ?? settings.graduallyIncreaseSound;
+    lastSoundRequest = { preset, loop, graduallyIncrease };
     const result = audio.playPreset(preset, {
-      graduallyIncrease: settings.graduallyIncreaseSound,
+      graduallyIncrease,
       loop,
     });
 
@@ -147,12 +153,16 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
     async retryBlockedAlertSound(): Promise<void> {
       const unlocked = await this.unlockAudio();
       if (unlocked && lastSoundRequest !== null) {
-        playConfiguredSound(lastSoundRequest.preset, lastSoundRequest.loop);
+        playConfiguredSound(
+          lastSoundRequest.preset,
+          lastSoundRequest.loop,
+          lastSoundRequest.graduallyIncrease,
+        );
       }
     },
 
     previewSound(preset: SoundPresetId): void {
-      playConfiguredSound(preset, false);
+      playConfiguredSound(preset, false, false);
     },
 
     stopSound(): void {
@@ -177,12 +187,48 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
     },
 
     clearAlarmAlert(): void {
+      const activeAlert = store.getSnapshot().activeAlert;
+      if (activeAlert !== null && activeAlert.kind !== 'alarm') {
+        return;
+      }
       audio.stop();
       lastSoundRequest = null;
       store.updateState((current) => ({
         ...current,
         activeAlert:
           current.activeAlert?.kind === 'alarm' ? null : current.activeAlert,
+        isSoundPlaying: false,
+        audioAutoplayBlocked: false,
+      }));
+    },
+
+    clearTimerAlert(): void {
+      if (store.getSnapshot().activeAlert?.kind !== 'timer') {
+        return;
+      }
+      audio.stop();
+      lastSoundRequest = null;
+      store.updateState((current) => ({
+        ...current,
+        activeAlert:
+          current.activeAlert?.kind === 'timer' ? null : current.activeAlert,
+        isSoundPlaying: false,
+        audioAutoplayBlocked: false,
+      }));
+    },
+
+    clearPomodoroAlert(): void {
+      if (store.getSnapshot().activeAlert?.kind !== 'pomodoro') {
+        return;
+      }
+      audio.stop();
+      lastSoundRequest = null;
+      store.updateState((current) => ({
+        ...current,
+        activeAlert:
+          current.activeAlert?.kind === 'pomodoro'
+            ? null
+            : current.activeAlert,
         isSoundPlaying: false,
         audioAutoplayBlocked: false,
       }));
@@ -212,7 +258,7 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
         },
       }));
 
-      playConfiguredSound(settings.timerSoundId, false);
+      playConfiguredSound(settings.timerSoundId, true);
 
       const { locale } = settings;
       const title =
@@ -243,7 +289,7 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
         },
       }));
 
-      playConfiguredSound(settings.timerSoundId, false);
+      playConfiguredSound(settings.timerSoundId, true);
 
       const { locale } = settings;
       const finishedLabel = formatPhaseLabel(locale, event.completedPhase);

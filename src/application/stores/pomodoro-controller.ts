@@ -34,6 +34,7 @@ export interface PomodoroControllerDeps {
   readonly scheduler: SchedulerPort;
   readonly onSessionCompleted?: (session: ActivitySessionRecord) => void;
   readonly onPhaseCompleted?: (event: PomodoroPhaseCompletedEvent) => void;
+  readonly onStopAlertAudio?: () => void;
   readonly onUserAudioInteraction?: () => void;
   readonly tickIntervalMs?: number;
 }
@@ -73,6 +74,7 @@ export function createPomodoroController(
     scheduler,
     onSessionCompleted,
     onPhaseCompleted,
+    onStopAlertAudio,
     onUserAudioInteraction,
     tickIntervalMs = 200,
   } = deps;
@@ -211,6 +213,7 @@ export function createPomodoroController(
     },
 
     start(): void {
+      onStopAlertAudio?.();
       onUserAudioInteraction?.();
       dispatch({ type: 'START' });
     },
@@ -221,20 +224,24 @@ export function createPomodoroController(
 
     toggleStartPause(): void {
       if (store.getSnapshot().state.status !== 'running') {
+        onStopAlertAudio?.();
         onUserAudioInteraction?.();
       }
       dispatch({ type: 'TOGGLE_START_PAUSE' });
     },
 
     nextPhase(): void {
+      onStopAlertAudio?.();
       dispatch({ type: 'NEXT_PHASE' });
     },
 
     resetPhase(): void {
+      onStopAlertAudio?.();
       dispatch({ type: 'RESET_PHASE' });
     },
 
     resetAll(): void {
+      onStopAlertAudio?.();
       dispatch({ type: 'RESET_ALL' });
     },
 
@@ -243,6 +250,7 @@ export function createPomodoroController(
     },
 
     restoreState(nextState: PomodoroState): void {
+      onStopAlertAudio?.();
       const nowMs = timeProvider.now();
       const synced = reducePomodoro(nextState, { type: 'TICK' }, nowMs);
       const nextError = persist(synced.state);

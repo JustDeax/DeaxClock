@@ -41,29 +41,35 @@ const PRESET_SPECS: Readonly<Record<SoundPresetId, PresetToneSpec>> = {
   },
 };
 
+const NOTE_PEAK_GAIN = 0.25;
+const GRADUAL_INITIAL_GAIN = 0.06;
+const GRADUAL_RAMP_DURATION_SEC = 20;
+
+function createBrowserAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  if (typeof window.AudioContext === 'function') {
+    return new window.AudioContext();
+  }
+  return null;
+}
+
 export class WebAudioSoundAdapter implements AudioPort {
+  private readonly audioContextFactory: () => AudioContext | null;
   private context: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private activeOscillators: OscillatorNode[] = [];
-  private loopTimerId: number | null = null;
+  private loopTimerId: ReturnType<typeof globalThis.setInterval> | null = null;
   private playing = false;
 
-  private getAudioContextConstructor(): typeof AudioContext | null {
-    if (typeof window === 'undefined') {
-      return null;
-    }
-    if (typeof window.AudioContext === 'function') {
-      return window.AudioContext;
-    }
-    return null;
+  public constructor(audioContextFactory?: () => AudioContext | null) {
+    this.audioContextFactory = audioContextFactory ?? createBrowserAudioContext;
   }
 
   private ensureContext(): AudioContext | null {
-    const AudioCtx = this.getAudioContextConstructor();
-    if (AudioCtx === null) {
-      return null;
-    }
     if (this.context === null) {
-      this.context = new AudioCtx();
+      this.context = this.audioContextFactory();
     }
     return this.context;
   }
@@ -101,7 +107,7 @@ export class WebAudioSoundAdapter implements AudioPort {
   private scheduleMotif(
     ctx: AudioContext,
     spec: PresetToneSpec,
-    peakGain: number,
+    outputNode: AudioNode,
   ): void {
     const baseTime = ctx.currentTime + 0.01;
     spec.frequencies.forEach((frequency, index) => {
@@ -115,13 +121,13 @@ export class WebAudioSoundAdapter implements AudioPort {
 
       gainNode.gain.setValueAtTime(0.0008, startTime);
       gainNode.gain.exponentialRampToValueAtTime(
-        Math.max(0.002, peakGain),
+        NOTE_PEAK_GAIN,
         startTime + 0.035,
       );
       gainNode.gain.exponentialRampToValueAtTime(0.0008, endTime);
 
       oscillator.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      gainNode.connect(outputNode);
 
       oscillator.onended = () => {
         this.activeOscillators = this.activeOscillators.filter(
@@ -165,24 +171,32 @@ export class WebAudioSoundAdapter implements AudioPort {
       const gradual = options?.graduallyIncrease === true;
       const shouldLoop = options?.loop === true;
 
-      let cycleIndex = 0;
-      const gainForCycle = (cycle: number): number => {
-        if (!gradual) {
-          return 0.22;
-        }
-        return Math.min(0.26, 0.05 + cycle * 0.045);
-      };
+      const masterGain = ctx.createGain();
+      masterGain.connect(ctx.destination);
+      if (gradual) {
+        masterGain.gain.setValueAtTime(GRADUAL_INITIAL_GAIN, ctx.currentTime);
+        masterGain.gain.linearRampToValueAtTime(
+          1.0,
+          ctx.currentTime + GRADUAL_RAMP_DURATION_SEC,
+        );
+      } else {
+        masterGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      }
+      this.masterGain = masterGain;
 
       this.playing = true;
-      this.scheduleMotif(ctx, spec, gainForCycle(cycleIndex));
+      this.scheduleMotif(ctx, spec, masterGain);
 
-      if (shouldLoop && typeof window !== 'undefined') {
-        this.loopTimerId = window.setInterval(() => {
-          if (this.context === null || !this.playing) {
+      if (shouldLoop) {
+        this.loopTimerId = globalThis.setInterval(() => {
+          if (
+            this.context === null ||
+            this.masterGain === null ||
+            !this.playing
+          ) {
             return;
           }
-          cycleIndex += 1;
-          this.scheduleMotif(this.context, spec, gainForCycle(cycleIndex));
+          this.scheduleMotif(this.context, spec, this.masterGain);
         }, spec.repeatIntervalMs);
       }
 
@@ -196,7 +210,7 @@ export class WebAudioSoundAdapter implements AudioPort {
 
       return ok(undefined);
     } catch (error: unknown) {
-      this.playing = false;
+      this.stop();
       return err({
         code: 'AUDIO_PLAYBACK_FAILED',
         message:
@@ -208,8 +222,8 @@ export class WebAudioSoundAdapter implements AudioPort {
   }
 
   public stop(): void {
-    if (this.loopTimerId !== null && typeof window !== 'undefined') {
-      window.clearInterval(this.loopTimerId);
+    if (this.loopTimerId !== null) {
+      globalThis.clearInterval(this.loopTimerId);
       this.loopTimerId = null;
     }
 
@@ -222,6 +236,16 @@ export class WebAudioSoundAdapter implements AudioPort {
       }
     }
     this.activeOscillators = [];
+
+    if (this.masterGain !== null) {
+      try {
+        this.masterGain.disconnect();
+      } catch (disconnectError: unknown) {
+        console.debug('Master gain already disconnected.', disconnectError);
+      }
+      this.masterGain = null;
+    }
+
     this.playing = false;
   }
 }

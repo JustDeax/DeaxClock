@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { err, ok, type AppLocale, type Result, type TabId } from '../../domain';
+import { FakeTimeProvider } from '../../domain/shared/__tests__/fake-time-provider';
 import {
   SETTINGS_STORAGE_KEY,
   createAppShellController,
@@ -256,5 +257,48 @@ describe('application/AppShellController', () => {
     );
 
     controller.dispose();
+  });
+
+  it('enables snowfall by default during winter season (1 Dec - 1 Feb), preserves explicit user opt-out, and resets seasonally', () => {
+    const dec29Ms = Date.UTC(2026, 11, 29, 12, 0, 0);
+    const jul15Ms = Date.UTC(2026, 6, 15, 12, 0, 0);
+    const storage = createMemoryStorage();
+    const navigation = createFakeNavigation(null);
+    const themeSurface = createFakeThemeSurface(false, 'en');
+    const timeProvider = new FakeTimeProvider(dec29Ms, 'UTC');
+
+    // First launch on Dec 29 -> snowfallEnabled defaults to true
+    const winterController = createAppShellController({
+      storage,
+      navigation,
+      themeSurface,
+      timeProvider,
+    });
+    expect(winterController.getSnapshot().settings.snowfallEnabled).toBe(true);
+
+    // User explicitly turns snowfall off -> persisted
+    winterController.setSnowfallEnabled(false);
+    expect(winterController.getSnapshot().settings.snowfallEnabled).toBe(false);
+    winterController.dispose();
+
+    // Re-initializing in December preserves explicit false choice
+    const reloadedWinter = createAppShellController({
+      storage,
+      navigation,
+      themeSurface,
+      timeProvider,
+    });
+    expect(reloadedWinter.getSnapshot().settings.snowfallEnabled).toBe(false);
+
+    // resetSettings() in December restores seasonal default (true)
+    reloadedWinter.resetSettings();
+    expect(reloadedWinter.getSnapshot().settings.snowfallEnabled).toBe(true);
+
+    // resetSettings() in July restores off-season default (false)
+    timeProvider.setNow(jul15Ms);
+    reloadedWinter.resetSettings();
+    expect(reloadedWinter.getSnapshot().settings.snowfallEnabled).toBe(false);
+
+    reloadedWinter.dispose();
   });
 });

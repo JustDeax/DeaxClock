@@ -10,6 +10,7 @@ import {
   type Result,
   type SchemaVersion,
   type TabId,
+  type TimestampMs,
   type ValidationError,
 } from '../shared';
 
@@ -118,9 +119,60 @@ export function resolveTheme(
   return mode;
 }
 
+export function isSnowfallSeason(
+  nowMs: TimestampMs,
+  timeZone?: string,
+): boolean {
+  if (!Number.isFinite(nowMs)) {
+    return false;
+  }
+
+  let month: number;
+  let day: number;
+
+  const trimmedTimeZone = timeZone?.trim();
+  if (trimmedTimeZone !== undefined && trimmedTimeZone.length > 0) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: trimmedTimeZone,
+        month: 'numeric',
+        day: 'numeric',
+      }).formatToParts(new Date(nowMs));
+
+      const monthPart = parts.find((part) => part.type === 'month')?.value;
+      const dayPart = parts.find((part) => part.type === 'day')?.value;
+      const parsedMonth =
+        monthPart !== undefined ? Number.parseInt(monthPart, 10) : Number.NaN;
+      const parsedDay =
+        dayPart !== undefined ? Number.parseInt(dayPart, 10) : Number.NaN;
+
+      if (Number.isFinite(parsedMonth) && Number.isFinite(parsedDay)) {
+        month = parsedMonth;
+        day = parsedDay;
+      } else {
+        const d = new Date(nowMs);
+        month = d.getMonth() + 1;
+        day = d.getDate();
+      }
+    } catch (error: unknown) {
+      void error;
+      const d = new Date(nowMs);
+      month = d.getMonth() + 1;
+      day = d.getDate();
+    }
+  } else {
+    const d = new Date(nowMs);
+    month = d.getMonth() + 1;
+    day = d.getDate();
+  }
+
+  return month === 12 || month === 1 || (month === 2 && day === 1);
+}
+
 export function validateAppSettings(
   raw: unknown,
   fallbackLocale: AppLocale = DEFAULT_APP_SETTINGS.locale,
+  defaultSnowfallEnabled: boolean = DEFAULT_APP_SETTINGS.snowfallEnabled,
 ): Result<AppSettings, ValidationError> {
   if (!isPlainObject(raw)) {
     return err({
@@ -174,7 +226,7 @@ export function validateAppSettings(
   const snowfallEnabled =
     typeof raw['snowfallEnabled'] === 'boolean'
       ? raw['snowfallEnabled']
-      : DEFAULT_APP_SETTINGS.snowfallEnabled;
+      : defaultSnowfallEnabled;
 
   const alarmSoundId = isSoundPresetId(raw['alarmSoundId'])
     ? raw['alarmSoundId']

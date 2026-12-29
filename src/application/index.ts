@@ -22,6 +22,7 @@ export {
   getIntlLocaleTag,
   isAppLocale,
   isHexColor,
+  isSnowfallSeason,
   parseIanaTimeZone,
   resolveSystemLocale,
   splitDurationMs,

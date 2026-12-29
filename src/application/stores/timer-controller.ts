@@ -35,6 +35,7 @@ export interface TimerControllerDeps {
   readonly scheduler: SchedulerPort;
   readonly onSessionCompleted?: (session: ActivitySessionRecord) => void;
   readonly onTimerFinished?: (event: TimerFinishedEvent) => void;
+  readonly onStopAlertAudio?: () => void;
   readonly onUserAudioInteraction?: () => void;
   readonly tickIntervalMs?: number;
 }
@@ -80,6 +81,7 @@ export function createTimerController(
     scheduler,
     onSessionCompleted,
     onTimerFinished,
+    onStopAlertAudio,
     onUserAudioInteraction,
     tickIntervalMs = 200,
   } = deps;
@@ -189,14 +191,17 @@ export function createTimerController(
     getSnapshot: store.getSnapshot,
 
     setDurationParts(parts: TimerDurationInput): void {
+      onStopAlertAudio?.();
       dispatch({ type: 'SET_DURATION_PARTS', parts });
     },
 
     setDurationMs(durationMs: DurationMs): void {
+      onStopAlertAudio?.();
       dispatch({ type: 'SET_DURATION_MS', durationMs });
     },
 
     start(): void {
+      onStopAlertAudio?.();
       onUserAudioInteraction?.();
       dispatch({ type: 'START' });
     },
@@ -207,12 +212,14 @@ export function createTimerController(
 
     toggleStartPause(): void {
       if (store.getSnapshot().state.status !== 'running') {
+        onStopAlertAudio?.();
         onUserAudioInteraction?.();
       }
       dispatch({ type: 'TOGGLE_START_PAUSE' });
     },
 
     reset(): void {
+      onStopAlertAudio?.();
       dispatch({ type: 'RESET' });
     },
 
@@ -233,6 +240,7 @@ export function createTimerController(
     },
 
     startSavedTimer(id: string): void {
+      onStopAlertAudio?.();
       onUserAudioInteraction?.();
       dispatch({ type: 'START_SAVED_TIMER', id });
     },
@@ -246,6 +254,7 @@ export function createTimerController(
     },
 
     restoreState(nextState: TimerState): void {
+      onStopAlertAudio?.();
       const nowMs = timeProvider.now();
       const synced = reduceTimer(nextState, { type: 'TICK' }, nowMs);
       const nextError = persist(synced.state);

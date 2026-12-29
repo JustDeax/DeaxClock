@@ -68,6 +68,31 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
   }, [alertService, alertState.isAudioUnlocked]);
 
   const { activeAlert, audioAutoplayBlocked } = alertState;
+
+  useEffect(() => {
+    if (activeAlert === null) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (activeAlert.kind === 'alarm') {
+        alarm.dismissRinging();
+      } else {
+        alertService.dismissAlert();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activeAlert, alarm, alertService]);
+
   if (activeAlert === null) {
     return null;
   }

@@ -90,6 +90,7 @@ export function createAppContainer(): AppContainer {
     storage,
     navigation,
     themeSurface,
+    timeProvider,
   });
 
   const alertService = createAlertService({
@@ -137,6 +138,9 @@ export function createAppContainer(): AppContainer {
     onTimerFinished: (event) => {
       alertService.notifyTimerFinished(event);
     },
+    onStopAlertAudio: () => {
+      alertService.clearTimerAlert();
+    },
     onUserAudioInteraction: handleUserAudioInteraction,
   });
 
@@ -147,6 +151,9 @@ export function createAppContainer(): AppContainer {
     onSessionCompleted: handleSessionCompleted,
     onPhaseCompleted: (event) => {
       alertService.notifyPomodoroPhaseCompleted(event);
+    },
+    onStopAlertAudio: () => {
+      alertService.clearPomodoroAlert();
     },
     onUserAudioInteraction: handleUserAudioInteraction,
   });

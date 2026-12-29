@@ -13,6 +13,7 @@ import {
   isOk,
   isPaletteId,
   isPanelId,
+  isSnowfallSeason,
   isTabId,
   isThemeMode,
   mapResult,
@@ -217,6 +218,57 @@ describe('domain/settings', () => {
     expect(invalidLocale.ok).toBe(true);
     if (invalidLocale.ok) {
       expect(invalidLocale.value.locale).toBe('en');
+    }
+  });
+
+  it('detects snowfall season (1 Dec - 1 Feb inclusive) deterministically across time zones and respects explicit settings', () => {
+    expect(isSnowfallSeason(Date.UTC(2026, 10, 30, 12, 0, 0), 'UTC')).toBe(
+      false,
+    );
+    expect(isSnowfallSeason(Date.UTC(2026, 11, 1, 0, 0, 0), 'UTC')).toBe(true);
+    expect(isSnowfallSeason(Date.UTC(2026, 11, 31, 23, 59, 0), 'UTC')).toBe(
+      true,
+    );
+    expect(isSnowfallSeason(Date.UTC(2027, 0, 15, 12, 0, 0), 'UTC')).toBe(true);
+    expect(isSnowfallSeason(Date.UTC(2027, 1, 1, 23, 59, 0), 'UTC')).toBe(true);
+    expect(isSnowfallSeason(Date.UTC(2027, 1, 2, 0, 0, 0), 'UTC')).toBe(false);
+    expect(isSnowfallSeason(Date.UTC(2026, 6, 15, 12, 0, 0), 'UTC')).toBe(
+      false,
+    );
+    expect(isSnowfallSeason(Number.NaN, 'UTC')).toBe(false);
+
+    // Time zone boundary checks (UTC vs Asia/Tashkent UTC+5)
+    const nov30LateUtc = Date.UTC(2026, 10, 30, 21, 0, 0);
+    expect(isSnowfallSeason(nov30LateUtc, 'UTC')).toBe(false);
+    expect(isSnowfallSeason(nov30LateUtc, 'Asia/Tashkent')).toBe(true);
+
+    const feb1LateUtc = Date.UTC(2027, 1, 1, 21, 0, 0);
+    expect(isSnowfallSeason(feb1LateUtc, 'UTC')).toBe(true);
+    expect(isSnowfallSeason(feb1LateUtc, 'Asia/Tashkent')).toBe(false);
+
+    // validateAppSettings uses defaultSnowfallEnabled when field is omitted, but preserves explicit false
+    const missingSnowfall = validateAppSettings(
+      { schemaVersion: SCHEMA_VERSION, themeMode: 'dark' },
+      'en',
+      true,
+    );
+    expect(missingSnowfall.ok).toBe(true);
+    if (missingSnowfall.ok) {
+      expect(missingSnowfall.value.snowfallEnabled).toBe(true);
+    }
+
+    const explicitFalse = validateAppSettings(
+      {
+        schemaVersion: SCHEMA_VERSION,
+        themeMode: 'dark',
+        snowfallEnabled: false,
+      },
+      'en',
+      true,
+    );
+    expect(explicitFalse.ok).toBe(true);
+    if (explicitFalse.ok) {
+      expect(explicitFalse.value.snowfallEnabled).toBe(false);
     }
   });
 });

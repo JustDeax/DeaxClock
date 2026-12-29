@@ -1,6 +1,7 @@
 import {
   DEFAULT_APP_SETTINGS,
   isHexColor,
+  isSnowfallSeason,
   resolveTheme,
   validateAppSettings,
   type AppLocale,
@@ -12,6 +13,7 @@ import {
   type SoundPresetId,
   type TabId,
   type ThemeMode,
+  type TimeProvider,
 } from '../../domain';
 import type {
   KeyValueStoragePort,
@@ -35,6 +37,7 @@ export interface AppShellControllerDeps {
   readonly storage: KeyValueStoragePort;
   readonly navigation: NavigationLocationPort;
   readonly themeSurface: ThemeSurfacePort;
+  readonly timeProvider?: TimeProvider;
 }
 
 export interface AppShellController extends ExternalStore<AppShellState> {
@@ -61,29 +64,35 @@ export interface AppShellController extends ExternalStore<AppShellState> {
 function loadSettings(
   storage: KeyValueStoragePort,
   fallbackLocale: AppLocale,
+  defaultSnowfallEnabled: boolean,
 ): {
   readonly settings: AppSettings;
   readonly error: string | null;
 } {
-  const defaultWithLocale: AppSettings = {
+  const defaultWithFallbacks: AppSettings = {
     ...DEFAULT_APP_SETTINGS,
     locale: fallbackLocale,
+    snowfallEnabled: defaultSnowfallEnabled,
   };
 
   const readResult = storage.getItem(SETTINGS_STORAGE_KEY);
   if (!readResult.ok) {
-    return { settings: defaultWithLocale, error: readResult.error.message };
+    return { settings: defaultWithFallbacks, error: readResult.error.message };
   }
 
   if (readResult.value === null) {
-    return { settings: defaultWithLocale, error: null };
+    return { settings: defaultWithFallbacks, error: null };
   }
 
   try {
     const parsed: unknown = JSON.parse(readResult.value);
-    const validated = validateAppSettings(parsed, fallbackLocale);
+    const validated = validateAppSettings(
+      parsed,
+      fallbackLocale,
+      defaultSnowfallEnabled,
+    );
     if (!validated.ok) {
-      return { settings: defaultWithLocale, error: validated.error.message };
+      return { settings: defaultWithFallbacks, error: validated.error.message };
     }
     return { settings: validated.value, error: null };
   } catch (parseError: unknown) {
@@ -91,17 +100,26 @@ function loadSettings(
       parseError instanceof Error
         ? parseError.message
         : 'Failed to parse stored settings JSON.';
-    return { settings: defaultWithLocale, error: message };
+    return { settings: defaultWithFallbacks, error: message };
   }
 }
 
 export function createAppShellController(
   deps: AppShellControllerDeps,
 ): AppShellController {
-  const { storage, navigation, themeSurface } = deps;
+  const { storage, navigation, themeSurface, timeProvider } = deps;
+
+  const resolveDefaultSnowfall = (): boolean =>
+    timeProvider !== undefined
+      ? isSnowfallSeason(timeProvider.now(), timeProvider.getLocalTimeZone())
+      : DEFAULT_APP_SETTINGS.snowfallEnabled;
 
   const systemLocale = themeSurface.getSystemLocale();
-  const loaded = loadSettings(storage, systemLocale);
+  const loaded = loadSettings(
+    storage,
+    systemLocale,
+    resolveDefaultSnowfall(),
+  );
   let systemPrefersDark = themeSurface.getSystemPrefersDark();
 
   const initialTab = navigation.getCurrentTab() ?? loaded.settings.startPage;
@@ -278,6 +296,7 @@ export function createAppShellController(
       updateSettings(() => ({
         ...DEFAULT_APP_SETTINGS,
         locale: themeSurface.getSystemLocale(),
+        snowfallEnabled: resolveDefaultSnowfall(),
       }));
     },
 

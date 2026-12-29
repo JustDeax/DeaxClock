@@ -6,6 +6,7 @@ export {
   THEME_MODES,
   isAppLocale,
   isPaletteId,
+  isSnowfallSeason,
   isSoundPresetId,
   isThemeMode,
   resolveSystemLocale,

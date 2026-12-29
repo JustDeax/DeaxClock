@@ -40,6 +40,7 @@ function buildTestApp(initialTimeMs: number) {
     storage,
     navigation,
     themeSurface,
+    timeProvider,
   });
 
   const alertService = createAlertService({
@@ -71,6 +72,9 @@ function buildTestApp(initialTimeMs: number) {
     onTimerFinished: (event) => {
       alertService.notifyTimerFinished(event);
     },
+    onStopAlertAudio: () => {
+      alertService.clearTimerAlert();
+    },
     onUserAudioInteraction: () => {
       void alertService.unlockAudio();
     },
@@ -85,6 +89,9 @@ function buildTestApp(initialTimeMs: number) {
     },
     onPhaseCompleted: (event) => {
       alertService.notifyPomodoroPhaseCompleted(event);
+    },
+    onStopAlertAudio: () => {
+      alertService.clearPomodoroAlert();
     },
     onUserAudioInteraction: () => {
       void alertService.unlockAudio();
@@ -193,6 +200,8 @@ describe('application orchestration & independence', () => {
     expect(app.timer.getSnapshot().state.status).toBe('finished');
     expect(app.audio.played).toHaveLength(1);
     expect(app.audio.played[0]?.preset).toBe('bell'); // default timerSoundId
+    expect(app.audio.played[0]?.options?.loop).toBe(true);
+    expect(app.audio.played[0]?.options?.graduallyIncrease).toBe(true);
     expect(app.notifications.sent[0]?.title).toContain('Timer finished');
     expect(app.statistics.getSnapshot().summary.bySource.timer.sessionCount).toBe(1);
 
@@ -215,6 +224,9 @@ describe('application orchestration & independence', () => {
     app.scheduler.triggerIntervals();
 
     expect(app.pomodoro.getSnapshot().state.phase).toBe('short-break');
+    expect(app.audio.played[2]?.preset).toBe('bell');
+    expect(app.audio.played[2]?.options?.loop).toBe(true);
+    expect(app.audio.played[2]?.options?.graduallyIncrease).toBe(true);
     expect(
       app.statistics.getSnapshot().summary.bySource.pomodoro.sessionCount,
     ).toBe(1);
@@ -445,6 +457,76 @@ describe('application orchestration & independence', () => {
       'a-early',
       'a-late',
     ]);
+
+    app.dispose();
+  });
+
+  it('stops timer and pomodoro looping alerts on reset/action without silencing unrelated alerts and plays previews without gradual ramp', () => {
+    const startMs = new Date(2026, 6, 15, 9, 0, 0, 0).getTime();
+    const app = buildTestApp(startMs);
+
+    // Preview plays single-shot at full volume (no gradual fade-in) even though graduallyIncreaseSound defaults to true
+    expect(app.appShell.getSnapshot().settings.graduallyIncreaseSound).toBe(true);
+    app.alertService.previewSound('marimba');
+    expect(app.audio.played[0]).toEqual({
+      preset: 'marimba',
+      options: {
+        graduallyIncrease: false,
+        loop: false,
+      },
+    });
+
+    // Timer completion starts looping gradual alert; timer.reset() clears and silences it
+    app.timer.setDurationMs(MS_PER_MINUTE);
+    app.timer.start();
+    app.timeProvider.advanceBy(MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    expect(app.alertService.getSnapshot().activeAlert?.kind).toBe('timer');
+    expect(app.audio.isPlaying()).toBe(true);
+    expect(app.audio.played[1]?.options).toEqual({
+      graduallyIncrease: true,
+      loop: true,
+    });
+
+    app.timer.reset();
+    expect(app.alertService.getSnapshot().activeAlert).toBeNull();
+    expect(app.audio.isPlaying()).toBe(false);
+
+    // Trigger an alarm and verify timer.reset() / pomodoro.resetPhase() do NOT silence the alarm alert
+    app.alarm.addAlarm({
+      id: 'focus-alarm',
+      hours: 9,
+      minutes: 5,
+      label: 'Check-in',
+      status: 'once',
+    });
+    app.timeProvider.advanceBy(4 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+
+    expect(app.alertService.getSnapshot().activeAlert?.kind).toBe('alarm');
+    expect(app.audio.isPlaying()).toBe(true);
+
+    app.timer.reset();
+    app.pomodoro.resetPhase();
+    expect(app.alertService.getSnapshot().activeAlert?.kind).toBe('alarm');
+    expect(app.audio.isPlaying()).toBe(true);
+
+    // Dismissing alarm clears it cleanly
+    app.alarm.dismissRinging();
+    expect(app.alertService.getSnapshot().activeAlert).toBeNull();
+    expect(app.audio.isPlaying()).toBe(false);
+
+    // Pomodoro completion loops and is cleared when starting next phase
+    app.pomodoro.start();
+    app.timeProvider.advanceBy(25 * MS_PER_MINUTE);
+    app.scheduler.triggerIntervals();
+    expect(app.alertService.getSnapshot().activeAlert?.kind).toBe('pomodoro');
+    expect(app.audio.isPlaying()).toBe(true);
+
+    app.pomodoro.start();
+    expect(app.alertService.getSnapshot().activeAlert).toBeNull();
+    expect(app.audio.isPlaying()).toBe(false);
 
     app.dispose();
   });
