@@ -184,10 +184,7 @@ export function AlarmPage({
       {/* Minimal Empty State or Seamless Reorderable Alarm Cards Grid */}
       {view.items.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-          <p
-            className="md-title-large m-0"
-            style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
-          >
+          <p className="md-alarm-empty-title m-0 px-4">
             {t(locale, 'alarm.emptyTitle')}
           </p>
         </div>

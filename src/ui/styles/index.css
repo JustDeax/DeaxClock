@@ -1808,6 +1808,17 @@
   color: var(--md-sys-color-on-primary-container);
 }
 
+.md-alarm-empty-title {
+  font-family: var(--md-sys-typescale-font-brand);
+  font-size: clamp(2.5rem, 7.5vw, 5.5rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.72;
+}
+
 .md-empty-state {
   display: flex;
   flex-direction: column;
