@@ -1,6 +1,9 @@
 export {
+  NEW_YEAR_PREVIEW_EVENT,
   NewYearFireworksOverlay,
+  type ForcedNewYearFireworksPhase,
   type NewYearFireworksOverlayProps,
+  type NewYearPreviewEventDetail,
 } from './NewYearFireworksOverlay';
 export {
   FireworksEngine,
@@ -11,7 +14,12 @@ export {
   type SpawnRocketOptions,
 } from './fireworksEngine';
 export {
+  AMBIENT_NEW_YEAR_SCHEDULE,
+  CLIMAX_NEW_YEAR_SCHEDULE,
+  IDLE_NEW_YEAR_SCHEDULE,
+  INTENSE_NEW_YEAR_SCHEDULE,
+  STANDBY_NEW_YEAR_SCHEDULE,
   evaluateNewYearSchedule,
-  type NewYearFireworksIntensity,
+  type NewYearFireworksPhase,
   type NewYearScheduleSnapshot,
 } from './newYearSchedule';

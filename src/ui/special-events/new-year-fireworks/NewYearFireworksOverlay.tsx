@@ -1,55 +1,81 @@
 import { useEffect, useRef, useState } from 'react';
+import { FireworksEngine, type FireworksTone } from './fireworksEngine';
 import {
-  FireworksEngine,
-  type FireworksTone,
-} from './fireworksEngine';
-import {
-  CELEBRATION_NEW_YEAR_SCHEDULE,
+  AMBIENT_NEW_YEAR_SCHEDULE,
+  CLIMAX_NEW_YEAR_SCHEDULE,
   IDLE_NEW_YEAR_SCHEDULE,
+  INTENSE_NEW_YEAR_SCHEDULE,
   evaluateNewYearSchedule,
+  type NewYearFireworksPhase,
   type NewYearScheduleSnapshot,
 } from './newYearSchedule';
+
+export type ForcedNewYearFireworksPhase = Exclude<
+  NewYearFireworksPhase,
+  'idle' | 'standby'
+>;
+
+export interface NewYearPreviewEventDetail {
+  readonly offsetSec?: number;
+}
 
 export interface NewYearFireworksOverlayProps {
   readonly getNowMs?: () => number;
   readonly timeZone?: string;
   readonly tone: FireworksTone;
-  readonly motionEnabled?: boolean;
-  readonly forceActive?: boolean;
+  readonly forcePhase?: ForcedNewYearFireworksPhase | boolean;
+}
+
+export const NEW_YEAR_PREVIEW_EVENT = 'deax-clock:preview-new-year';
+
+interface PreviewClockAnchor {
+  readonly baseTimestampMs: number;
+  readonly startedAtPerfMs: number;
+}
+
+interface CanvasLoopController {
+  readonly syncActivity: () => void;
 }
 
 const MAX_DPR = 1.5;
 const MAX_DELTA_SEC = 0.05;
-const SCHEDULE_POLL_INTERVAL_MS = 15_000;
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+const PREVIEW_MIDNIGHT_UTC_MS = Date.UTC(2027, 0, 1, 0, 0, 0);
+const PREVIEW_END_UTC_MS = Date.UTC(2027, 0, 1, 0, 5, 0);
 
 function defaultGetNowMs(): number {
   return Date.now();
 }
 
-function resolveSchedule(
-  getNowMs: () => number,
-  timeZone: string | undefined,
-  forceActive: boolean | undefined,
+function getForcedSchedule(
+  forcePhase: ForcedNewYearFireworksPhase | boolean,
 ): NewYearScheduleSnapshot {
-  if (forceActive === false) {
+  if (forcePhase === false) {
     return IDLE_NEW_YEAR_SCHEDULE;
   }
-
-  const natural = evaluateNewYearSchedule(getNowMs(), timeZone);
-  if (forceActive === true) {
-    return natural.active ? natural : CELEBRATION_NEW_YEAR_SCHEDULE;
+  if (forcePhase === true || forcePhase === 'climax') {
+    return CLIMAX_NEW_YEAR_SCHEDULE;
   }
+  if (forcePhase === 'intense') {
+    return INTENSE_NEW_YEAR_SCHEDULE;
+  }
+  return AMBIENT_NEW_YEAR_SCHEDULE;
+}
 
-  return natural;
+function parsePreviewOffsetSec(detail: unknown): number {
+  if (typeof detail === 'object' && detail !== null && 'offsetSec' in detail) {
+    const candidate = (detail as { readonly offsetSec?: unknown }).offsetSec;
+    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+      return candidate;
+    }
+  }
+  return 0;
 }
 
 export function NewYearFireworksOverlay({
   getNowMs = defaultGetNowMs,
   timeZone,
   tone,
-  motionEnabled = true,
-  forceActive,
+  forcePhase,
 }: NewYearFireworksOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const getNowMsRef = useRef(getNowMs);
@@ -58,40 +84,115 @@ export function NewYearFireworksOverlay({
   const toneRef = useRef<FireworksTone>(tone);
   toneRef.current = tone;
 
+  const previewRef = useRef<PreviewClockAnchor | null>(null);
+  const engineRef = useRef<FireworksEngine | null>(null);
+  const loopControllerRef = useRef<CanvasLoopController | null>(null);
+
   const [schedule, setSchedule] = useState<NewYearScheduleSnapshot>(() =>
-    resolveSchedule(getNowMs, timeZone, forceActive),
+    forcePhase !== undefined
+      ? getForcedSchedule(forcePhase)
+      : evaluateNewYearSchedule(getNowMs(), timeZone),
   );
+  const [isDraining, setIsDraining] = useState(false);
 
   const scheduleRef = useRef<NewYearScheduleSnapshot>(schedule);
   scheduleRef.current = schedule;
 
-  const engineRef = useRef<FireworksEngine | null>(null);
+  const isDrainingRef = useRef(isDraining);
+  isDrainingRef.current = isDraining;
 
   useEffect(() => {
+    let timeoutId: number | null = null;
+    let disposed = false;
+
+    const clearScheduledPoll = (): void => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+    };
+
+    const computeNextSchedule = (): NewYearScheduleSnapshot => {
+      if (forcePhase !== undefined) {
+        return getForcedSchedule(forcePhase);
+      }
+
+      const preview = previewRef.current;
+      if (preview !== null) {
+        const elapsedMs = performance.now() - preview.startedAtPerfMs;
+        const virtualNowMs = preview.baseTimestampMs + elapsedMs;
+        if (virtualNowMs >= PREVIEW_END_UTC_MS) {
+          previewRef.current = null;
+        } else {
+          return evaluateNewYearSchedule(virtualNowMs, 'UTC');
+        }
+      }
+
+      return evaluateNewYearSchedule(getNowMsRef.current(), timeZone);
+    };
+
     const syncSchedule = (): void => {
-      const next = resolveSchedule(getNowMsRef.current, timeZone, forceActive);
-      setSchedule((prev) => {
-        if (prev.active === next.active && prev.intensity === next.intensity) {
-          return prev;
+      if (disposed) {
+        return;
+      }
+      clearScheduledPoll();
+
+      const prev = scheduleRef.current;
+      const next = computeNextSchedule();
+      scheduleRef.current = next;
+
+      if (next.active) {
+        if (isDrainingRef.current) {
+          isDrainingRef.current = false;
+          setIsDraining(false);
+        }
+      } else if (prev.active && forcePhase !== false) {
+        const engine = engineRef.current;
+        const shouldDrain =
+          typeof document !== 'undefined' &&
+          !document.hidden &&
+          engine !== null &&
+          engine.hasActiveEntities();
+
+        if (shouldDrain) {
+          isDrainingRef.current = true;
+          setIsDraining(true);
+        } else if (isDrainingRef.current) {
+          isDrainingRef.current = false;
+          setIsDraining(false);
+        }
+      } else if (forcePhase === false && isDrainingRef.current) {
+        isDrainingRef.current = false;
+        setIsDraining(false);
+      }
+
+      setSchedule((current) => {
+        if (
+          current.active === next.active &&
+          current.standby === next.standby &&
+          current.phase === next.phase &&
+          current.nextPollMs === next.nextPollMs
+        ) {
+          return current;
         }
         return next;
       });
+
+      loopControllerRef.current?.syncActivity();
+
+      if (forcePhase === undefined && typeof window !== 'undefined') {
+        const pollDelayMs = Math.max(20, next.nextPollMs);
+        timeoutId = window.setTimeout(syncSchedule, pollDelayMs);
+      }
     };
 
     syncSchedule();
 
-    if (
-      !motionEnabled ||
-      forceActive !== undefined ||
-      typeof window === 'undefined'
-    ) {
-      return;
+    if (typeof window === 'undefined') {
+      return () => {
+        disposed = true;
+      };
     }
-
-    const intervalId = window.setInterval(
-      syncSchedule,
-      SCHEDULE_POLL_INTERVAL_MS,
-    );
 
     const handleVisibilityChange = (): void => {
       if (!document.hidden) {
@@ -99,20 +200,39 @@ export function NewYearFireworksOverlay({
       }
     };
 
+    const handlePreviewEvent = (event: Event): void => {
+      if (forcePhase !== undefined) {
+        return;
+      }
+
+      const detail: unknown =
+        event instanceof CustomEvent ? event.detail : undefined;
+
+      if (detail === false) {
+        previewRef.current = null;
+        syncSchedule();
+        return;
+      }
+
+      const offsetSec = parsePreviewOffsetSec(detail);
+      previewRef.current = {
+        baseTimestampMs: PREVIEW_MIDNIGHT_UTC_MS + offsetSec * 1000,
+        startedAtPerfMs: performance.now(),
+      };
+      engineRef.current?.resetSession();
+      syncSchedule();
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener(NEW_YEAR_PREVIEW_EVENT, handlePreviewEvent);
 
     return () => {
-      window.clearInterval(intervalId);
+      disposed = true;
+      clearScheduledPoll();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener(NEW_YEAR_PREVIEW_EVENT, handlePreviewEvent);
     };
-  }, [timeZone, motionEnabled, forceActive]);
-
-  useEffect(() => {
-    const engine = engineRef.current;
-    if (engine !== null) {
-      engine.setSchedule(schedule);
-    }
-  }, [schedule]);
+  }, [timeZone, forcePhase]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -121,10 +241,14 @@ export function NewYearFireworksOverlay({
     }
   }, [tone]);
 
-  const isActive = schedule.active && motionEnabled;
+  useEffect(() => {
+    loopControllerRef.current?.syncActivity();
+  }, [schedule, isDraining]);
+
+  const shouldMountCanvas = schedule.standby || schedule.active || isDraining;
 
   useEffect(() => {
-    if (!isActive || typeof window === 'undefined') {
+    if (!shouldMountCanvas || typeof window === 'undefined') {
       return;
     }
 
@@ -138,12 +262,6 @@ export function NewYearFireworksOverlay({
       return;
     }
 
-    const reducedMotionQuery =
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia(REDUCED_MOTION_QUERY)
-        : null;
-
-    let isReducedMotion = reducedMotionQuery?.matches ?? false;
     let width = Math.max(1, window.innerWidth);
     let height = Math.max(1, window.innerHeight);
     let dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -152,7 +270,6 @@ export function NewYearFireworksOverlay({
 
     const engine = new FireworksEngine({ width, height });
     engine.setTone(toneRef.current);
-    engine.setSchedule(scheduleRef.current);
     engineRef.current = engine;
 
     const resizeCanvas = (): void => {
@@ -178,13 +295,28 @@ export function NewYearFireworksOverlay({
       lastTimeMs = 0;
     };
 
+    const finishDraining = (): void => {
+      stopLoop();
+      clearCanvas();
+      if (isDrainingRef.current) {
+        isDrainingRef.current = false;
+        setIsDraining(false);
+      }
+    };
+
     const frame = (timestampMs: number): void => {
-      if (document.hidden || isReducedMotion) {
+      if (document.hidden) {
         stopLoop();
-        if (isReducedMotion) {
-          engine.clear();
-          clearCanvas();
-        }
+        return;
+      }
+
+      const currentSchedule = scheduleRef.current;
+      const allowSpawn = currentSchedule.active;
+      const shouldContinue = allowSpawn || isDrainingRef.current;
+
+      if (!shouldContinue) {
+        stopLoop();
+        clearCanvas();
         return;
       }
 
@@ -198,64 +330,83 @@ export function NewYearFireworksOverlay({
       lastTimeMs = timestampMs;
 
       engine.setTone(toneRef.current);
-      engine.setSchedule(scheduleRef.current);
-      engine.update(dtSec);
+      engine.setSchedule(currentSchedule);
+      engine.update(dtSec, allowSpawn);
       engine.render(ctx, toneRef.current);
+
+      if (!allowSpawn && !engine.hasActiveEntities()) {
+        finishDraining();
+        return;
+      }
 
       rafId = window.requestAnimationFrame(frame);
     };
 
-    const startLoop = (): void => {
-      if (rafId !== null || document.hidden || isReducedMotion) {
+    const startLoop = (renderImmediateFrame: boolean): void => {
+      if (document.hidden) {
+        return;
+      }
+      if (renderImmediateFrame) {
+        engine.render(ctx, toneRef.current);
+      }
+      if (rafId !== null) {
         return;
       }
       lastTimeMs = 0;
       rafId = window.requestAnimationFrame(frame);
     };
 
+    const syncActivity = (): void => {
+      const currentSchedule = scheduleRef.current;
+      engine.setTone(toneRef.current);
+      engine.setSchedule(currentSchedule);
+
+      if (currentSchedule.active) {
+        startLoop(rafId === null);
+        return;
+      }
+
+      if (isDrainingRef.current) {
+        if (!engine.hasActiveEntities() || document.hidden) {
+          finishDraining();
+          return;
+        }
+        startLoop(false);
+        return;
+      }
+
+      // Standby or idle with no draining entities: keep canvas clean and 0 RAF
+      stopLoop();
+      clearCanvas();
+    };
+
     const handleVisibilityChange = (): void => {
       if (document.hidden) {
         stopLoop();
       } else {
-        startLoop();
-      }
-    };
-
-    const handleReducedMotionChange = (event: MediaQueryListEvent): void => {
-      isReducedMotion = event.matches;
-      if (isReducedMotion) {
-        stopLoop();
-        engine.clear();
-        clearCanvas();
-      } else {
-        startLoop();
+        syncActivity();
       }
     };
 
     resizeCanvas();
-    if (!isReducedMotion && !document.hidden) {
-      startLoop();
-    }
+    loopControllerRef.current = { syncActivity };
+    syncActivity();
 
     window.addEventListener('resize', resizeCanvas, { passive: true });
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    reducedMotionQuery?.addEventListener('change', handleReducedMotionChange);
 
     return () => {
       stopLoop();
+      loopControllerRef.current = null;
       engine.clear();
       clearCanvas();
       engineRef.current = null;
       window.removeEventListener('resize', resizeCanvas);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      reducedMotionQuery?.removeEventListener(
-        'change',
-        handleReducedMotionChange,
-      );
     };
-  }, [isActive]);
+  }, [shouldMountCanvas]);
 
-  if (!isActive) {
+  if (!shouldMountCanvas) {
     return null;
   }
 

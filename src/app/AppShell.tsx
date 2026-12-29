@@ -458,12 +458,11 @@ export function AppShell({ container }: AppShellProps) {
         </main>
       </div>
 
-      {/* Automatic New Year Night Fireworks Overlay (Dec 31 22:00 – Jan 1 05:59) */}
+      {/* Automatic New Year Midnight Fireworks Overlay (Jan 1 00:00:00 – 00:05:00, standby from Dec 31 23:59:55) */}
       <NewYearFireworksOverlay
         getNowMs={() => container.timeProvider.now()}
         timeZone={container.timeProvider.getLocalTimeZone()}
         tone={resolvedTheme}
-        motionEnabled={settings.animationsEnabled}
       />
 
       {/* Ambient Seasonal Snowfall Overlay (above stage, beneath modals & alerts) */}

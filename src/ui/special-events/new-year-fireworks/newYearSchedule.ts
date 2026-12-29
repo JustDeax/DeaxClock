@@ -1,16 +1,20 @@
-export type NewYearFireworksIntensity =
+export type NewYearFireworksPhase =
   | 'idle'
-  | 'warmup'
-  | 'finale'
-  | 'celebration';
+  | 'standby'
+  | 'climax'
+  | 'intense'
+  | 'ambient';
 
 export interface NewYearScheduleSnapshot {
   readonly active: boolean;
-  readonly intensity: NewYearFireworksIntensity;
+  readonly standby: boolean;
+  readonly phase: NewYearFireworksPhase;
+  readonly elapsedSinceMidnightSec: number | null;
   readonly minLaunchIntervalSec: number;
   readonly maxLaunchIntervalSec: number;
   readonly maxConcurrentRockets: number;
   readonly volleyChance: number;
+  readonly nextPollMs: number;
 }
 
 interface CalendarDateParts {
@@ -18,44 +22,91 @@ interface CalendarDateParts {
   readonly day: number;
   readonly hour: number;
   readonly minute: number;
+  readonly second: number;
 }
 
 export const IDLE_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
   active: false,
-  intensity: 'idle',
+  standby: false,
+  phase: 'idle',
+  elapsedSinceMidnightSec: null,
   minLaunchIntervalSec: 0,
   maxLaunchIntervalSec: 0,
   maxConcurrentRockets: 0,
   volleyChance: 0,
+  nextPollMs: 1_500,
 });
 
-export const WARMUP_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
-  active: true,
-  intensity: 'warmup',
-  minLaunchIntervalSec: 1.3,
-  maxLaunchIntervalSec: 2.6,
-  maxConcurrentRockets: 3,
-  volleyChance: 0.25,
-});
-
-export const FINALE_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
-  active: true,
-  intensity: 'finale',
-  minLaunchIntervalSec: 0.42,
-  maxLaunchIntervalSec: 1.05,
-  maxConcurrentRockets: 6,
-  volleyChance: 0.55,
-});
-
-export const CELEBRATION_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot =
+const APPROACHING_MIDNIGHT_IDLE_SCHEDULE: NewYearScheduleSnapshot =
   Object.freeze({
-    active: true,
-    intensity: 'celebration',
-    minLaunchIntervalSec: 1.1,
-    maxLaunchIntervalSec: 2.3,
-    maxConcurrentRockets: 4,
-    volleyChance: 0.32,
+    active: false,
+    standby: false,
+    phase: 'idle',
+    elapsedSinceMidnightSec: null,
+    minLaunchIntervalSec: 0,
+    maxLaunchIntervalSec: 0,
+    maxConcurrentRockets: 0,
+    volleyChance: 0,
+    nextPollMs: 250,
   });
+
+export const STANDBY_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze(
+  {
+    active: false,
+    standby: true,
+    phase: 'standby',
+    elapsedSinceMidnightSec: null,
+    minLaunchIntervalSec: 0,
+    maxLaunchIntervalSec: 0,
+    maxConcurrentRockets: 0,
+    volleyChance: 0,
+    nextPollMs: 40,
+  },
+);
+
+export const CLIMAX_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze({
+  active: true,
+  standby: false,
+  phase: 'climax',
+  elapsedSinceMidnightSec: 0,
+  minLaunchIntervalSec: 0.18,
+  maxLaunchIntervalSec: 0.32,
+  maxConcurrentRockets: 10,
+  volleyChance: 0.9,
+  nextPollMs: 80,
+});
+
+export const INTENSE_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze(
+  {
+    active: true,
+    standby: false,
+    phase: 'intense',
+    elapsedSinceMidnightSec: 2.5,
+    minLaunchIntervalSec: 0.38,
+    maxLaunchIntervalSec: 0.72,
+    maxConcurrentRockets: 7,
+    volleyChance: 0.65,
+    nextPollMs: 200,
+  },
+);
+
+export const AMBIENT_NEW_YEAR_SCHEDULE: NewYearScheduleSnapshot = Object.freeze(
+  {
+    active: true,
+    standby: false,
+    phase: 'ambient',
+    elapsedSinceMidnightSec: 17.5,
+    minLaunchIntervalSec: 2.0,
+    maxLaunchIntervalSec: 3.6,
+    maxConcurrentRockets: 2,
+    volleyChance: 0.15,
+    nextPollMs: 500,
+  },
+);
+
+const CLIMAX_END_SEC = 2.5;
+const INTENSE_END_SEC = 17.5;
+const AMBIENT_END_SEC = 300;
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 const MAX_CACHED_FORMATTERS = 16;
@@ -72,6 +123,7 @@ function getDateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
     day: 'numeric',
     hour: 'numeric',
     minute: 'numeric',
+    second: 'numeric',
     hourCycle: 'h23',
   });
 
@@ -92,6 +144,7 @@ function extractLocalDateParts(nowMs: number): CalendarDateParts {
     day: date.getDate(),
     hour: date.getHours(),
     minute: date.getMinutes(),
+    second: date.getSeconds(),
   };
 }
 
@@ -111,6 +164,7 @@ function extractDateParts(
     let day = Number.NaN;
     let hour = Number.NaN;
     let minute = Number.NaN;
+    let second = Number.NaN;
 
     for (let i = 0; i < parts.length; i += 1) {
       const part = parts[i];
@@ -125,6 +179,8 @@ function extractDateParts(
         hour = Number.parseInt(part.value, 10);
       } else if (part.type === 'minute') {
         minute = Number.parseInt(part.value, 10);
+      } else if (part.type === 'second') {
+        second = Number.parseInt(part.value, 10);
       }
     }
 
@@ -132,7 +188,8 @@ function extractDateParts(
       !Number.isFinite(month) ||
       !Number.isFinite(day) ||
       !Number.isFinite(hour) ||
-      !Number.isFinite(minute)
+      !Number.isFinite(minute) ||
+      !Number.isFinite(second)
     ) {
       return extractLocalDateParts(nowMs);
     }
@@ -142,6 +199,7 @@ function extractDateParts(
       day,
       hour: hour === 24 ? 0 : hour,
       minute,
+      second,
     };
   } catch (error: unknown) {
     void error;
@@ -157,20 +215,45 @@ export function evaluateNewYearSchedule(
     return IDLE_NEW_YEAR_SCHEDULE;
   }
 
-  const { month, day, hour, minute } = extractDateParts(nowMs, timeZone);
+  const { month, day, hour, minute, second } = extractDateParts(
+    nowMs,
+    timeZone,
+  );
 
-  if (month === 12 && day === 31 && hour >= 22) {
-    if (hour === 23 && minute >= 55) {
-      return FINALE_NEW_YEAR_SCHEDULE;
+  if (month === 12 && day === 31) {
+    if (hour === 23 && minute === 59 && second >= 55) {
+      return STANDBY_NEW_YEAR_SCHEDULE;
     }
-    return WARMUP_NEW_YEAR_SCHEDULE;
+    if (hour === 23 && minute >= 58) {
+      return APPROACHING_MIDNIGHT_IDLE_SCHEDULE;
+    }
+    return IDLE_NEW_YEAR_SCHEDULE;
   }
 
-  if (month === 1 && day === 1 && hour < 6) {
-    if (hour === 0 && minute <= 20) {
-      return FINALE_NEW_YEAR_SCHEDULE;
+  if (month === 1 && day === 1 && hour === 0 && minute < 5) {
+    const ms = ((Math.trunc(nowMs) % 1000) + 1000) % 1000;
+    const elapsedSec = minute * 60 + second + ms / 1000;
+
+    if (elapsedSec < CLIMAX_END_SEC) {
+      return {
+        ...CLIMAX_NEW_YEAR_SCHEDULE,
+        elapsedSinceMidnightSec: elapsedSec,
+      };
     }
-    return CELEBRATION_NEW_YEAR_SCHEDULE;
+
+    if (elapsedSec < INTENSE_END_SEC) {
+      return {
+        ...INTENSE_NEW_YEAR_SCHEDULE,
+        elapsedSinceMidnightSec: elapsedSec,
+      };
+    }
+
+    if (elapsedSec < AMBIENT_END_SEC) {
+      return {
+        ...AMBIENT_NEW_YEAR_SCHEDULE,
+        elapsedSinceMidnightSec: elapsedSec,
+      };
+    }
   }
 
   return IDLE_NEW_YEAR_SCHEDULE;

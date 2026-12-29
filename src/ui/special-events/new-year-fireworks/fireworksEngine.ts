@@ -24,17 +24,17 @@ export interface SpawnRocketOptions {
   readonly x?: number;
   readonly targetX?: number;
   readonly targetY?: number;
+  readonly flightDurationSec?: number;
+  readonly burstScale?: number;
 }
 
 export interface FireworksEngineStats {
   readonly rockets: number;
   readonly particles: number;
   readonly flashes: number;
-}
-
-interface TrailPoint {
-  readonly x: number;
-  readonly y: number;
+  readonly pendingBursts: number;
+  readonly screenFlashAlpha: number;
+  readonly pooledParticles: number;
 }
 
 interface RgbColor {
@@ -56,17 +56,43 @@ interface Rocket {
   swayPhase: number;
   shellKind: ShellKind;
   color: string;
-  trail: TrailPoint[];
+  burstScale: number;
+  trailX: Float32Array;
+  trailY: Float32Array;
+  trailHead: number;
+  trailCount: number;
   sparkTimer: number;
 }
 
 interface BurstFlash {
-  readonly x: number;
-  readonly y: number;
-  readonly color: string;
-  readonly maxRadius: number;
+  x: number;
+  y: number;
+  color: string;
+  maxRadius: number;
   age: number;
-  readonly duration: number;
+  duration: number;
+  intensity: number;
+}
+
+interface PendingBurst {
+  delaySec: number;
+  x: number;
+  y: number;
+  kind: ShellKind;
+  color: string;
+  scale: number;
+  largeHalo: boolean;
+  flashPulse: number;
+}
+
+interface ScreenFlashState {
+  active: boolean;
+  age: number;
+  attackSec: number;
+  decaySec: number;
+  peakScale: number;
+  secondaryEnergy: number;
+  currentAlpha: number;
 }
 
 type ParticleRole =
@@ -87,11 +113,13 @@ interface Particle {
   gravity: number;
   size: number;
   color: string;
-  colorRgb: RgbColor;
-  coreRgb: RgbColor;
+  coolingLut: readonly string[];
   hotCoreRatio: number;
   alphaScale: number;
-  trail: TrailPoint[];
+  trailX: Float32Array;
+  trailY: Float32Array;
+  trailHead: number;
+  trailCount: number;
   maxTrailLength: number;
   twinkle: boolean;
   twinkleFreq: number;
@@ -102,12 +130,17 @@ interface Particle {
   secondaryColor: string;
 }
 
-const DEFAULT_MAX_PARTICLES = 750;
+const DEFAULT_MAX_PARTICLES = 2400;
 const MOBILE_BREAKPOINT_PX = 768;
-const MOBILE_DENSITY_SCALE = 0.68;
+const MOBILE_DENSITY_SCALE = 0.62;
 const MAX_STEP_SEC = 0.05;
 const ROCKET_TRAIL_LENGTH = 9;
-const BURST_FLASH_DURATION_SEC = 0.22;
+const PARTICLE_TRAIL_CAPACITY = 12;
+const BURST_FLASH_DURATION_SEC = 0.24;
+const CLIMAX_FLASH_DURATION_SEC = 0.34;
+const SCREEN_FLASH_ATTACK_SEC = 0.045;
+const SCREEN_FLASH_DECAY_SEC = 1.05;
+const COOLING_LUT_STEPS = 8;
 
 const DARK_PALETTE = [
   '#FFD97D',
@@ -142,6 +175,7 @@ const SHELL_KINDS: readonly ShellKind[] = [
 ];
 
 const rgbCache = new Map<string, RgbColor>();
+const coolingLutCache = new Map<string, readonly string[]>();
 
 function parseHexToRgb(hex: string): RgbColor {
   const cached = rgbCache.get(hex);
@@ -163,18 +197,102 @@ function parseHexToRgb(hex: string): RgbColor {
   return rgb;
 }
 
-function mixRgbToCss(from: RgbColor, to: RgbColor, t: number): string {
-  const clamped = Math.max(0, Math.min(1, t));
-  const r = Math.round(from.r + (to.r - from.r) * clamped);
-  const g = Math.round(from.g + (to.g - from.g) * clamped);
-  const b = Math.round(from.b + (to.b - from.b) * clamped);
-  return `rgb(${r}, ${g}, ${b})`;
+function getCoolingLut(hex: string, isLight: boolean): readonly string[] {
+  const key = `${isLight ? 'L' : 'D'}:${hex}`;
+  const cached = coolingLutCache.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const core = isLight ? LIGHT_HOT_CORE : DARK_HOT_CORE;
+  const target = parseHexToRgb(hex);
+  const table: string[] = [];
+
+  for (let i = 0; i < COOLING_LUT_STEPS; i += 1) {
+    const t = i / (COOLING_LUT_STEPS - 1);
+    const r = Math.round(core.r + (target.r - core.r) * t);
+    const g = Math.round(core.g + (target.g - core.g) * t);
+    const b = Math.round(core.b + (target.b - core.b) * t);
+    table.push(`rgb(${r}, ${g}, ${b})`);
+  }
+
+  coolingLutCache.set(key, table);
+  return table;
 }
 
 function hexToRgba(hex: string, alpha: number): string {
   const { r, g, b } = parseHexToRgb(hex);
   const clamped = Math.max(0, Math.min(1, alpha));
   return `rgba(${r}, ${g}, ${b}, ${clamped.toFixed(3)})`;
+}
+
+function createEmptyParticle(): Particle {
+  return {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    age: 0,
+    lifetime: 1,
+    dragPerFrame: 0.96,
+    gravity: 100,
+    size: 2,
+    color: '#FFD97D',
+    coolingLut: getCoolingLut('#FFD97D', false),
+    hotCoreRatio: 0.25,
+    alphaScale: 1,
+    trailX: new Float32Array(PARTICLE_TRAIL_CAPACITY),
+    trailY: new Float32Array(PARTICLE_TRAIL_CAPACITY),
+    trailHead: 0,
+    trailCount: 0,
+    maxTrailLength: 1,
+    twinkle: false,
+    twinkleFreq: 20,
+    twinklePhase: 0,
+    role: 'star',
+    splitAtProgress: null,
+    hasSplit: false,
+    secondaryColor: '#FFD97D',
+  };
+}
+
+function createEmptyRocket(): Rocket {
+  return {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    targetY: 0,
+    age: 0,
+    maxFlightSec: 1,
+    swayAmp: 0,
+    swayFreq: 8,
+    swayPhase: 0,
+    shellKind: 'chrysanthemum',
+    color: '#FFD97D',
+    burstScale: 1,
+    trailX: new Float32Array(ROCKET_TRAIL_LENGTH),
+    trailY: new Float32Array(ROCKET_TRAIL_LENGTH),
+    trailHead: 0,
+    trailCount: 0,
+    sparkTimer: 0,
+  };
+}
+
+function swapPop<T>(list: T[], index: number): T | undefined {
+  const lastIndex = list.length - 1;
+  if (index < 0 || index > lastIndex) {
+    return undefined;
+  }
+  const removed = list[index];
+  if (index !== lastIndex) {
+    const lastItem = list[lastIndex];
+    if (lastItem !== undefined) {
+      list[index] = lastItem;
+    }
+  }
+  list.pop();
+  return removed;
 }
 
 export class FireworksEngine {
@@ -185,9 +303,25 @@ export class FireworksEngine {
 
   private schedule: NewYearScheduleSnapshot = IDLE_NEW_YEAR_SCHEDULE;
   private tone: FireworksTone = 'dark';
+
   private rockets: Rocket[] = [];
+  private rocketPool: Rocket[] = [];
   private particles: Particle[] = [];
+  private particlePool: Particle[] = [];
   private flashes: BurstFlash[] = [];
+  private pendingBursts: PendingBurst[] = [];
+
+  private screenFlash: ScreenFlashState = {
+    active: false,
+    age: 0,
+    attackSec: SCREEN_FLASH_ATTACK_SEC,
+    decaySec: SCREEN_FLASH_DECAY_SEC,
+    peakScale: 1,
+    secondaryEnergy: 0,
+    currentAlpha: 0,
+  };
+
+  private climaxTriggeredForSession = false;
   private nextLaunchTimerSec = 0.25;
   private lastShellIndex = -1;
 
@@ -207,11 +341,37 @@ export class FireworksEngine {
   }
 
   public setSchedule(schedule: NewYearScheduleSnapshot): void {
-    const wasActive = this.schedule.active;
+    const prevSchedule = this.schedule;
     this.schedule = schedule;
 
-    if (!wasActive && schedule.active) {
-      this.nextLaunchTimerSec = Math.min(this.nextLaunchTimerSec, 0.28);
+    if (schedule.phase === 'idle' || schedule.phase === 'standby') {
+      this.climaxTriggeredForSession = false;
+      return;
+    }
+
+    if (schedule.phase === 'climax' && !this.climaxTriggeredForSession) {
+      this.climaxTriggeredForSession = true;
+      this.triggerMidnightClimax();
+      this.nextLaunchTimerSec = this.randomRange(0.22, 0.34);
+      return;
+    }
+
+    if (!prevSchedule.active && schedule.active) {
+      this.nextLaunchTimerSec = Math.min(
+        this.nextLaunchTimerSec,
+        schedule.phase === 'intense' ? 0.16 : 0.32,
+      );
+      return;
+    }
+
+    if (
+      prevSchedule.phase !== schedule.phase &&
+      schedule.maxLaunchIntervalSec > 0
+    ) {
+      this.nextLaunchTimerSec = Math.min(
+        this.nextLaunchTimerSec,
+        schedule.maxLaunchIntervalSec,
+      );
     }
   }
 
@@ -219,10 +379,37 @@ export class FireworksEngine {
     this.tone = tone;
   }
 
+  public resetSession(): void {
+    this.clear();
+    this.climaxTriggeredForSession = false;
+  }
+
   public clear(): void {
-    this.rockets = [];
-    this.particles = [];
-    this.flashes = [];
+    while (this.particles.length > 0) {
+      const particle = this.particles.pop();
+      if (
+        particle !== undefined &&
+        this.particlePool.length < this.maxParticles
+      ) {
+        this.particlePool.push(particle);
+      }
+    }
+
+    while (this.rockets.length > 0) {
+      const rocket = this.rockets.pop();
+      if (rocket !== undefined && this.rocketPool.length < 32) {
+        this.rocketPool.push(rocket);
+      }
+    }
+
+    this.flashes.length = 0;
+    this.pendingBursts.length = 0;
+    this.screenFlash.active = false;
+    this.screenFlash.age = 0;
+    this.screenFlash.peakScale = 1;
+    this.screenFlash.secondaryEnergy = 0;
+    this.screenFlash.currentAlpha = 0;
+    this.climaxTriggeredForSession = false;
     this.nextLaunchTimerSec = 0.25;
   }
 
@@ -231,6 +418,9 @@ export class FireworksEngine {
       rockets: this.rockets.length,
       particles: this.particles.length,
       flashes: this.flashes.length,
+      pendingBursts: this.pendingBursts.length,
+      screenFlashAlpha: this.screenFlash.currentAlpha,
+      pooledParticles: this.particlePool.length,
     };
   }
 
@@ -238,8 +428,84 @@ export class FireworksEngine {
     return (
       this.rockets.length > 0 ||
       this.particles.length > 0 ||
-      this.flashes.length > 0
+      this.flashes.length > 0 ||
+      this.pendingBursts.length > 0 ||
+      this.screenFlash.active
     );
+  }
+
+  public triggerMidnightClimax(): void {
+    this.climaxTriggeredForSession = true;
+
+    const immediateCount = this.randomInt(10, 12);
+    const kindDeck = this.buildVariedShellDeck(immediateCount);
+    const spanStart = this.width * 0.1;
+    const spanWidth = this.width * 0.8;
+    const slotWidth = spanWidth / immediateCount;
+
+    for (let i = 0; i < immediateCount; i += 1) {
+      const slotCenter = spanStart + (i + 0.5) * slotWidth;
+      const x = this.clamp(
+        slotCenter + this.randomRange(-slotWidth * 0.28, slotWidth * 0.28),
+        this.width * 0.09,
+        this.width * 0.91,
+      );
+
+      // Subtle panoramic arch: central bursts bloom slightly higher
+      const normFromCenter = Math.abs((i + 0.5) / immediateCount - 0.5) * 2;
+      const minY = this.height * (0.14 + normFromCenter * 0.06);
+      const maxY = this.height * (0.44 + normFromCenter * 0.08);
+      const y = this.randomRange(minY, maxY);
+
+      const kind = kindDeck[i] ?? this.pickShellKind();
+      const color =
+        kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor();
+      const scale = this.randomRange(0.85, 1.32);
+
+      this.detonateShell(x, y, kind, color, scale, true);
+    }
+
+    // Queue a dense staggered cascade wave (7-9 aerial bursts over 0.08s..0.48s)
+    const cascadeCount = this.randomInt(7, 9);
+    const cascadeDeck = this.buildVariedShellDeck(cascadeCount);
+
+    for (let i = 0; i < cascadeCount; i += 1) {
+      const progress = (i + 0.5) / cascadeCount;
+      const delaySec = this.clamp(
+        0.08 + progress * 0.36 + this.randomRange(-0.03, 0.04),
+        0.08,
+        0.48,
+      );
+      const x = this.randomRange(this.width * 0.1, this.width * 0.9);
+      const y = this.randomRange(this.height * 0.14, this.height * 0.52);
+      const kind = cascadeDeck[i] ?? this.pickShellKind();
+      const color =
+        kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor();
+
+      this.pendingBursts.push({
+        delaySec,
+        x,
+        y,
+        kind,
+        color,
+        scale: this.randomRange(0.88, 1.26),
+        largeHalo: true,
+        flashPulse: i % 2 === 0 ? this.randomRange(0.055, 0.095) : 0.035,
+      });
+    }
+
+    this.triggerScreenFlash(1.0);
+  }
+
+  public triggerScreenFlash(intensity = 1.0): void {
+    const clamped = this.clamp(intensity, 0.1, 1.0);
+    this.screenFlash.active = true;
+    this.screenFlash.age = 0;
+    this.screenFlash.attackSec = SCREEN_FLASH_ATTACK_SEC;
+    this.screenFlash.decaySec = SCREEN_FLASH_DECAY_SEC;
+    this.screenFlash.peakScale = clamped;
+    this.screenFlash.secondaryEnergy = 0;
+    this.screenFlash.currentAlpha = this.computeScreenFlashAlpha();
   }
 
   public spawnRocket(options?: SpawnRocketOptions): boolean {
@@ -252,16 +518,22 @@ export class FireworksEngine {
     const targetY =
       options?.targetY !== undefined
         ? this.clamp(options.targetY, this.height * 0.12, this.height * 0.52)
-        : this.randomRange(this.height * 0.14, this.height * 0.46);
+        : this.randomRange(this.height * 0.14, this.height * 0.48);
 
-    const leanOffset = this.randomRange(-this.width * 0.075, this.width * 0.075);
+    const leanOffset = this.randomRange(
+      -this.width * 0.075,
+      this.width * 0.075,
+    );
     const targetX =
       options?.targetX !== undefined
         ? this.clamp(options.targetX, this.width * 0.1, this.width * 0.9)
         : this.clamp(startX + leanOffset, this.width * 0.1, this.width * 0.9);
 
     const travelHeight = Math.max(80, startY - targetY);
-    const flightDuration = this.randomRange(0.76, 1.18);
+    const flightDuration =
+      options?.flightDurationSec !== undefined
+        ? this.clamp(options.flightDurationSec, 0.28, 1.5)
+        : this.randomRange(0.76, 1.18);
     const ascentGravity = 230;
     const initialVy = -(
       travelHeight / flightDuration +
@@ -275,23 +547,27 @@ export class FireworksEngine {
         ? this.pickWillowColor()
         : this.pickPaletteColor();
 
-    this.rockets.push({
-      x: startX,
-      y: startY,
-      vx: initialVx,
-      vy: initialVy,
-      targetY,
-      age: 0,
-      maxFlightSec: flightDuration * 1.15,
-      swayAmp: this.randomRange(10, 24),
-      swayFreq: this.randomRange(6.5, 11.5),
-      swayPhase: this.randomRange(0, Math.PI * 2),
-      shellKind,
-      color,
-      trail: [{ x: startX, y: startY }],
-      sparkTimer: 0,
-    });
+    const rocket = this.rocketPool.pop() ?? createEmptyRocket();
+    rocket.x = startX;
+    rocket.y = startY;
+    rocket.vx = initialVx;
+    rocket.vy = initialVy;
+    rocket.targetY = targetY;
+    rocket.age = 0;
+    rocket.maxFlightSec = flightDuration * 1.15;
+    rocket.swayAmp = this.randomRange(9, 22);
+    rocket.swayFreq = this.randomRange(6.5, 11.5);
+    rocket.swayPhase = this.randomRange(0, Math.PI * 2);
+    rocket.shellKind = shellKind;
+    rocket.color = color;
+    rocket.burstScale = options?.burstScale ?? 1;
+    rocket.trailX[0] = startX;
+    rocket.trailY[0] = startY;
+    rocket.trailHead = 0;
+    rocket.trailCount = 1;
+    rocket.sparkTimer = 0;
 
+    this.rockets.push(rocket);
     return true;
   }
 
@@ -300,20 +576,30 @@ export class FireworksEngine {
     y: number,
     kind: ShellKind,
     preferredColor?: string,
+    burstScale = 1,
+    largeHalo = false,
   ): void {
     const primaryColor =
       preferredColor ??
       (kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor());
     const secondaryColor = this.pickContrastingColor(primaryColor);
-    const speedScale = this.computeViewportSpeedScale();
+    const clampedScale = this.clamp(burstScale, 0.72, 1.4);
+    const speedScale = this.computeViewportSpeedScale() * clampedScale;
+
+    const haloRadius = largeHalo
+      ? this.randomRange(140, 220) * this.computeHaloViewportScale()
+      : this.randomRange(84, 136) * this.computeHaloViewportScale();
 
     this.flashes.push({
       x,
       y,
       color: primaryColor,
-      maxRadius: this.randomRange(74, 128) * speedScale,
+      maxRadius: haloRadius,
       age: 0,
-      duration: BURST_FLASH_DURATION_SEC,
+      duration: largeHalo
+        ? CLIMAX_FLASH_DURATION_SEC
+        : BURST_FLASH_DURATION_SEC,
+      intensity: largeHalo ? 1.18 : 1,
     });
 
     switch (kind) {
@@ -349,6 +635,8 @@ export class FireworksEngine {
       }
     }
 
+    this.updatePendingBursts(dt, allowSpawn);
+    this.updateScreenFlash(dt);
     this.updateRockets(dt);
     this.updateFlashes(dt);
     this.updateParticles(dt);
@@ -364,6 +652,7 @@ export class FireworksEngine {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    this.renderScreenFlash(ctx, isLight);
     this.renderFlashes(ctx, isLight);
     this.renderRockets(ctx, isLight);
     this.renderParticles(ctx, isLight);
@@ -374,45 +663,249 @@ export class FireworksEngine {
 
   private launchScheduledWave(): void {
     const {
+      phase,
       maxConcurrentRockets,
       volleyChance,
       minLaunchIntervalSec,
       maxLaunchIntervalSec,
-      intensity,
     } = this.schedule;
 
+    if (phase === 'climax') {
+      this.launchClimaxWave(maxConcurrentRockets);
+    } else if (phase === 'intense') {
+      this.launchIntenseWave(maxConcurrentRockets, volleyChance);
+    } else if (phase === 'ambient') {
+      this.launchAmbientWave(maxConcurrentRockets, volleyChance);
+    }
+
+    const minDelay = Math.max(0.14, minLaunchIntervalSec);
+    const maxDelay = Math.max(minDelay, maxLaunchIntervalSec);
+    this.nextLaunchTimerSec = this.randomRange(minDelay, maxDelay);
+  }
+
+  private launchClimaxWave(maxConcurrentRockets: number): void {
+    const effectiveCap = this.getEffectiveMaxParticles();
+    const waveSize = this.random() < 0.62 ? 3 : 2;
+    const anchorX = this.randomRange(this.width * 0.14, this.width * 0.86);
+
+    for (let i = 0; i < waveSize; i += 1) {
+      const offsetDirection = i === 0 ? 0 : i % 2 === 1 ? 1 : -1;
+      const x =
+        i === 0
+          ? anchorX
+          : this.wrapLaunchX(
+              anchorX +
+                offsetDirection *
+                  this.randomRange(this.width * 0.16, this.width * 0.36),
+            );
+      const y = this.randomRange(this.height * 0.14, this.height * 0.5);
+
+      // Climax prioritizes instant aerial bursts (75%) + ultra-fast streaks (25%)
+      if (
+        this.random() < 0.75 &&
+        this.particles.length < Math.floor(effectiveCap * 0.92)
+      ) {
+        const kind = this.pickShellKind();
+        const color =
+          kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor();
+        this.detonateShell(
+          x,
+          y,
+          kind,
+          color,
+          this.randomRange(0.86, 1.24),
+          true,
+        );
+        this.addScreenFlashPulse(0.03);
+      } else if (this.rockets.length < maxConcurrentRockets) {
+        this.spawnRocket({
+          x,
+          targetY: y,
+          flightDurationSec: this.randomRange(0.36, 0.54),
+          burstScale: this.randomRange(0.92, 1.18),
+        });
+      }
+    }
+  }
+
+  private launchIntenseWave(
+    maxConcurrentRockets: number,
+    volleyChance: number,
+  ): void {
+    const effectiveCap = this.getEffectiveMaxParticles();
+    let count = 1;
+    if (this.random() < volleyChance) {
+      count = this.random() < 0.42 ? 3 : 2;
+    }
+
+    const firstX = this.randomRange(this.width * 0.14, this.width * 0.86);
+
+    for (let i = 0; i < count; i += 1) {
+      const offsetDirection = i % 2 === 0 ? 1 : -1;
+      const x =
+        i === 0
+          ? firstX
+          : this.wrapLaunchX(
+              firstX +
+                offsetDirection *
+                  this.randomRange(this.width * 0.16, this.width * 0.34),
+            );
+      const targetY = this.randomRange(this.height * 0.15, this.height * 0.48);
+
+      // Mix of fast rising rockets (65%) and direct aerial blooms (35%)
+      if (
+        this.random() < 0.35 &&
+        this.particles.length < Math.floor(effectiveCap * 0.86)
+      ) {
+        const kind = this.pickShellKind();
+        const color =
+          kind === 'willow' ? this.pickWillowColor() : this.pickPaletteColor();
+        this.detonateShell(
+          x,
+          targetY,
+          kind,
+          color,
+          this.randomRange(0.85, 1.12),
+          false,
+        );
+      } else if (this.rockets.length < maxConcurrentRockets) {
+        this.spawnRocket({
+          x,
+          targetY,
+          flightDurationSec: this.randomRange(0.55, 0.85),
+          burstScale: this.randomRange(0.88, 1.12),
+        });
+      }
+    }
+  }
+
+  private launchAmbientWave(
+    maxConcurrentRockets: number,
+    volleyChance: number,
+  ): void {
     if (
-      maxConcurrentRockets > 0 &&
+      maxConcurrentRockets <= 0 ||
+      this.rockets.length >= maxConcurrentRockets
+    ) {
+      return;
+    }
+
+    const firstX = this.randomRange(this.width * 0.14, this.width * 0.86);
+    this.spawnRocket({
+      x: firstX,
+      flightDurationSec: this.randomRange(0.82, 1.18),
+      burstScale: this.randomRange(0.86, 1.06),
+    });
+
+    if (
+      this.random() < volleyChance &&
       this.rockets.length < maxConcurrentRockets
     ) {
-      const firstX = this.randomRange(this.width * 0.14, this.width * 0.86);
-      this.spawnRocket({ x: firstX });
+      const direction = this.random() < 0.5 ? 1 : -1;
+      const pairedX = this.wrapLaunchX(
+        firstX + direction * this.randomRange(this.width * 0.2, this.width * 0.36),
+      );
+      this.spawnRocket({
+        x: pairedX,
+        flightDurationSec: this.randomRange(0.85, 1.2),
+        burstScale: this.randomRange(0.84, 1.04),
+      });
+    }
+  }
 
-      if (
-        this.random() < volleyChance &&
-        this.rockets.length < maxConcurrentRockets
-      ) {
-        const extraCount =
-          intensity === 'finale' && this.random() < 0.45 ? 2 : 1;
+  private updatePendingBursts(dt: number, allowSpawn: boolean): void {
+    if (!allowSpawn) {
+      this.pendingBursts.length = 0;
+      return;
+    }
 
-        for (let i = 0; i < extraCount; i += 1) {
-          if (this.rockets.length >= maxConcurrentRockets) {
-            break;
-          }
-          const offsetDirection = i % 2 === 0 ? 1 : -1;
-          const shiftedX = this.wrapLaunchX(
-            firstX +
-              offsetDirection *
-                this.randomRange(this.width * 0.16, this.width * 0.32),
-          );
-          this.spawnRocket({ x: shiftedX });
+    for (let i = this.pendingBursts.length - 1; i >= 0; i -= 1) {
+      const burst = this.pendingBursts[i];
+      if (burst === undefined) {
+        continue;
+      }
+      burst.delaySec -= dt;
+      if (burst.delaySec <= 0) {
+        swapPop(this.pendingBursts, i);
+        this.detonateShell(
+          burst.x,
+          burst.y,
+          burst.kind,
+          burst.color,
+          burst.scale,
+          burst.largeHalo,
+        );
+        if (burst.flashPulse > 0) {
+          this.addScreenFlashPulse(burst.flashPulse);
         }
       }
     }
+  }
 
-    const minDelay = Math.max(0.15, minLaunchIntervalSec);
-    const maxDelay = Math.max(minDelay, maxLaunchIntervalSec);
-    this.nextLaunchTimerSec = this.randomRange(minDelay, maxDelay);
+  private addScreenFlashPulse(amount: number): void {
+    if (amount <= 0) {
+      return;
+    }
+    this.screenFlash.secondaryEnergy = Math.min(
+      0.34,
+      this.screenFlash.secondaryEnergy + amount,
+    );
+    this.screenFlash.active = true;
+    this.screenFlash.currentAlpha = this.computeScreenFlashAlpha();
+  }
+
+  private updateScreenFlash(dt: number): void {
+    if (!this.screenFlash.active) {
+      this.screenFlash.currentAlpha = 0;
+      return;
+    }
+
+    this.screenFlash.age += dt;
+    if (this.screenFlash.secondaryEnergy > 0) {
+      this.screenFlash.secondaryEnergy *= Math.exp(-dt * 5.2);
+      if (this.screenFlash.secondaryEnergy < 0.004) {
+        this.screenFlash.secondaryEnergy = 0;
+      }
+    }
+
+    const totalDuration =
+      this.screenFlash.attackSec + this.screenFlash.decaySec;
+    if (
+      this.screenFlash.age >= totalDuration &&
+      this.screenFlash.secondaryEnergy <= 0
+    ) {
+      this.screenFlash.active = false;
+      this.screenFlash.currentAlpha = 0;
+      return;
+    }
+
+    this.screenFlash.currentAlpha = this.computeScreenFlashAlpha();
+    if (this.screenFlash.currentAlpha <= 0.002 && this.screenFlash.age >= totalDuration) {
+      this.screenFlash.active = false;
+      this.screenFlash.currentAlpha = 0;
+    }
+  }
+
+  private computeScreenFlashAlpha(): number {
+    if (!this.screenFlash.active) {
+      return 0;
+    }
+
+    const { age, attackSec, decaySec, peakScale, secondaryEnergy } =
+      this.screenFlash;
+    let envelope = 0;
+
+    if (age <= attackSec) {
+      const t = attackSec > 0 ? this.clamp(age / attackSec, 0, 1) : 1;
+      // Optical onset starts visibly at ignition (0.35) and peaks sharply at ~45ms
+      envelope = 0.35 + 0.65 * (1 - (1 - t) * (1 - t));
+    } else if (age < attackSec + decaySec) {
+      const decayProgress = this.clamp((age - attackSec) / decaySec, 0, 1);
+      const remaining = 1 - decayProgress;
+      envelope = remaining * remaining * Math.exp(-1.15 * decayProgress);
+    }
+
+    return this.clamp(envelope * peakScale + secondaryEnergy, 0, 1);
   }
 
   private wrapLaunchX(candidateX: number): number {
@@ -429,7 +922,7 @@ export class FireworksEngine {
 
   private updateRockets(dt: number): void {
     const ascentGravity = 230;
-    const exhaustBudget = Math.floor(this.maxParticles * 0.84);
+    const exhaustBudget = Math.floor(this.getEffectiveMaxParticles() * 0.82);
 
     for (let i = this.rockets.length - 1; i >= 0; i -= 1) {
       const rocket = this.rockets[i];
@@ -446,14 +939,16 @@ export class FireworksEngine {
       rocket.x += (rocket.vx + swayVx) * dt;
       rocket.y += rocket.vy * dt;
 
-      rocket.trail.push({ x: rocket.x, y: rocket.y });
-      if (rocket.trail.length > ROCKET_TRAIL_LENGTH) {
-        rocket.trail.shift();
+      rocket.trailHead = (rocket.trailHead + 1) % ROCKET_TRAIL_LENGTH;
+      rocket.trailX[rocket.trailHead] = rocket.x;
+      rocket.trailY[rocket.trailHead] = rocket.y;
+      if (rocket.trailCount < ROCKET_TRAIL_LENGTH) {
+        rocket.trailCount += 1;
       }
 
       rocket.sparkTimer -= dt;
       if (rocket.sparkTimer <= 0 && this.particles.length < exhaustBudget) {
-        rocket.sparkTimer = 0.028;
+        rocket.sparkTimer = 0.032;
         this.spawnExhaustSpark(rocket.x, rocket.y, rocket.vx, rocket.vy);
       }
 
@@ -463,8 +958,25 @@ export class FireworksEngine {
         rocket.age >= rocket.maxFlightSec;
 
       if (reachedTarget) {
-        this.rockets.splice(i, 1);
-        this.detonateShell(rocket.x, rocket.y, rocket.shellKind, rocket.color);
+        const rx = rocket.x;
+        const ry = rocket.y;
+        const rKind = rocket.shellKind;
+        const rColor = rocket.color;
+        const rScale = rocket.burstScale;
+
+        const removed = swapPop(this.rockets, i);
+        if (removed !== undefined && this.rocketPool.length < 32) {
+          this.rocketPool.push(removed);
+        }
+
+        this.detonateShell(
+          rx,
+          ry,
+          rKind,
+          rColor,
+          rScale,
+          this.schedule.phase === 'climax',
+        );
       }
     }
   }
@@ -477,7 +989,7 @@ export class FireworksEngine {
       }
       flash.age += dt;
       if (flash.age >= flash.duration) {
-        this.flashes.splice(i, 1);
+        swapPop(this.flashes, i);
       }
     }
   }
@@ -493,7 +1005,7 @@ export class FireworksEngine {
 
       particle.age += dt;
       if (particle.age >= particle.lifetime) {
-        this.particles.splice(i, 1);
+        this.recycleParticleAt(i);
         continue;
       }
 
@@ -504,9 +1016,15 @@ export class FireworksEngine {
       particle.y += particle.vy * dt;
 
       if (particle.maxTrailLength > 1) {
-        particle.trail.push({ x: particle.x, y: particle.y });
-        if (particle.trail.length > particle.maxTrailLength) {
-          particle.trail.shift();
+        let nextHead = particle.trailHead + 1;
+        if (nextHead >= particle.maxTrailLength) {
+          nextHead = 0;
+        }
+        particle.trailHead = nextHead;
+        particle.trailX[nextHead] = particle.x;
+        particle.trailY[nextHead] = particle.y;
+        if (particle.trailCount < particle.maxTrailLength) {
+          particle.trailCount += 1;
         }
       }
 
@@ -515,10 +1033,24 @@ export class FireworksEngine {
         particle.splitAtProgress !== null &&
         particle.age / particle.lifetime >= particle.splitAtProgress
       ) {
+        const sx = particle.x;
+        const sy = particle.y;
+        const svx = particle.vx;
+        const svy = particle.vy;
+        const sColor = particle.color;
+        const sSecondary = particle.secondaryColor;
+
         particle.hasSplit = true;
-        this.spawnCrackleMicroBurst(particle);
-        this.particles.splice(i, 1);
+        this.recycleParticleAt(i);
+        this.spawnCrackleMicroBurst(sx, sy, svx, svy, sColor, sSecondary);
       }
+    }
+  }
+
+  private recycleParticleAt(index: number): void {
+    const removed = swapPop(this.particles, index);
+    if (removed !== undefined && this.particlePool.length < this.maxParticles) {
+      this.particlePool.push(removed);
     }
   }
 
@@ -529,24 +1061,24 @@ export class FireworksEngine {
     rocketVy: number,
   ): void {
     const sparkColor = this.tone === 'light' ? '#D97706' : '#FFD97D';
-    this.pushParticle({
-      x: x + this.randomRange(-2, 2),
-      y: y + this.randomRange(1, 5),
-      vx: rocketVx * 0.15 + this.randomRange(-28, 28),
-      vy: Math.max(18, -rocketVy * 0.08) + this.randomRange(15, 52),
-      lifetime: this.randomRange(0.24, 0.44),
-      dragPerFrame: 0.94,
-      gravity: 165,
-      size: this.randomRange(1.0, 1.8),
-      color: sparkColor,
-      hotCoreRatio: 0.15,
-      alphaScale: 0.72,
-      maxTrailLength: 3,
-      twinkle: false,
-      role: 'spark',
-      splitAtProgress: null,
-      secondaryColor: sparkColor,
-    });
+    this.pushParticle(
+      x + this.randomRange(-2, 2),
+      y + this.randomRange(1, 5),
+      rocketVx * 0.15 + this.randomRange(-28, 28),
+      Math.max(18, -rocketVy * 0.08) + this.randomRange(15, 52),
+      this.randomRange(0.24, 0.42),
+      0.94,
+      165,
+      this.randomRange(1.0, 1.8),
+      sparkColor,
+      0.15,
+      0.72,
+      3,
+      false,
+      'spark',
+      null,
+      sparkColor,
+    );
   }
 
   private spawnChrysanthemum(
@@ -555,34 +1087,34 @@ export class FireworksEngine {
     color: string,
     speedScale: number,
   ): void {
-    const count = this.scaleCount(this.randomInt(56, 80));
+    const count = this.scaleCount(this.randomInt(56, 78));
     const baseSpeed = this.randomRange(185, 255) * speedScale;
 
     for (let i = 0; i < count; i += 1) {
-      const angle =
-        (Math.PI * 2 * i) / count + this.randomRange(-0.07, 0.07);
+      const angle = (Math.PI * 2 * i) / count + this.randomRange(-0.07, 0.07);
       const elevation = this.randomRange(-1, 1);
-      const shellDepth = 0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - elevation * elevation));
+      const shellDepth =
+        0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - elevation * elevation));
       const speed = baseSpeed * shellDepth * this.randomRange(0.9, 1.08);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        lifetime: this.randomRange(1.25, 1.85),
-        dragPerFrame: 0.966,
-        gravity: 118,
-        size: this.randomRange(1.9, 2.8),
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        this.randomRange(1.25, 1.85),
+        0.966,
+        118,
+        this.randomRange(1.9, 2.8),
         color,
-        hotCoreRatio: 0.28,
-        alphaScale: 1,
-        maxTrailLength: 9,
-        twinkle: false,
-        role: 'star',
-        splitAtProgress: null,
-        secondaryColor: color,
-      });
+        0.28,
+        1,
+        9,
+        false,
+        'star',
+        null,
+        color,
+      );
     }
   }
 
@@ -592,32 +1124,31 @@ export class FireworksEngine {
     color: string,
     speedScale: number,
   ): void {
-    const count = this.scaleCount(this.randomInt(46, 66));
+    const count = this.scaleCount(this.randomInt(44, 64));
     const baseSpeed = this.randomRange(160, 220) * speedScale;
 
     for (let i = 0; i < count; i += 1) {
-      const angle =
-        (Math.PI * 2 * i) / count + this.randomRange(-0.09, 0.09);
+      const angle = (Math.PI * 2 * i) / count + this.randomRange(-0.09, 0.09);
       const speed = baseSpeed * this.randomRange(0.58, 1.06);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 12,
-        lifetime: this.randomRange(2.1, 2.9),
-        dragPerFrame: 0.946,
-        gravity: 82,
-        size: this.randomRange(1.6, 2.5),
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed - 12,
+        this.randomRange(2.05, 2.85),
+        0.946,
+        82,
+        this.randomRange(1.6, 2.5),
         color,
-        hotCoreRatio: 0.2,
-        alphaScale: 0.96,
-        maxTrailLength: 12,
-        twinkle: true,
-        role: 'willow',
-        splitAtProgress: null,
-        secondaryColor: color,
-      });
+        0.2,
+        0.96,
+        PARTICLE_TRAIL_CAPACITY,
+        true,
+        'willow',
+        null,
+        color,
+      );
     }
   }
 
@@ -628,8 +1159,8 @@ export class FireworksEngine {
     innerColor: string,
     speedScale: number,
   ): void {
-    const outerCount = this.scaleCount(this.randomInt(44, 60));
-    const innerCount = this.scaleCount(this.randomInt(20, 30));
+    const outerCount = this.scaleCount(this.randomInt(42, 58));
+    const innerCount = this.scaleCount(this.randomInt(18, 28));
     const outerSpeed = this.randomRange(195, 255) * speedScale;
     const innerSpeed = outerSpeed * 0.48;
 
@@ -638,24 +1169,24 @@ export class FireworksEngine {
         (Math.PI * 2 * i) / outerCount + this.randomRange(-0.08, 0.08);
       const speed = outerSpeed * this.randomRange(0.84, 1.06);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        lifetime: this.randomRange(1.2, 1.65),
-        dragPerFrame: 0.962,
-        gravity: 112,
-        size: this.randomRange(2.0, 2.9),
-        color: outerColor,
-        hotCoreRatio: 0.24,
-        alphaScale: 1,
-        maxTrailLength: 6,
-        twinkle: false,
-        role: 'star',
-        splitAtProgress: null,
-        secondaryColor: innerColor,
-      });
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        this.randomRange(1.2, 1.65),
+        0.962,
+        112,
+        this.randomRange(2.0, 2.9),
+        outerColor,
+        0.24,
+        1,
+        6,
+        false,
+        'star',
+        null,
+        innerColor,
+      );
     }
 
     for (let i = 0; i < innerCount; i += 1) {
@@ -663,24 +1194,24 @@ export class FireworksEngine {
         (Math.PI * 2 * i) / innerCount + this.randomRange(-0.1, 0.1);
       const speed = innerSpeed * this.randomRange(0.75, 1.08);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        lifetime: this.randomRange(0.95, 1.35),
-        dragPerFrame: 0.956,
-        gravity: 96,
-        size: this.randomRange(1.8, 2.5),
-        color: innerColor,
-        hotCoreRatio: 0.22,
-        alphaScale: 1,
-        maxTrailLength: 4,
-        twinkle: true,
-        role: 'star',
-        splitAtProgress: null,
-        secondaryColor: outerColor,
-      });
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        this.randomRange(0.95, 1.35),
+        0.956,
+        96,
+        this.randomRange(1.8, 2.5),
+        innerColor,
+        0.22,
+        1,
+        4,
+        true,
+        'star',
+        null,
+        outerColor,
+      );
     }
   }
 
@@ -692,7 +1223,7 @@ export class FireworksEngine {
     speedScale: number,
   ): void {
     const ringCount = this.scaleCount(this.randomInt(36, 48));
-    const coreCount = this.scaleCount(this.randomInt(14, 22));
+    const coreCount = this.scaleCount(this.randomInt(14, 20));
     const ringSpeed = this.randomRange(195, 250) * speedScale;
 
     const tiltX = this.randomRange(0.35, 1.15);
@@ -713,24 +1244,24 @@ export class FireworksEngine {
       const perspective = 1 + depthZ * 0.14;
       const jitter = this.randomRange(0.96, 1.04);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: projX * ringSpeed * perspective * jitter,
-        vy: projY * ringSpeed * perspective * jitter,
-        lifetime: this.randomRange(1.25, 1.68),
-        dragPerFrame: 0.964,
-        gravity: 94,
-        size: this.randomRange(1.8, 2.7) * Math.max(0.8, perspective),
-        color: ringColor,
-        hotCoreRatio: 0.25,
-        alphaScale: 1,
-        maxTrailLength: 7,
-        twinkle: false,
-        role: 'star',
-        splitAtProgress: null,
-        secondaryColor: coreColor,
-      });
+        projX * ringSpeed * perspective * jitter,
+        projY * ringSpeed * perspective * jitter,
+        this.randomRange(1.25, 1.68),
+        0.964,
+        94,
+        this.randomRange(1.8, 2.7) * Math.max(0.8, perspective),
+        ringColor,
+        0.25,
+        1,
+        7,
+        false,
+        'star',
+        null,
+        coreColor,
+      );
     }
 
     const coreSpeed = ringSpeed * 0.34;
@@ -738,24 +1269,24 @@ export class FireworksEngine {
       const angle = this.randomRange(0, Math.PI * 2);
       const speed = coreSpeed * this.randomRange(0.35, 1.05);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        lifetime: this.randomRange(1.0, 1.45),
-        dragPerFrame: 0.952,
-        gravity: 86,
-        size: this.randomRange(1.6, 2.4),
-        color: coreColor,
-        hotCoreRatio: 0.2,
-        alphaScale: 0.95,
-        maxTrailLength: 4,
-        twinkle: true,
-        role: 'star',
-        splitAtProgress: null,
-        secondaryColor: ringColor,
-      });
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        this.randomRange(1.0, 1.45),
+        0.952,
+        86,
+        this.randomRange(1.6, 2.4),
+        coreColor,
+        0.2,
+        0.95,
+        4,
+        true,
+        'star',
+        null,
+        ringColor,
+      );
     }
   }
 
@@ -774,112 +1305,191 @@ export class FireworksEngine {
         (Math.PI * 2 * i) / primaryCount + this.randomRange(-0.14, 0.14);
       const speed = baseSpeed * this.randomRange(0.74, 1.08);
 
-      this.pushParticle({
+      this.pushParticle(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        lifetime: this.randomRange(1.15, 1.5),
-        dragPerFrame: 0.964,
-        gravity: 108,
-        size: this.randomRange(2.4, 3.3),
-        color: primaryColor,
-        hotCoreRatio: 0.3,
-        alphaScale: 1,
-        maxTrailLength: 6,
-        twinkle: false,
-        role: 'crackle-primary',
-        splitAtProgress: this.randomRange(0.42, 0.56),
-        secondaryColor: sparkColor,
-      });
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        this.randomRange(1.15, 1.5),
+        0.964,
+        108,
+        this.randomRange(2.4, 3.3),
+        primaryColor,
+        0.3,
+        1,
+        6,
+        false,
+        'crackle-primary',
+        this.randomRange(0.42, 0.56),
+        sparkColor,
+      );
     }
   }
 
-  private spawnCrackleMicroBurst(source: Particle): void {
+  private spawnCrackleMicroBurst(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    primaryColor: string,
+    secondaryColor: string,
+  ): void {
     const microCount = this.isMobileViewport() ? 4 : 5;
-    const microColor =
-      this.tone === 'light' ? source.secondaryColor : '#F8FAFF';
+    const microColor = this.tone === 'light' ? secondaryColor : '#F8FAFF';
 
     for (let i = 0; i < microCount; i += 1) {
       const angle =
         (Math.PI * 2 * i) / microCount + this.randomRange(-0.35, 0.35);
       const speed = this.randomRange(48, 108);
 
-      this.pushParticle({
-        x: source.x,
-        y: source.y,
-        vx: source.vx * 0.25 + Math.cos(angle) * speed,
-        vy: source.vy * 0.25 + Math.sin(angle) * speed,
-        lifetime: this.randomRange(0.32, 0.58),
-        dragPerFrame: 0.915,
-        gravity: 115,
-        size: this.randomRange(1.3, 2.2),
-        color: i % 2 === 0 ? microColor : source.color,
-        hotCoreRatio: 0.35,
-        alphaScale: 1,
-        maxTrailLength: 3,
-        twinkle: true,
-        role: 'crackle-micro',
-        splitAtProgress: null,
-        secondaryColor: source.color,
-      });
+      this.pushParticle(
+        x,
+        y,
+        vx * 0.25 + Math.cos(angle) * speed,
+        vy * 0.25 + Math.sin(angle) * speed,
+        this.randomRange(0.32, 0.58),
+        0.915,
+        115,
+        this.randomRange(1.3, 2.2),
+        i % 2 === 0 ? microColor : primaryColor,
+        0.35,
+        1,
+        3,
+        true,
+        'crackle-micro',
+        null,
+        primaryColor,
+      );
     }
   }
 
-  private pushParticle(input: {
-    readonly x: number;
-    readonly y: number;
-    readonly vx: number;
-    readonly vy: number;
-    readonly lifetime: number;
-    readonly dragPerFrame: number;
-    readonly gravity: number;
-    readonly size: number;
-    readonly color: string;
-    readonly hotCoreRatio: number;
-    readonly alphaScale: number;
-    readonly maxTrailLength: number;
-    readonly twinkle: boolean;
-    readonly role: ParticleRole;
-    readonly splitAtProgress: number | null;
-    readonly secondaryColor: string;
-  }): void {
-    if (this.particles.length >= this.maxParticles) {
+  private pushParticle(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    lifetime: number,
+    dragPerFrame: number,
+    gravity: number,
+    size: number,
+    color: string,
+    hotCoreRatio: number,
+    alphaScale: number,
+    maxTrailLength: number,
+    twinkle: boolean,
+    role: ParticleRole,
+    splitAtProgress: number | null,
+    secondaryColor: string,
+  ): void {
+    if (this.particles.length >= this.getEffectiveMaxParticles()) {
       return;
     }
 
-    const colorRgb = parseHexToRgb(input.color);
-    const coreRgb = this.tone === 'light' ? LIGHT_HOT_CORE : DARK_HOT_CORE;
+    const particle = this.particlePool.pop() ?? createEmptyParticle();
+    const clampedTrailLen = this.clamp(
+      Math.round(maxTrailLength),
+      1,
+      PARTICLE_TRAIL_CAPACITY,
+    );
 
-    this.particles.push({
-      x: input.x,
-      y: input.y,
-      vx: input.vx,
-      vy: input.vy,
-      age: 0,
-      lifetime: input.lifetime,
-      dragPerFrame: input.dragPerFrame,
-      gravity: input.gravity,
-      size: input.size,
-      color: input.color,
-      colorRgb,
-      coreRgb,
-      hotCoreRatio: input.hotCoreRatio,
-      alphaScale: input.alphaScale,
-      trail:
-        input.maxTrailLength > 1 ? [{ x: input.x, y: input.y }] : [],
-      maxTrailLength: input.maxTrailLength,
-      twinkle: input.twinkle,
-      twinkleFreq:
-        input.role === 'crackle-micro'
-          ? this.randomRange(34, 52)
-          : this.randomRange(16, 26),
-      twinklePhase: this.randomRange(0, Math.PI * 2),
-      role: input.role,
-      splitAtProgress: input.splitAtProgress,
-      hasSplit: false,
-      secondaryColor: input.secondaryColor,
-    });
+    particle.x = x;
+    particle.y = y;
+    particle.vx = vx;
+    particle.vy = vy;
+    particle.age = 0;
+    particle.lifetime = lifetime;
+    particle.dragPerFrame = dragPerFrame;
+    particle.gravity = gravity;
+    particle.size = size;
+    particle.color = color;
+    particle.coolingLut = getCoolingLut(color, this.tone === 'light');
+    particle.hotCoreRatio = hotCoreRatio;
+    particle.alphaScale = alphaScale;
+    particle.maxTrailLength = clampedTrailLen;
+    particle.trailX[0] = x;
+    particle.trailY[0] = y;
+    particle.trailHead = 0;
+    particle.trailCount = 1;
+    particle.twinkle = twinkle;
+    particle.twinkleFreq =
+      role === 'crackle-micro'
+        ? this.randomRange(34, 52)
+        : this.randomRange(16, 26);
+    particle.twinklePhase = this.randomRange(0, Math.PI * 2);
+    particle.role = role;
+    particle.splitAtProgress = splitAtProgress;
+    particle.hasSplit = false;
+    particle.secondaryColor = secondaryColor;
+
+    this.particles.push(particle);
+  }
+
+  private renderScreenFlash(
+    ctx: CanvasRenderingContext2D,
+    isLight: boolean,
+  ): void {
+    const strength = this.screenFlash.currentAlpha;
+    if (!this.screenFlash.active || strength <= 0.002) {
+      return;
+    }
+
+    const centerX = this.width * 0.5;
+    const centerY = this.height * 0.28;
+    const domeRadius = Math.max(
+      180,
+      Math.hypot(this.width * 0.65, this.height * 0.72),
+    );
+
+    const veilAlpha = strength * (isLight ? 0.11 : 0.14);
+    const domePeakAlpha = strength * (isLight ? 0.28 : 0.36);
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = isLight
+      ? `rgba(255, 241, 206, ${veilAlpha.toFixed(3)})`
+      : `rgba(255, 226, 166, ${veilAlpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const gradient = ctx.createRadialGradient(
+      centerX,
+      centerY,
+      0,
+      centerX,
+      centerY,
+      domeRadius,
+    );
+
+    if (isLight) {
+      gradient.addColorStop(
+        0,
+        `rgba(255, 249, 232, ${domePeakAlpha.toFixed(3)})`,
+      );
+      gradient.addColorStop(
+        0.38,
+        `rgba(255, 220, 145, ${(domePeakAlpha * 0.58).toFixed(3)})`,
+      );
+      gradient.addColorStop(
+        0.74,
+        `rgba(251, 191, 36, ${(domePeakAlpha * 0.2).toFixed(3)})`,
+      );
+      gradient.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    } else {
+      gradient.addColorStop(
+        0,
+        `rgba(255, 250, 235, ${domePeakAlpha.toFixed(3)})`,
+      );
+      gradient.addColorStop(
+        0.35,
+        `rgba(255, 214, 130, ${(domePeakAlpha * 0.56).toFixed(3)})`,
+      );
+      gradient.addColorStop(
+        0.72,
+        `rgba(255, 166, 98, ${(domePeakAlpha * 0.22).toFixed(3)})`,
+      );
+      gradient.addColorStop(1, 'rgba(255, 150, 90, 0)');
+    }
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, this.width, this.height);
   }
 
   private renderFlashes(ctx: CanvasRenderingContext2D, isLight: boolean): void {
@@ -892,8 +1502,9 @@ export class FireworksEngine {
       const progress = this.clamp(flash.age / flash.duration, 0, 1);
       const radius = Math.max(8, flash.maxRadius * (0.28 + 0.72 * progress));
       const fade = (1 - progress) * (1 - progress);
-      const coreAlpha = fade * (isLight ? 0.32 : 0.62);
-      const midAlpha = fade * (isLight ? 0.16 : 0.34);
+      const boost = flash.intensity;
+      const coreAlpha = Math.min(1, fade * boost * (isLight ? 0.34 : 0.68));
+      const midAlpha = Math.min(1, fade * boost * (isLight ? 0.18 : 0.36));
 
       const gradient = ctx.createRadialGradient(
         flash.x,
@@ -930,22 +1541,33 @@ export class FireworksEngine {
         continue;
       }
 
-      const trailLen = rocket.trail.length;
-      if (trailLen >= 2) {
-        for (let t = 1; t < trailLen; t += 1) {
-          const prev = rocket.trail[t - 1];
-          const curr = rocket.trail[t];
-          if (prev === undefined || curr === undefined) {
-            continue;
+      const trailCount = rocket.trailCount;
+      if (trailCount >= 2) {
+        let prevIdx =
+          (rocket.trailHead - trailCount + 1 + ROCKET_TRAIL_LENGTH) %
+          ROCKET_TRAIL_LENGTH;
+        let prevX = rocket.trailX[prevIdx] ?? rocket.x;
+        let prevY = rocket.trailY[prevIdx] ?? rocket.y;
+
+        ctx.strokeStyle = tailColor;
+        for (let t = 1; t < trailCount; t += 1) {
+          prevIdx += 1;
+          if (prevIdx >= ROCKET_TRAIL_LENGTH) {
+            prevIdx = 0;
           }
-          const fraction = t / (trailLen - 1);
+          const currX = rocket.trailX[prevIdx] ?? rocket.x;
+          const currY = rocket.trailY[prevIdx] ?? rocket.y;
+
+          const fraction = t / (trailCount - 1);
           ctx.globalAlpha = fraction * (isLight ? 0.72 : 0.85);
-          ctx.strokeStyle = tailColor;
           ctx.lineWidth = 0.7 + fraction * 2.1;
           ctx.beginPath();
-          ctx.moveTo(prev.x, prev.y);
-          ctx.lineTo(curr.x, curr.y);
+          ctx.moveTo(prevX, prevY);
+          ctx.lineTo(currX, currY);
           ctx.stroke();
+
+          prevX = currX;
+          prevY = currY;
         }
       }
 
@@ -961,6 +1583,8 @@ export class FireworksEngine {
     ctx: CanvasRenderingContext2D,
     isLight: boolean,
   ): void {
+    const toneAlphaScale = isLight ? 0.92 : 1;
+
     for (let i = 0; i < this.particles.length; i += 1) {
       const particle = this.particles[i];
       if (particle === undefined) {
@@ -984,41 +1608,46 @@ export class FireworksEngine {
         }
       }
 
-      alpha *= particle.alphaScale * (isLight ? 0.92 : 1);
+      alpha *= particle.alphaScale * toneAlphaScale;
       if (alpha <= 0.015) {
         continue;
       }
 
-      const strokeColor =
-        progress < particle.hotCoreRatio && particle.hotCoreRatio > 0
-          ? mixRgbToCss(
-              particle.coreRgb,
-              particle.colorRgb,
-              progress / particle.hotCoreRatio,
-            )
-          : particle.color;
+      let strokeColor = particle.color;
+      if (progress < particle.hotCoreRatio && particle.hotCoreRatio > 0) {
+        const lutIndex = Math.min(
+          COOLING_LUT_STEPS - 1,
+          Math.floor((progress / particle.hotCoreRatio) * COOLING_LUT_STEPS),
+        );
+        strokeColor = particle.coolingLut[lutIndex] ?? particle.color;
+      }
 
-      const trailLen = particle.trail.length;
-      if (trailLen >= 2) {
-        const start = particle.trail[0];
-        if (start !== undefined) {
-          ctx.globalAlpha =
-            alpha * (particle.role === 'willow' ? 0.68 : 0.54);
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = Math.max(
-            0.65,
-            particle.size * (1 - progress * 0.45) * 0.9,
-          );
-          ctx.beginPath();
-          ctx.moveTo(start.x, start.y);
-          for (let t = 1; t < trailLen; t += 1) {
-            const point = particle.trail[t];
-            if (point !== undefined) {
-              ctx.lineTo(point.x, point.y);
-            }
+      const trailCount = particle.trailCount;
+      if (trailCount >= 2) {
+        const maxLen = particle.maxTrailLength;
+        let idx = (particle.trailHead - trailCount + 1 + maxLen) % maxLen;
+        const startX = particle.trailX[idx] ?? particle.x;
+        const startY = particle.trailY[idx] ?? particle.y;
+
+        ctx.globalAlpha = alpha * (particle.role === 'willow' ? 0.68 : 0.54);
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = Math.max(
+          0.65,
+          particle.size * (1 - progress * 0.45) * 0.9,
+        );
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        for (let t = 1; t < trailCount; t += 1) {
+          idx += 1;
+          if (idx >= maxLen) {
+            idx = 0;
           }
-          ctx.stroke();
+          ctx.lineTo(
+            particle.trailX[idx] ?? particle.x,
+            particle.trailY[idx] ?? particle.y,
+          );
         }
+        ctx.stroke();
       }
 
       const headRadius = Math.max(
@@ -1047,8 +1676,42 @@ export class FireworksEngine {
     }
   }
 
+  private buildVariedShellDeck(count: number): ShellKind[] {
+    const deck: ShellKind[] = [];
+    for (let i = 0; i < SHELL_KINDS.length && deck.length < count; i += 1) {
+      const kind = SHELL_KINDS[i];
+      if (kind !== undefined) {
+        deck.push(kind);
+      }
+    }
+    while (deck.length < count) {
+      deck.push(this.pickShellKind());
+    }
+    // Fisher-Yates shuffle
+    for (let i = deck.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(this.random() * (i + 1));
+      const tmp = deck[i];
+      const swapItem = deck[j];
+      if (tmp !== undefined && swapItem !== undefined) {
+        deck[i] = swapItem;
+        deck[j] = tmp;
+      }
+    }
+    return deck;
+  }
+
   private isMobileViewport(): boolean {
     return this.width < MOBILE_BREAKPOINT_PX;
+  }
+
+  private getEffectiveMaxParticles(): number {
+    if (!this.isMobileViewport()) {
+      return this.maxParticles;
+    }
+    return Math.min(
+      this.maxParticles,
+      Math.max(64, Math.round(this.maxParticles * MOBILE_DENSITY_SCALE)),
+    );
   }
 
   private scaleCount(desktopCount: number): number {
@@ -1061,10 +1724,17 @@ export class FireworksEngine {
     return this.clamp(minDimension / 820, 0.62, 1.18);
   }
 
+  private computeHaloViewportScale(): number {
+    const minDimension = Math.min(this.width, this.height);
+    return this.clamp(minDimension / 760, 0.72, 1.18);
+  }
+
   private pickShellKind(): ShellKind {
     let index = Math.floor(this.random() * SHELL_KINDS.length);
     if (index === this.lastShellIndex) {
-      index = (index + 1 + Math.floor(this.random() * (SHELL_KINDS.length - 1))) % SHELL_KINDS.length;
+      index =
+        (index + 1 + Math.floor(this.random() * (SHELL_KINDS.length - 1))) %
+        SHELL_KINDS.length;
     }
     this.lastShellIndex = index;
     return SHELL_KINDS[index] ?? 'chrysanthemum';

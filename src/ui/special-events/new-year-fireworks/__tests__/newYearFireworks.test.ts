@@ -5,10 +5,11 @@ import {
   type ShellKind,
 } from '../fireworksEngine';
 import {
-  CELEBRATION_NEW_YEAR_SCHEDULE,
-  FINALE_NEW_YEAR_SCHEDULE,
+  AMBIENT_NEW_YEAR_SCHEDULE,
+  CLIMAX_NEW_YEAR_SCHEDULE,
   IDLE_NEW_YEAR_SCHEDULE,
-  WARMUP_NEW_YEAR_SCHEDULE,
+  INTENSE_NEW_YEAR_SCHEDULE,
+  STANDBY_NEW_YEAR_SCHEDULE,
   evaluateNewYearSchedule,
 } from '../newYearSchedule';
 
@@ -24,6 +25,7 @@ interface MockCanvasContextTracker {
   readonly ctx: CanvasRenderingContext2D;
   readonly compositeHistory: GlobalCompositeOperation[];
   readonly clearRectCalls: number;
+  readonly fillRectCalls: number;
   readonly radialGradientCalls: number;
   readonly arcCalls: number;
   readonly strokeCalls: number;
@@ -33,6 +35,7 @@ function createMockCanvasContext(): MockCanvasContextTracker {
   const compositeHistory: GlobalCompositeOperation[] = [];
   let currentComposite: GlobalCompositeOperation = 'source-over';
   let clearRectCalls = 0;
+  let fillRectCalls = 0;
   let radialGradientCalls = 0;
   let arcCalls = 0;
   let strokeCalls = 0;
@@ -58,6 +61,9 @@ function createMockCanvasContext(): MockCanvasContextTracker {
     clearRect: vi.fn(() => {
       clearRectCalls += 1;
     }),
+    fillRect: vi.fn(() => {
+      fillRectCalls += 1;
+    }),
     createRadialGradient: vi.fn(() => {
       radialGradientCalls += 1;
       return mockGradient;
@@ -80,6 +86,9 @@ function createMockCanvasContext(): MockCanvasContextTracker {
     get clearRectCalls() {
       return clearRectCalls;
     },
+    get fillRectCalls() {
+      return fillRectCalls;
+    },
     get radialGradientCalls() {
       return radialGradientCalls;
     },
@@ -93,94 +102,151 @@ function createMockCanvasContext(): MockCanvasContextTracker {
 }
 
 describe('evaluateNewYearSchedule', () => {
-  it('evaluates exact New Year night boundaries in UTC', () => {
-    const dec31_2159 = Date.UTC(2026, 11, 31, 21, 59, 59);
+  it('stays completely inactive before 00:00 and activates standby in the final 5 seconds of Dec 31', () => {
     const dec31_2200 = Date.UTC(2026, 11, 31, 22, 0, 0);
-    const dec31_2354 = Date.UTC(2026, 11, 31, 23, 54, 59);
     const dec31_2355 = Date.UTC(2026, 11, 31, 23, 55, 0);
-    const dec31_2359 = Date.UTC(2026, 11, 31, 23, 59, 59);
-    const jan01_0000 = Date.UTC(2027, 0, 1, 0, 0, 0);
-    const jan01_0020 = Date.UTC(2027, 0, 1, 0, 20, 59);
-    const jan01_0021 = Date.UTC(2027, 0, 1, 0, 21, 0);
-    const jan01_0025 = Date.UTC(2027, 0, 1, 0, 25, 0);
-    const jan01_0559 = Date.UTC(2027, 0, 1, 5, 59, 59);
-    const jan01_0600 = Date.UTC(2027, 0, 1, 6, 0, 0);
+    const dec31_2359_50 = Date.UTC(2026, 11, 31, 23, 59, 50);
+    const dec31_2359_55 = Date.UTC(2026, 11, 31, 23, 59, 55);
+    const dec31_2359_56 = Date.UTC(2026, 11, 31, 23, 59, 56);
+    const dec31_2359_59_999 = Date.UTC(2026, 11, 31, 23, 59, 59, 999);
 
-    expect(evaluateNewYearSchedule(dec31_2159, 'UTC')).toEqual(
+    expect(evaluateNewYearSchedule(dec31_2200, 'UTC')).toEqual(
       IDLE_NEW_YEAR_SCHEDULE,
     );
-    expect(evaluateNewYearSchedule(dec31_2200, 'UTC')).toEqual(
-      WARMUP_NEW_YEAR_SCHEDULE,
-    );
-    expect(evaluateNewYearSchedule(dec31_2354, 'UTC')).toEqual(
-      WARMUP_NEW_YEAR_SCHEDULE,
-    );
     expect(evaluateNewYearSchedule(dec31_2355, 'UTC')).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
+      IDLE_NEW_YEAR_SCHEDULE,
     );
-    expect(evaluateNewYearSchedule(dec31_2359, 'UTC')).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
+
+    const nearMidnight = evaluateNewYearSchedule(dec31_2359_50, 'UTC');
+    expect(nearMidnight.active).toBe(false);
+    expect(nearMidnight.standby).toBe(false);
+    expect(nearMidnight.phase).toBe('idle');
+    expect(nearMidnight.nextPollMs).toBe(250);
+
+    for (const standbyTs of [
+      dec31_2359_55,
+      dec31_2359_56,
+      dec31_2359_59_999,
+    ]) {
+      const snapshot = evaluateNewYearSchedule(standbyTs, 'UTC');
+      expect(snapshot).toEqual(STANDBY_NEW_YEAR_SCHEDULE);
+      expect(snapshot.active).toBe(false);
+      expect(snapshot.standby).toBe(true);
+      expect(snapshot.phase).toBe('standby');
+      expect(snapshot.nextPollMs).toBe(40);
+    }
+  });
+
+  it('evaluates climax (0..2.5s), intense (2.5..17.5s), ambient (17.5..300s), and idle (>= 00:05:00)', () => {
+    const jan01_0000_000 = Date.UTC(2027, 0, 1, 0, 0, 0, 0);
+    const jan01_0001_500 = Date.UTC(2027, 0, 1, 0, 0, 1, 500);
+    const jan01_0002_500 = Date.UTC(2027, 0, 1, 0, 0, 2, 500);
+    const jan01_0003_000 = Date.UTC(2027, 0, 1, 0, 0, 3, 0);
+    const jan01_0017_000 = Date.UTC(2027, 0, 1, 0, 0, 17, 0);
+    const jan01_0017_500 = Date.UTC(2027, 0, 1, 0, 0, 17, 500);
+    const jan01_0018_000 = Date.UTC(2027, 0, 1, 0, 0, 18, 0);
+    const jan01_0230_000 = Date.UTC(2027, 0, 1, 0, 2, 30, 0);
+    const jan01_0459_999 = Date.UTC(2027, 0, 1, 0, 4, 59, 999);
+    const jan01_0500_000 = Date.UTC(2027, 0, 1, 0, 5, 0, 0);
+    const jan01_0501_000 = Date.UTC(2027, 0, 1, 0, 5, 1, 0);
+
+    const climaxStart = evaluateNewYearSchedule(jan01_0000_000, 'UTC');
+    expect(climaxStart.active).toBe(true);
+    expect(climaxStart.standby).toBe(false);
+    expect(climaxStart.phase).toBe('climax');
+    expect(climaxStart.elapsedSinceMidnightSec).toBe(0);
+    expect(climaxStart.nextPollMs).toBe(80);
+
+    const climaxMid = evaluateNewYearSchedule(jan01_0001_500, 'UTC');
+    expect(climaxMid.active).toBe(true);
+    expect(climaxMid.phase).toBe('climax');
+    expect(climaxMid.elapsedSinceMidnightSec).toBeCloseTo(1.5, 3);
+
+    const intenseStart = evaluateNewYearSchedule(jan01_0002_500, 'UTC');
+    expect(intenseStart.active).toBe(true);
+    expect(intenseStart.phase).toBe('intense');
+    expect(intenseStart.elapsedSinceMidnightSec).toBeCloseTo(2.5, 3);
+    expect(intenseStart.nextPollMs).toBe(200);
+
+    expect(evaluateNewYearSchedule(jan01_0003_000, 'UTC').phase).toBe(
+      'intense',
     );
-    expect(evaluateNewYearSchedule(jan01_0000, 'UTC')).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
+    expect(evaluateNewYearSchedule(jan01_0017_000, 'UTC').phase).toBe(
+      'intense',
     );
-    expect(evaluateNewYearSchedule(jan01_0020, 'UTC')).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
+
+    const ambientStart = evaluateNewYearSchedule(jan01_0017_500, 'UTC');
+    expect(ambientStart.active).toBe(true);
+    expect(ambientStart.phase).toBe('ambient');
+    expect(ambientStart.elapsedSinceMidnightSec).toBeCloseTo(17.5, 3);
+    expect(ambientStart.nextPollMs).toBe(500);
+
+    expect(evaluateNewYearSchedule(jan01_0018_000, 'UTC').phase).toBe(
+      'ambient',
     );
-    expect(evaluateNewYearSchedule(jan01_0021, 'UTC')).toEqual(
-      CELEBRATION_NEW_YEAR_SCHEDULE,
+    expect(evaluateNewYearSchedule(jan01_0230_000, 'UTC').phase).toBe(
+      'ambient',
     );
-    expect(evaluateNewYearSchedule(jan01_0025, 'UTC')).toEqual(
-      CELEBRATION_NEW_YEAR_SCHEDULE,
+    expect(evaluateNewYearSchedule(jan01_0459_999, 'UTC').phase).toBe(
+      'ambient',
     );
-    expect(evaluateNewYearSchedule(jan01_0559, 'UTC')).toEqual(
-      CELEBRATION_NEW_YEAR_SCHEDULE,
+
+    expect(evaluateNewYearSchedule(jan01_0500_000, 'UTC')).toEqual(
+      IDLE_NEW_YEAR_SCHEDULE,
     );
-    expect(evaluateNewYearSchedule(jan01_0600, 'UTC')).toEqual(
+    expect(evaluateNewYearSchedule(jan01_0501_000, 'UTC')).toEqual(
       IDLE_NEW_YEAR_SCHEDULE,
     );
   });
 
   it('stays idle on regular dates throughout the year', () => {
     const midYearDates = [
-      Date.UTC(2026, 2, 15, 23, 58, 0),
-      Date.UTC(2026, 6, 1, 0, 5, 0),
+      Date.UTC(2026, 2, 15, 23, 59, 58),
+      Date.UTC(2026, 6, 1, 0, 0, 1),
       Date.UTC(2026, 9, 31, 22, 30, 0),
-      Date.UTC(2026, 11, 30, 23, 59, 0),
+      Date.UTC(2026, 11, 30, 23, 59, 58),
       Date.UTC(2027, 0, 2, 0, 0, 0),
     ];
 
     for (const timestamp of midYearDates) {
       const snapshot = evaluateNewYearSchedule(timestamp, 'UTC');
       expect(snapshot.active).toBe(false);
-      expect(snapshot.intensity).toBe('idle');
+      expect(snapshot.standby).toBe(false);
+      expect(snapshot.phase).toBe('idle');
       expect(snapshot.maxConcurrentRockets).toBe(0);
     }
   });
 
   it('respects explicit IANA time zones such as Asia/Tashkent (UTC+5)', () => {
-    // 2026-12-31 17:00 UTC === 2026-12-31 22:00 Asia/Tashkent
-    const tashkentWarmup = Date.UTC(2026, 11, 31, 17, 0, 0);
-    expect(evaluateNewYearSchedule(tashkentWarmup, 'UTC').active).toBe(false);
-    expect(evaluateNewYearSchedule(tashkentWarmup, 'Asia/Tashkent')).toEqual(
-      WARMUP_NEW_YEAR_SCHEDULE,
+    // 2026-12-31 18:59:57 UTC === 2026-12-31 23:59:57 Asia/Tashkent
+    const tashkentStandby = Date.UTC(2026, 11, 31, 18, 59, 57);
+    expect(evaluateNewYearSchedule(tashkentStandby, 'UTC').phase).toBe('idle');
+    expect(evaluateNewYearSchedule(tashkentStandby, 'Asia/Tashkent')).toEqual(
+      STANDBY_NEW_YEAR_SCHEDULE,
     );
 
-    // 2026-12-31 19:00 UTC === 2027-01-01 00:00 Asia/Tashkent
+    // 2026-12-31 19:00:00 UTC === 2027-01-01 00:00:00 Asia/Tashkent
     const tashkentMidnight = Date.UTC(2026, 11, 31, 19, 0, 0);
     expect(evaluateNewYearSchedule(tashkentMidnight, 'UTC').active).toBe(false);
-    expect(evaluateNewYearSchedule(tashkentMidnight, 'Asia/Tashkent')).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
+    const tashkentClimax = evaluateNewYearSchedule(
+      tashkentMidnight,
+      'Asia/Tashkent',
     );
+    expect(tashkentClimax.active).toBe(true);
+    expect(tashkentClimax.phase).toBe('climax');
+    expect(tashkentClimax.elapsedSinceMidnightSec).toBe(0);
 
-    // 2027-01-01 01:00 UTC === 2027-01-01 06:00 Asia/Tashkent
-    const tashkentMorningEnd = Date.UTC(2027, 0, 1, 1, 0, 0);
-    expect(evaluateNewYearSchedule(tashkentMorningEnd, 'UTC')).toEqual(
-      CELEBRATION_NEW_YEAR_SCHEDULE,
-    );
+    // 2026-12-31 19:00:10 UTC === 2027-01-01 00:00:10 Asia/Tashkent
+    const tashkentIntense = Date.UTC(2026, 11, 31, 19, 0, 10);
     expect(
-      evaluateNewYearSchedule(tashkentMorningEnd, 'Asia/Tashkent').active,
-    ).toBe(false);
+      evaluateNewYearSchedule(tashkentIntense, 'Asia/Tashkent').phase,
+    ).toBe('intense');
+
+    // 2026-12-31 19:05:00 UTC === 2027-01-01 00:05:00 Asia/Tashkent
+    const tashkentEnd = Date.UTC(2026, 11, 31, 19, 5, 0);
+    expect(evaluateNewYearSchedule(tashkentEnd, 'Asia/Tashkent')).toEqual(
+      IDLE_NEW_YEAR_SCHEDULE,
+    );
   });
 
   it('falls back safely when timeZone is invalid or omitted and guards non-finite timestamps', () => {
@@ -188,46 +254,135 @@ describe('evaluateNewYearSchedule', () => {
       IDLE_NEW_YEAR_SCHEDULE,
     );
 
-    const localMidnight = new Date(2027, 0, 1, 0, 5, 0).getTime();
-    expect(evaluateNewYearSchedule(localMidnight)).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
+    const localMidnight = new Date(2027, 0, 1, 0, 0, 1, 200).getTime();
+    const localSnapshot = evaluateNewYearSchedule(localMidnight);
+    const fallbackSnapshot = evaluateNewYearSchedule(
+      localMidnight,
+      'Invalid/TimeZone',
     );
-    expect(evaluateNewYearSchedule(localMidnight, 'Invalid/TimeZone')).toEqual(
-      FINALE_NEW_YEAR_SCHEDULE,
-    );
+
+    expect(localSnapshot.active).toBe(true);
+    expect(localSnapshot.phase).toBe('climax');
+    expect(fallbackSnapshot).toEqual(localSnapshot);
   });
 });
 
 describe('FireworksEngine', () => {
-  it('spawns rockets under an active schedule, detonates, and fades completely when spawning stops', () => {
+  it('fires an instant panoramic climax burst with queued cascade and decaying screen flash at 00:00', () => {
     const engine = new FireworksEngine({
       width: 1280,
       height: 720,
       random: createDeterministicRandom(42),
     });
 
-    engine.setSchedule(FINALE_NEW_YEAR_SCHEDULE);
+    engine.setSchedule(STANDBY_NEW_YEAR_SCHEDULE);
+    expect(engine.hasActiveEntities()).toBe(false);
 
-    // Advance until rockets launch and detonate into particles
-    for (let step = 0; step < 90; step += 1) {
+    // Entering climax detonates immediately without waiting for rockets to ascend
+    engine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
+    const instantStats = engine.getStats();
+
+    expect(instantStats.particles).toBeGreaterThan(400);
+    expect(instantStats.flashes).toBeGreaterThanOrEqual(10);
+    expect(instantStats.pendingBursts).toBeGreaterThanOrEqual(7);
+    expect(instantStats.screenFlashAlpha).toBeGreaterThan(0);
+
+    // Calling setSchedule repeatedly inside climax must not duplicate the opening mega-volley
+    const particlesBeforeRepeat = instantStats.particles;
+    engine.setSchedule({
+      ...CLIMAX_NEW_YEAR_SCHEDULE,
+      elapsedSinceMidnightSec: 0.4,
+    });
+    expect(engine.getStats().particles).toBe(particlesBeforeRepeat);
+
+    // Advance 45ms to optical flash peak
+    engine.update(0.045, true);
+    const peakFlashAlpha = engine.getStats().screenFlashAlpha;
+    expect(peakFlashAlpha).toBeGreaterThan(instantStats.screenFlashAlpha);
+    expect(peakFlashAlpha).toBeGreaterThan(0.8);
+
+    // Advance 0.6s so cascade bursts have fired
+    for (let step = 0; step < 36; step += 1) {
       engine.update(1 / 60, true);
     }
+    expect(engine.getStats().pendingBursts).toBe(0);
 
-    const activeStats = engine.getStats();
-    expect(activeStats.rockets + activeStats.particles).toBeGreaterThan(0);
+    // Stop spawning and advance ~1.4s so screen flash decays completely to 0
+    for (let step = 0; step < 90; step += 1) {
+      engine.update(1 / 60, false);
+    }
+    expect(engine.getStats().screenFlashAlpha).toBe(0);
+  });
+
+  it('maintains descending activity density across climax > intense > ambient', () => {
+    const measurePhasePeakParticles = (
+      schedule: typeof CLIMAX_NEW_YEAR_SCHEDULE,
+      steps: number,
+    ): number => {
+      const engine = new FireworksEngine({
+        width: 1280,
+        height: 720,
+        random: createDeterministicRandom(77),
+      });
+      engine.setSchedule(schedule);
+
+      let sumParticles = 0;
+      for (let step = 0; step < steps; step += 1) {
+        engine.update(1 / 60, true);
+        sumParticles += engine.getStats().particles;
+      }
+      return sumParticles / steps;
+    };
+
+    const climaxAvg = measurePhasePeakParticles(CLIMAX_NEW_YEAR_SCHEDULE, 150);
+    const intenseAvg = measurePhasePeakParticles(
+      INTENSE_NEW_YEAR_SCHEDULE,
+      360,
+    );
+    const ambientAvg = measurePhasePeakParticles(
+      AMBIENT_NEW_YEAR_SCHEDULE,
+      360,
+    );
+
+    expect(climaxAvg).toBeGreaterThan(intenseAvg);
+    expect(intenseAvg).toBeGreaterThan(ambientAvg);
+    expect(ambientAvg).toBeGreaterThan(0);
+  });
+
+  it('recycles expired particles through the object pool and drains completely when spawning stops', () => {
+    const engine = new FireworksEngine({
+      width: 1280,
+      height: 720,
+      random: createDeterministicRandom(123),
+    });
+
+    engine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
     expect(engine.hasActiveEntities()).toBe(true);
 
-    // Stop spawning and let all rockets, flashes, and particles expire naturally
+    // Stop spawning and allow all particles, flashes, and screen flash to expire naturally
     engine.setSchedule(IDLE_NEW_YEAR_SCHEDULE);
-    for (let step = 0; step < 360; step += 1) {
+    for (let step = 0; step < 300; step += 1) {
       engine.update(1 / 60, false);
     }
 
-    expect(engine.getStats()).toEqual({ rockets: 0, particles: 0, flashes: 0 });
+    const drained = engine.getStats();
+    expect(drained.rockets).toBe(0);
+    expect(drained.particles).toBe(0);
+    expect(drained.flashes).toBe(0);
+    expect(drained.pendingBursts).toBe(0);
+    expect(drained.screenFlashAlpha).toBe(0);
+    expect(drained.pooledParticles).toBeGreaterThan(400);
     expect(engine.hasActiveEntities()).toBe(false);
+
+    // Triggering a new burst reuses objects from the pool instead of allocating anew
+    const poolBefore = drained.pooledParticles;
+    engine.detonateShell(640, 260, 'chrysanthemum');
+    const afterReuse = engine.getStats();
+    expect(afterReuse.particles).toBeGreaterThan(30);
+    expect(afterReuse.pooledParticles).toBe(poolBefore - afterReuse.particles);
   });
 
-  it('detonates into all 5 pyrotechnic shell kinds and enforces the particle cap', () => {
+  it('detonates into all 5 pyrotechnic shell kinds, splits crackle stars, and enforces mobile/cap budgets', () => {
     const shellKinds: readonly ShellKind[] = [
       'chrysanthemum',
       'willow',
@@ -240,7 +395,7 @@ describe('FireworksEngine', () => {
       const engine = new FireworksEngine({
         width: 1280,
         height: 720,
-        maxParticles: 750,
+        maxParticles: 900,
         random: createDeterministicRandom(101),
       });
 
@@ -266,7 +421,7 @@ describe('FireworksEngine', () => {
 
       expect(burstObserved).toBe(true);
       expect(peakParticles).toBeGreaterThan(15);
-      expect(peakParticles).toBeLessThanOrEqual(750);
+      expect(peakParticles).toBeLessThanOrEqual(900);
     }
 
     // Verify crackle primary stars split into additional micro-burst sparks
@@ -308,7 +463,7 @@ describe('FireworksEngine', () => {
     );
   });
 
-  it('renders cleanly on a mock 2D context for dark, amoled, and light tones', () => {
+  it('renders cleanly on a mock 2D context for dark, amoled, and light tones including screen flash', () => {
     const tones: readonly FireworksTone[] = ['dark', 'amoled', 'light'];
 
     for (const tone of tones) {
@@ -318,9 +473,8 @@ describe('FireworksEngine', () => {
         random: createDeterministicRandom(555),
       });
       engine.setTone(tone);
+      engine.setSchedule(CLIMAX_NEW_YEAR_SCHEDULE);
       engine.spawnRocket({ shellKind: 'willow', x: 300, targetY: 180 });
-      engine.detonateShell(520, 220, 'chrysanthemum');
-      engine.detonateShell(700, 240, 'peony-pistil');
       engine.update(0.03, false);
 
       const tracker = createMockCanvasContext();
@@ -329,6 +483,7 @@ describe('FireworksEngine', () => {
       }).not.toThrow();
 
       expect(tracker.clearRectCalls).toBe(1);
+      expect(tracker.fillRectCalls).toBeGreaterThanOrEqual(2);
       expect(tracker.radialGradientCalls).toBeGreaterThan(0);
       expect(tracker.arcCalls).toBeGreaterThan(0);
       expect(tracker.strokeCalls).toBeGreaterThan(0);
