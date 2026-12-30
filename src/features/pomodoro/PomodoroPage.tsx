@@ -290,19 +290,6 @@ export function PomodoroPage({ controller, locale }: PomodoroPageProps) {
           <span>{t(locale, 'pomodoro.meta.cycles')}</span>
           <strong>{state.completedWorkCount}</strong>
         </div>
-
-        {hasTotals && (
-          <button
-            type="button"
-            data-hotkey-enter-ignore="true"
-            onClick={() => {
-              controller.resetAll();
-            }}
-            className="md-preset-chip"
-          >
-            {t(locale, 'pomodoro.resetTotals')}
-          </button>
-        )}
       </div>
 
       {intervalsOpen && (
@@ -314,9 +301,13 @@ export function PomodoroPage({ controller, locale }: PomodoroPageProps) {
             }}
             config={config}
             barrelsActive={snapshot.barrelsActive}
+            hasTotals={hasTotals}
             locale={locale}
             onUpdateConfig={(patch) => {
               controller.updateConfig(patch);
+            }}
+            onResetTotals={() => {
+              controller.resetAll();
             }}
           />
         </Suspense>

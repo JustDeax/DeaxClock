@@ -407,15 +407,7 @@ export function SettingsWindow({
             <div className="md-settings-group">
               <div className="md-setting-row md-setting-row--stack gap-3 py-5">
                 <div className="flex items-center gap-3">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                    style={{
-                      backgroundColor: 'var(--md-sys-color-primary-container)',
-                      color: 'var(--md-sys-color-on-primary-container)',
-                    }}
-                  >
-                    <ClockLogoIcon size={22} filled />
-                  </span>
+                  <ClockLogoIcon size={44} className="shrink-0" />
                   <span className="md-title-large">
                     {t(locale, 'common.appName')}
                   </span>

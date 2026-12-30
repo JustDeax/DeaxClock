@@ -5,15 +5,17 @@ import {
   type AppLocale,
   type PomodoroConfig,
 } from '../../application';
-import { Barrel, Button, ModalWindow, Switch } from '../../ui';
+import { Barrel, Button, ModalWindow, ResetIcon, Switch } from '../../ui';
 
 export interface PomodoroIntervalsWindowProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly config: PomodoroConfig;
   readonly barrelsActive: boolean;
+  readonly hasTotals: boolean;
   readonly locale: AppLocale;
   readonly onUpdateConfig: (patch: Partial<PomodoroConfig>) => void;
+  readonly onResetTotals: () => void;
 }
 
 export function PomodoroIntervalsWindow({
@@ -21,8 +23,10 @@ export function PomodoroIntervalsWindow({
   onClose,
   config,
   barrelsActive,
+  hasTotals,
   locale,
   onUpdateConfig,
+  onResetTotals,
 }: PomodoroIntervalsWindowProps) {
   const workParts = splitDurationMs(config.workDurationMs);
   const breakParts = splitDurationMs(config.shortBreakDurationMs);
@@ -268,6 +272,17 @@ export function PomodoroIntervalsWindow({
             </div>
           )}
         </div>
+
+        <Button
+          variant="surface"
+          size="lg"
+          fullWidth
+          leadingIcon={<ResetIcon size={19} />}
+          disabled={!hasTotals}
+          onClick={onResetTotals}
+        >
+          {t(locale, 'pomodoro.resetTotals')}
+        </Button>
       </div>
     </ModalWindow>
   );

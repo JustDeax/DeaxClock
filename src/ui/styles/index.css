@@ -266,19 +266,30 @@
 @keyframes md-ring-wobble {
   0%, 100% {
     transform: scale(1) rotate(0deg);
-    border-radius: 36px;
+    border-radius: 38px;
   }
   25% {
-    transform: scale(1.08) rotate(-6deg);
-    border-radius: 44px;
+    transform: scale(1.07) rotate(-5deg);
+    border-radius: 46px;
   }
   50% {
-    transform: scale(1.12) rotate(6deg);
+    transform: scale(1.11) rotate(5deg);
     border-radius: 50%;
   }
   75% {
-    transform: scale(1.06) rotate(-4deg);
-    border-radius: 40px;
+    transform: scale(1.05) rotate(-3.5deg);
+    border-radius: 42px;
+  }
+}
+
+@keyframes md-ring-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
   }
 }
 
@@ -314,8 +325,17 @@
 :root[data-motion='reduced'] .md-barrel-roll-down,
 :root[data-motion='reduced'] .md-status-chip__dot,
 :root[data-motion='reduced'] .md-ring-pulse-badge,
+:root[data-motion='reduced'] .md-ring-pulse-badge::after,
 :root[data-motion='reduced'] .md-ring-overlay {
   animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-ring-pulse-badge,
+  .md-ring-pulse-badge::after,
+  .md-ring-overlay {
+    animation: none;
+  }
 }
 
 /* ==========================================================================
@@ -1175,26 +1195,53 @@
   inset: 0;
   z-index: 200;
   background-color: var(--md-sys-color-surface);
+  background-image: radial-gradient(
+    circle at 50% 38%,
+    color-mix(in srgb, var(--md-sys-color-primary-container) 42%, transparent) 0%,
+    transparent 62%
+  );
   color: var(--md-sys-color-on-surface);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 32px 24px;
-  gap: 28px;
+  overflow-y: auto;
+  padding: clamp(28px, 5dvh, 48px) 24px;
+  gap: clamp(20px, 3.2dvh, 30px);
   animation: md-page-enter var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-decelerate) both;
 }
 
+.md-ring-overlay--tertiary {
+  background-image: radial-gradient(
+    circle at 50% 38%,
+    color-mix(in srgb, var(--md-sys-color-tertiary-container) 42%, transparent) 0%,
+    transparent 62%
+  );
+}
+
 .md-ring-pulse-badge {
-  width: 112px;
-  height: 112px;
-  border-radius: 36px;
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border-radius: 38px;
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   animation: md-ring-wobble 1.1s ease-in-out infinite;
+}
+
+.md-ring-pulse-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 3px solid color-mix(in srgb, var(--md-sys-color-primary) 36%, transparent);
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--md-sys-color-primary-container) 34%, transparent);
+  pointer-events: none;
+  animation: md-ring-halo 1.8s var(--md-sys-motion-easing-standard) infinite;
 }
 
 .md-ring-pulse-badge--tertiary {
@@ -1202,9 +1249,61 @@
   color: var(--md-sys-color-on-tertiary-container);
 }
 
+.md-ring-pulse-badge--tertiary::after {
+  border-color: color-mix(in srgb, var(--md-sys-color-tertiary) 36%, transparent);
+  box-shadow: 0 0 0 10px color-mix(in srgb, var(--md-sys-color-tertiary-container) 34%, transparent);
+}
+
+:root[data-motion='reduced'] .md-ring-pulse-badge::after {
+  opacity: 0.35;
+  transform: scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-ring-pulse-badge::after {
+    opacity: 0.35;
+    transform: scale(1.08);
+  }
+}
+
+.md-ring-overlay-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: min(92vw, 900px);
+}
+
+.md-ring-overlay-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(88vw, 460px);
+  padding: 8px 18px;
+  border-radius: 9999px;
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+
+.md-ring-overlay-headline {
+  font-family: var(--md-sys-typescale-font-brand);
+  font-size: clamp(3.25rem, 11vw, 7.25rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+  text-wrap: balance;
+  color: var(--md-sys-color-on-surface);
+  margin: 0;
+}
+
 .md-ring-overlay-time {
   font-family: var(--md-sys-typescale-font-brand);
-  font-size: clamp(4rem, 15vw, 9rem);
+  font-size: clamp(4.25rem, 15vw, 9.25rem);
   font-weight: 800;
   letter-spacing: -0.05em;
   line-height: 0.95;
@@ -1213,9 +1312,58 @@
 
 .md-ring-overlay-label {
   font-family: var(--md-sys-typescale-font-brand);
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-size: clamp(1.125rem, 2.8vw, 1.625rem);
   font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
   color: var(--md-sys-color-on-surface-variant);
+  max-width: min(90vw, 38rem);
+}
+
+.md-alert-actions {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 720px;
+}
+
+.md-btn.md-alert-btn {
+  height: auto;
+  min-height: 76px;
+  padding: 16px 40px;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  border-radius: var(--md-sys-shape-corner-full);
+  min-width: min(240px, 86vw);
+  gap: 12px;
+}
+
+.md-btn.md-alert-btn--dismiss {
+  min-height: 80px;
+  padding: 18px 52px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  min-width: min(300px, 88vw);
+}
+
+@media (max-width: 560px) {
+  .md-alert-actions {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 380px;
+    gap: 14px;
+  }
+
+  .md-btn.md-alert-btn,
+  .md-btn.md-alert-btn--dismiss {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 28px;
+  }
 }
 
 /* ==========================================================================
@@ -1285,40 +1433,6 @@
 .md-meta-card strong {
   color: var(--md-sys-color-on-surface);
   font-weight: 700;
-}
-
-.md-preset-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 16px;
-  border: none;
-  border-radius: var(--md-sys-shape-corner-full);
-  background-color: var(--md-sys-color-surface-container);
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-expressive);
-}
-
-.md-preset-chip:hover {
-  background-color: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-}
-
-.md-preset-chip:active {
-  transform: scale(0.95);
-}
-
-.md-preset-chip[data-selected='true'] {
-  background-color: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
 }
 
 /* World Clock Hero Stage */

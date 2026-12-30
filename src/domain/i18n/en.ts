@@ -60,13 +60,13 @@ export const en = {
 
   // Global Alert Overlay & Browser Notifications
   'alert.alarmsRingingCount': '{{count}} Alarms Ringing',
-  'alert.alarmDefault': 'Alarm',
   'alert.soundBlocked': 'Sound blocked by browser · Tap to play',
   'alert.snoozeMinutes': 'Snooze ({{minutes}} min)',
+  'alert.pomodoroReadyToFocus': 'Time to focus!',
+  'alert.pomodoroTimeForBreak': 'Time for a break!',
   'alert.pomodoroCompletePrefix': '{{phase}} complete · Up next:',
   'alert.startNextPhase': 'Start {{phase}}',
-  'alert.timerFinished': 'Timer finished',
-  'alert.timerFinishedWithLabel': 'Timer finished · {{label}}',
+  'alert.timerDurationFinished': '{{duration}} timer finished',
 
   'notify.timerFinishedTitle': 'Timer finished',
   'notify.timerFinishedTitleWithLabel': 'Timer finished: {{label}}',

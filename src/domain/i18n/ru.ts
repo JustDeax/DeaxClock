@@ -63,13 +63,13 @@ export const ru: TranslationDictionary = {
 
   // Global Alert Overlay & Browser Notifications
   'alert.alarmsRingingCount': 'Звонят будильники ({{count}})',
-  'alert.alarmDefault': 'Будильник',
   'alert.soundBlocked': 'Браузер заблокировал звук · Нажмите',
   'alert.snoozeMinutes': 'Отложить ({{minutes}} мин)',
+  'alert.pomodoroReadyToFocus': 'Время фокуса!',
+  'alert.pomodoroTimeForBreak': 'Время перерыва!',
   'alert.pomodoroCompletePrefix': '{{phase}}: готово · Далее:',
   'alert.startNextPhase': 'Начать: {{phase}}',
-  'alert.timerFinished': 'Время вышло',
-  'alert.timerFinishedWithLabel': 'Время вышло · {{label}}',
+  'alert.timerDurationFinished': 'Таймер на {{duration}} завершён',
 
   'notify.timerFinishedTitle': 'Время вышло',
   'notify.timerFinishedTitleWithLabel': 'Таймер готов: {{label}}',

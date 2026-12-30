@@ -4,11 +4,13 @@ import {
   localizeBuiltInTimerLabel,
   t,
   type AppLocale,
+  type DurationMs,
   type PomodoroPhase,
 } from '../application';
 import {
   AlarmIcon,
   Button,
+  CheckIcon,
   HourglassIcon,
   PlayIcon,
   PomodoroIcon,
@@ -19,6 +21,11 @@ import type { AppContainer } from './container';
 
 export interface GlobalAlertOverlayProps {
   readonly container: AppContainer;
+}
+
+function formatCompactDuration(ms: DurationMs): string {
+  const full = formatDurationHms(ms);
+  return full.startsWith('00:') ? full.slice(3) : full;
 }
 
 function phaseName(locale: AppLocale, phase: PomodoroPhase): string {
@@ -108,24 +115,28 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
         className="md-ring-overlay"
       >
         <div className="md-ring-pulse-badge">
-          <AlarmIcon size={52} />
+          <AlarmIcon size={60} filled />
         </div>
 
-        <div
-          id="global-alarm-title"
-          className="md-ring-overlay-time md-tabular-nums"
-        >
-          {activeAlert.timeLabel}
-        </div>
-
-        <div className="md-ring-overlay-label">
-          {activeAlert.label.length > 0
-            ? activeAlert.label
-            : activeAlert.count > 1
+        <div className="md-ring-overlay-copy">
+          <span className="md-ring-overlay-pill">
+            {activeAlert.count > 1
               ? t(locale, 'alert.alarmsRingingCount', {
                   count: activeAlert.count,
                 })
-              : t(locale, 'alert.alarmDefault')}
+              : t(locale, 'nav.alarm')}
+          </span>
+
+          <div
+            id="global-alarm-title"
+            className="md-ring-overlay-time md-tabular-nums"
+          >
+            {activeAlert.timeLabel}
+          </div>
+
+          {activeAlert.label.length > 0 && (
+            <div className="md-ring-overlay-label">{activeAlert.label}</div>
+          )}
         </div>
 
         {audioAutoplayBlocked && (
@@ -141,11 +152,12 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
           </Button>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-3.5">
+        <div className="md-alert-actions">
           <Button
             variant="tonal"
             size="xl"
-            leadingIcon={<SnoozeIcon size={20} />}
+            className="md-alert-btn"
+            leadingIcon={<SnoozeIcon size={22} />}
             onClick={() => {
               alarm.snoozeRinging(10);
             }}
@@ -155,6 +167,8 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
           <Button
             variant="filled"
             size="xl"
+            className="md-alert-btn md-alert-btn--dismiss"
+            leadingIcon={<CheckIcon size={22} />}
             onClick={() => {
               alarm.dismissRinging();
             }}
@@ -171,44 +185,60 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
   const localizedTimerLabel = isPomodoro
     ? null
     : localizeBuiltInTimerLabel(locale, activeAlert.label);
+  const compactDuration = isPomodoro
+    ? ''
+    : formatCompactDuration(activeAlert.durationMs);
 
   return (
     <div
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="global-alert-title"
-      className="md-ring-overlay"
+      className={`md-ring-overlay ${isPomodoro ? 'md-ring-overlay--tertiary' : ''}`}
     >
       <div
         className={`md-ring-pulse-badge ${isPomodoro ? 'md-ring-pulse-badge--tertiary' : ''}`}
       >
-        {isPomodoro ? <PomodoroIcon size={52} /> : <HourglassIcon size={52} />}
-      </div>
-
-      <div
-        id="global-alert-title"
-        className="md-ring-overlay-time md-tabular-nums"
-      >
-        {isPomodoro ? '00:00' : formatDurationHms(activeAlert.durationMs)}
-      </div>
-
-      <div className="md-ring-overlay-label max-w-xl">
         {isPomodoro ? (
-          <>
-            {t(locale, 'alert.pomodoroCompletePrefix', {
-              phase: phaseName(locale, activeAlert.completedPhase),
-            })}{' '}
-            <strong style={{ color: 'var(--md-sys-color-on-surface)' }}>
-              {phaseName(locale, activeAlert.nextPhase)}
-            </strong>
-          </>
-        ) : localizedTimerLabel !== null && localizedTimerLabel.length > 0 ? (
-          t(locale, 'alert.timerFinishedWithLabel', {
-            label: localizedTimerLabel,
-          })
+          <PomodoroIcon size={60} filled />
         ) : (
-          t(locale, 'alert.timerFinished')
+          <HourglassIcon size={60} filled />
         )}
+      </div>
+
+      <div className="md-ring-overlay-copy">
+        <span className="md-ring-overlay-pill">
+          {isPomodoro
+            ? t(locale, 'nav.pomodoro')
+            : localizedTimerLabel !== null && localizedTimerLabel.length > 0
+              ? localizedTimerLabel
+              : t(locale, 'nav.timer')}
+        </span>
+
+        <h2 id="global-alert-title" className="md-ring-overlay-headline">
+          {isPomodoro
+            ? activeAlert.nextPhase === 'work'
+              ? t(locale, 'alert.pomodoroReadyToFocus')
+              : t(locale, 'alert.pomodoroTimeForBreak')
+            : t(locale, 'timer.timesUp')}
+        </h2>
+
+        <div className="md-ring-overlay-label md-tabular-nums">
+          {isPomodoro ? (
+            <>
+              {t(locale, 'alert.pomodoroCompletePrefix', {
+                phase: phaseName(locale, activeAlert.completedPhase),
+              })}{' '}
+              <strong style={{ color: 'var(--md-sys-color-on-surface)' }}>
+                {phaseName(locale, activeAlert.nextPhase)}
+              </strong>
+            </>
+          ) : (
+            t(locale, 'alert.timerDurationFinished', {
+              duration: compactDuration,
+            })
+          )}
+        </div>
       </div>
 
       {audioAutoplayBlocked && (
@@ -224,12 +254,13 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
         </Button>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-3.5">
+      <div className="md-alert-actions">
         {isPomodoro && (
           <Button
             variant="filled"
             size="xl"
-            leadingIcon={<PlayIcon size={20} />}
+            className="md-alert-btn"
+            leadingIcon={<PlayIcon size={22} />}
             onClick={() => {
               alertService.dismissAlert();
               pomodoro.start();
@@ -244,6 +275,8 @@ export function GlobalAlertOverlay({ container }: GlobalAlertOverlayProps) {
         <Button
           variant={isPomodoro ? 'tonal' : 'filled'}
           size="xl"
+          className="md-alert-btn md-alert-btn--dismiss"
+          leadingIcon={<CheckIcon size={22} />}
           onClick={() => {
             alertService.dismissAlert();
           }}
