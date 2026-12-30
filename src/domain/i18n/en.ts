@@ -237,7 +237,7 @@ export const en = {
   'settings.hotkeys.nextPhase': 'Next phase',
   'settings.hotkeys.key.space': 'Space',
   'settings.aboutDescription':
-    'Deax Clock is a clean, calm clock app for focus and everyday productivity — fast, private, and right in your browser with no accounts or clutter.\n\nCheck time around the world, run countdown timers with saved presets, stay focused with Pomodoro sessions, time laps with a stopwatch, and set reliable alarms. All your settings, themes, and activity stats stay safely on your device.',
+    'is a clean, calm clock app for focus and everyday productivity — fast, private, and right in your browser with no accounts or clutter.\n\nCheck time around the world, run countdown timers with saved presets, stay focused with Pomodoro sessions, time laps with a stopwatch, and set reliable alarms. All your settings, themes, and activity stats stay safely on your device.',
   'settings.sourceCode': 'Source code',
   'settings.sourceCodeDesc': 'GitHub repository · JustDeax/DeaxClock',
   'settings.author': 'Author',

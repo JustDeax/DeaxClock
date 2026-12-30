@@ -1,7 +1,7 @@
 {
   "name": "Deax Clock",
   "short_name": "Deax Clock",
-  "description": "Deax Clock is a clean, calm clock app for focus and everyday productivity",
+  "description": "is a clean, calm clock app for focus and everyday productivity",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
