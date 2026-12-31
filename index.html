@@ -1,283 +1,280 @@
 <!doctype html>
 <html lang="en" data-theme="light" data-palette="indigo" data-motion="full">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
-    />
-    <meta
-      name="description"
-      content="Deax Clock — fast, distraction-free world clock, timer, Pomodoro, stopwatch, and alarms in your browser."
-    />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icon-192-maskable.png" />
-    <meta name="theme-color" content="#F9F9FF" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Deax Clock" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap"
-      rel="stylesheet"
-    />
-    <title>Deax Clock</title>
-    <script>
-      (function () {
-        var STORAGE_KEY = 'deax-clock:settings:v1';
-        var PALETTE_COLORS = {
-          indigo: {
-            l: ['#F9F9FF', '#43599B', '#DBE1FF', '#00174B'],
-            d: ['#111319', '#B4C5FF', '#2A4182', '#DBE1FF'],
-          },
-          teal: {
-            l: ['#F4FBFA', '#006A6A', '#9CF1F0', '#002020'],
-            d: ['#0E1515', '#80D5D4', '#004F50', '#9CF1F0'],
-          },
-          sage: {
-            l: ['#F7FBF2', '#3E6837', '#C2F0B4', '#002202'],
-            d: ['#111410', '#A6D39A', '#295024', '#C2F0B4'],
-          },
-          rose: {
-            l: ['#FFF8F6', '#934B30', '#FFDBCE', '#380D00'],
-            d: ['#151210', '#FFB59A', '#74341C', '#FFDBCE'],
-          },
-          amber: {
-            l: ['#FFF8F1', '#7C5800', '#FFDF9E', '#271900'],
-            d: ['#16130E', '#F2C05A', '#5E4200', '#FFDF9E'],
-          },
-          violet: {
-            l: ['#FFF7FA', '#824B75', '#FFD7F3', '#35072D'],
-            d: ['#161115', '#F3B0E1', '#68335C', '#FFD7F3'],
-          },
-          ocean: {
-            l: ['#F7F9FF', '#006399', '#CCE5FF', '#001D31'],
-            d: ['#0E141A', '#96CCFF', '#004A75', '#CCE5FF'],
-          },
-          emerald: {
-            l: ['#F4FBF6', '#006C4C', '#89F8C7', '#002115'],
-            d: ['#0E1512', '#6CDBAC', '#005138', '#89F8C7'],
-          },
-          coral: {
-            l: ['#FFF8F6', '#AD3316', '#FFDBD1', '#3B0900'],
-            d: ['#19110F', '#FFB4A0', '#8B1E02', '#FFDBD1'],
-          },
-          crimson: {
-            l: ['#FFF8F8', '#A92C4A', '#FFD9DF', '#3F0014'],
-            d: ['#191113', '#FFB2BE', '#881234', '#FFD9DF'],
-          },
-          lavender: {
-            l: ['#FAF8FF', '#5E4DB2', '#E6DEFF', '#1B0160'],
-            d: ['#13111A', '#CABFFF', '#463598', '#E6DEFF'],
-          },
-          slate: {
-            l: ['#F7F9FB', '#465D71', '#C9E6FF', '#001E2E'],
-            d: ['#111417', '#AECAE2', '#2F4658', '#C9E6FF'],
-          },
-        };
 
-        function clampByte(v) {
-          return Math.max(0, Math.min(255, Math.round(v)))
-            .toString(16)
-            .padStart(2, '0');
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description"
+    content="Calm, beautifully crafted Material Design 3 clock app for focus and productivity. Zero backend, zero distractions" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192-maskable.png" />
+  <meta name="theme-color" content="#F9F9FF" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Deax Clock" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap"
+    rel="stylesheet" />
+  <title>Deax Clock</title>
+  <script>
+    (function () {
+      var STORAGE_KEY = 'deax-clock:settings:v1';
+      var PALETTE_COLORS = {
+        indigo: {
+          l: ['#F9F9FF', '#43599B', '#DBE1FF', '#00174B'],
+          d: ['#111319', '#B4C5FF', '#2A4182', '#DBE1FF'],
+        },
+        teal: {
+          l: ['#F4FBFA', '#006A6A', '#9CF1F0', '#002020'],
+          d: ['#0E1515', '#80D5D4', '#004F50', '#9CF1F0'],
+        },
+        sage: {
+          l: ['#F7FBF2', '#3E6837', '#C2F0B4', '#002202'],
+          d: ['#111410', '#A6D39A', '#295024', '#C2F0B4'],
+        },
+        rose: {
+          l: ['#FFF8F6', '#934B30', '#FFDBCE', '#380D00'],
+          d: ['#151210', '#FFB59A', '#74341C', '#FFDBCE'],
+        },
+        amber: {
+          l: ['#FFF8F1', '#7C5800', '#FFDF9E', '#271900'],
+          d: ['#16130E', '#F2C05A', '#5E4200', '#FFDF9E'],
+        },
+        violet: {
+          l: ['#FFF7FA', '#824B75', '#FFD7F3', '#35072D'],
+          d: ['#161115', '#F3B0E1', '#68335C', '#FFD7F3'],
+        },
+        ocean: {
+          l: ['#F7F9FF', '#006399', '#CCE5FF', '#001D31'],
+          d: ['#0E141A', '#96CCFF', '#004A75', '#CCE5FF'],
+        },
+        emerald: {
+          l: ['#F4FBF6', '#006C4C', '#89F8C7', '#002115'],
+          d: ['#0E1512', '#6CDBAC', '#005138', '#89F8C7'],
+        },
+        coral: {
+          l: ['#FFF8F6', '#AD3316', '#FFDBD1', '#3B0900'],
+          d: ['#19110F', '#FFB4A0', '#8B1E02', '#FFDBD1'],
+        },
+        crimson: {
+          l: ['#FFF8F8', '#A92C4A', '#FFD9DF', '#3F0014'],
+          d: ['#191113', '#FFB2BE', '#881234', '#FFD9DF'],
+        },
+        lavender: {
+          l: ['#FAF8FF', '#5E4DB2', '#E6DEFF', '#1B0160'],
+          d: ['#13111A', '#CABFFF', '#463598', '#E6DEFF'],
+        },
+        slate: {
+          l: ['#F7F9FB', '#465D71', '#C9E6FF', '#001E2E'],
+          d: ['#111417', '#AECAE2', '#2F4658', '#C9E6FF'],
+        },
+      };
+
+      function clampByte(v) {
+        return Math.max(0, Math.min(255, Math.round(v)))
+          .toString(16)
+          .padStart(2, '0');
+      }
+      function rgbToHex(c) {
+        return ('#' + clampByte(c[0]) + clampByte(c[1]) + clampByte(c[2])).toUpperCase();
+      }
+      function mixRgb(a, b, wB) {
+        var wA = 1 - wB;
+        return [
+          a[0] * wA + b[0] * wB,
+          a[1] * wA + b[1] * wB,
+          a[2] * wA + b[2] * wB,
+        ];
+      }
+      function relLuminance(c) {
+        function lin(ch) {
+          var n = ch / 255;
+          return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
         }
-        function rgbToHex(c) {
-          return ('#' + clampByte(c[0]) + clampByte(c[1]) + clampByte(c[2])).toUpperCase();
-        }
-        function mixRgb(a, b, wB) {
-          var wA = 1 - wB;
-          return [
-            a[0] * wA + b[0] * wB,
-            a[1] * wA + b[1] * wB,
-            a[2] * wA + b[2] * wB,
-          ];
-        }
-        function relLuminance(c) {
-          function lin(ch) {
-            var n = ch / 255;
-            return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
-          }
-          return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-        }
-        function deriveAccentTokens(hex, theme) {
-          var clean = hex.slice(1);
-          var base = [
-            parseInt(clean.slice(0, 2), 16),
-            parseInt(clean.slice(2, 4), 16),
-            parseInt(clean.slice(4, 6), 16),
-          ];
-          var white = [255, 255, 255];
-          var darkInk = theme === 'amoled' ? [0, 0, 0] : [16, 18, 24];
-          if (theme === 'dark' || theme === 'amoled') {
-            var dp = mixRgb(base, white, 0.35);
-            var donP = relLuminance(dp) > 0.45 ? darkInk : white;
-            var dc = mixRgb(base, darkInk, theme === 'amoled' ? 0.5 : 0.42);
-            var donC = mixRgb(base, white, 0.82);
-            return {
-              primary: rgbToHex(dp),
-              onPrimary: rgbToHex(donP),
-              primaryContainer: rgbToHex(dc),
-              onPrimaryContainer: rgbToHex(donC),
-            };
-          }
-          var lp = mixRgb(base, darkInk, 0.1);
-          var lonP = relLuminance(lp) > 0.45 ? darkInk : white;
-          var lc = mixRgb(base, white, 0.8);
-          var lonC = mixRgb(base, darkInk, 0.65);
+        return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+      }
+      function deriveAccentTokens(hex, theme) {
+        var clean = hex.slice(1);
+        var base = [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16),
+        ];
+        var white = [255, 255, 255];
+        var darkInk = theme === 'amoled' ? [0, 0, 0] : [16, 18, 24];
+        if (theme === 'dark' || theme === 'amoled') {
+          var dp = mixRgb(base, white, 0.35);
+          var donP = relLuminance(dp) > 0.45 ? darkInk : white;
+          var dc = mixRgb(base, darkInk, theme === 'amoled' ? 0.5 : 0.42);
+          var donC = mixRgb(base, white, 0.82);
           return {
-            primary: rgbToHex(lp),
-            onPrimary: rgbToHex(lonP),
-            primaryContainer: rgbToHex(lc),
-            onPrimaryContainer: rgbToHex(lonC),
+            primary: rgbToHex(dp),
+            onPrimary: rgbToHex(donP),
+            primaryContainer: rgbToHex(dc),
+            onPrimaryContainer: rgbToHex(donC),
           };
         }
+        var lp = mixRgb(base, darkInk, 0.1);
+        var lonP = relLuminance(lp) > 0.45 ? darkInk : white;
+        var lc = mixRgb(base, white, 0.8);
+        var lonC = mixRgb(base, darkInk, 0.65);
+        return {
+          primary: rgbToHex(lp),
+          onPrimary: rgbToHex(lonP),
+          primaryContainer: rgbToHex(lc),
+          onPrimaryContainer: rgbToHex(lonC),
+        };
+      }
 
-        var prefersDark = false;
-        var prefersReducedMotion = false;
-        try {
-          prefersDark =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches;
-          prefersReducedMotion =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        } catch (mediaErr) {
-          console.warn('Anti-FOUC media query check failed:', mediaErr);
+      var prefersDark = false;
+      var prefersReducedMotion = false;
+      try {
+        prefersDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+        prefersReducedMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (mediaErr) {
+        console.warn('Anti-FOUC media query check failed:', mediaErr);
+      }
+
+      var themeMode = 'system';
+      var paletteId = 'indigo';
+      var animationsEnabled = true;
+      var customAccentHex = null;
+      var locale = 'en';
+      try {
+        var navLang =
+          (typeof navigator !== 'undefined' &&
+            (navigator.language ||
+              (Array.isArray(navigator.languages) && navigator.languages[0]))) ||
+          '';
+        if (typeof navLang === 'string' && /^ru(?:[-_]|$)/i.test(navLang.trim())) {
+          locale = 'ru';
         }
+      } catch (langErr) {
+        console.warn('Anti-FOUC language check failed:', langErr);
+      }
 
-        var themeMode = 'system';
-        var paletteId = 'indigo';
-        var animationsEnabled = true;
-        var customAccentHex = null;
-        var locale = 'en';
-        try {
-          var navLang =
-            (typeof navigator !== 'undefined' &&
-              (navigator.language ||
-                (Array.isArray(navigator.languages) && navigator.languages[0]))) ||
-            '';
-          if (typeof navLang === 'string' && /^ru(?:[-_]|$)/i.test(navLang.trim())) {
-            locale = 'ru';
-          }
-        } catch (langErr) {
-          console.warn('Anti-FOUC language check failed:', langErr);
-        }
-
-        try {
-          var raw = window.localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              if (parsed.locale === 'en' || parsed.locale === 'ru') {
-                locale = parsed.locale;
-              }
-              if (
-                parsed.themeMode === 'light' ||
-                parsed.themeMode === 'dark' ||
-                parsed.themeMode === 'amoled' ||
-                parsed.themeMode === 'system'
-              ) {
-                themeMode = parsed.themeMode;
-              }
-              if (
-                typeof parsed.paletteId === 'string' &&
-                Object.prototype.hasOwnProperty.call(PALETTE_COLORS, parsed.paletteId)
-              ) {
-                paletteId = parsed.paletteId;
-              }
-              if (typeof parsed.animationsEnabled === 'boolean') {
-                animationsEnabled = parsed.animationsEnabled;
-              }
-              if (
-                typeof parsed.customAccentHex === 'string' &&
-                /^#[0-9a-fA-F]{6}$/.test(parsed.customAccentHex)
-              ) {
-                customAccentHex = parsed.customAccentHex.toUpperCase();
-              }
+      try {
+        var raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.locale === 'en' || parsed.locale === 'ru') {
+              locale = parsed.locale;
+            }
+            if (
+              parsed.themeMode === 'light' ||
+              parsed.themeMode === 'dark' ||
+              parsed.themeMode === 'amoled' ||
+              parsed.themeMode === 'system'
+            ) {
+              themeMode = parsed.themeMode;
+            }
+            if (
+              typeof parsed.paletteId === 'string' &&
+              Object.prototype.hasOwnProperty.call(PALETTE_COLORS, parsed.paletteId)
+            ) {
+              paletteId = parsed.paletteId;
+            }
+            if (typeof parsed.animationsEnabled === 'boolean') {
+              animationsEnabled = parsed.animationsEnabled;
+            }
+            if (
+              typeof parsed.customAccentHex === 'string' &&
+              /^#[0-9a-fA-F]{6}$/.test(parsed.customAccentHex)
+            ) {
+              customAccentHex = parsed.customAccentHex.toUpperCase();
             }
           }
-        } catch (storageErr) {
-          console.warn('Anti-FOUC settings read fell back to defaults:', storageErr);
         }
+      } catch (storageErr) {
+        console.warn('Anti-FOUC settings read fell back to defaults:', storageErr);
+      }
 
-        var resolvedTheme =
-          themeMode === 'system' ? (prefersDark ? 'dark' : 'light') : themeMode;
-        var motion =
-          animationsEnabled && !prefersReducedMotion ? 'full' : 'reduced';
+      var resolvedTheme =
+        themeMode === 'system' ? (prefersDark ? 'dark' : 'light') : themeMode;
+      var motion =
+        animationsEnabled && !prefersReducedMotion ? 'full' : 'reduced';
 
-        var root = document.documentElement;
-        root.lang = locale;
-        root.dataset.theme = resolvedTheme;
-        root.dataset.palette = paletteId;
-        root.dataset.motion = motion;
-        root.style.colorScheme = resolvedTheme === 'light' ? 'light' : 'dark';
+      var root = document.documentElement;
+      root.lang = locale;
+      root.dataset.theme = resolvedTheme;
+      root.dataset.palette = paletteId;
+      root.dataset.motion = motion;
+      root.style.colorScheme = resolvedTheme === 'light' ? 'light' : 'dark';
 
-        var paletteEntry = PALETTE_COLORS[paletteId] || PALETTE_COLORS.indigo;
-        var tuple = resolvedTheme === 'light' ? paletteEntry.l : paletteEntry.d;
-        var surface = resolvedTheme === 'amoled' ? '#000000' : tuple[0];
-        var primary = tuple[1];
-        var primaryContainer = tuple[2];
-        var onPrimaryContainer = tuple[3];
+      var paletteEntry = PALETTE_COLORS[paletteId] || PALETTE_COLORS.indigo;
+      var tuple = resolvedTheme === 'light' ? paletteEntry.l : paletteEntry.d;
+      var surface = resolvedTheme === 'amoled' ? '#000000' : tuple[0];
+      var primary = tuple[1];
+      var primaryContainer = tuple[2];
+      var onPrimaryContainer = tuple[3];
 
-        if (customAccentHex) {
-          var derived = deriveAccentTokens(customAccentHex, resolvedTheme);
-          root.style.setProperty('--md-sys-color-primary', derived.primary);
-          root.style.setProperty('--md-sys-color-on-primary', derived.onPrimary);
-          root.style.setProperty(
-            '--md-sys-color-primary-container',
-            derived.primaryContainer,
+      if (customAccentHex) {
+        var derived = deriveAccentTokens(customAccentHex, resolvedTheme);
+        root.style.setProperty('--md-sys-color-primary', derived.primary);
+        root.style.setProperty('--md-sys-color-on-primary', derived.onPrimary);
+        root.style.setProperty(
+          '--md-sys-color-primary-container',
+          derived.primaryContainer,
+        );
+        root.style.setProperty(
+          '--md-sys-color-on-primary-container',
+          derived.onPrimaryContainer,
+        );
+        primary = derived.primary;
+        primaryContainer = derived.primaryContainer;
+        onPrimaryContainer = derived.onPrimaryContainer;
+      }
+
+      try {
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) {
+          themeMeta.setAttribute('content', surface);
+        }
+        var iconLink = document.querySelector('link[rel="icon"]');
+        if (iconLink) {
+          var iconSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">' +
+            '<path data-role="container" d="M11.4824 1.1387C11.8215 1.04784 12.1785 1.04784 12.5176 1.1387L16.9824 2.33502C17.3215 2.42588 17.6307 2.60441 17.8789 2.85266L21.1473 6.12106C21.3956 6.36931 21.5741 6.67853 21.665 7.01764L22.8613 11.4824C22.9522 11.8215 22.9522 12.1785 22.8613 12.5176L21.665 16.9824C21.5741 17.3215 21.3956 17.6307 21.1473 17.8789L17.8789 21.1473C17.6307 21.3956 17.3215 21.5741 16.9824 21.665L12.5176 22.8613C12.1785 22.9522 11.8215 22.9522 11.4824 22.8613L7.01764 21.665C6.67853 21.5741 6.36931 21.3956 6.12106 21.1473L2.85266 17.8789C2.60441 17.6307 2.42588 17.3215 2.33502 16.9824L1.1387 12.5176C1.04784 12.1785 1.04784 11.8215 1.1387 11.4824L2.33502 7.01764C2.42588 6.67853 2.60441 6.36931 2.85266 6.12106L6.12106 2.85266C6.36931 2.60441 6.67853 2.42588 7.01764 2.33502L11.4824 1.1387Z" fill="' +
+            primaryContainer +
+            '"/>' +
+            '<path data-role="primary" d="M2.78903 11.6025C3.07491 10.5355 4.17159 9.90238 5.23852 10.1883L12 12L11.7412 12.9659C11.4553 14.0329 10.3586 14.666 9.29169 14.3801L2.53021 12.5684L2.78903 11.6025Z" fill="' +
+            primary +
+            '"/>' +
+            '<path data-role="on-container" d="M12 12C12.2859 10.9331 13.3826 10.2999 14.4495 10.5858L21.211 12.3975V12.3975C20.9251 13.4645 19.8284 14.0976 18.7615 13.8117L12 12V12Z" fill="' +
+            onPrimaryContainer +
+            '"/>' +
+            '<rect data-role="on-container" x="11.5517" y="9.80942" width="8" height="2" rx="1" transform="rotate(-75 11.5517 9.80942)" fill="' +
+            onPrimaryContainer +
+            '"/>' +
+            '<rect data-role="primary" x="12.8272" y="20.5039" width="2" height="2" rx="1" transform="rotate(-75 12.8272 20.5039)" fill="' +
+            primary +
+            '"/>' +
+            '</svg>';
+          iconLink.setAttribute('type', 'image/svg+xml');
+          iconLink.setAttribute(
+            'href',
+            'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg),
           );
-          root.style.setProperty(
-            '--md-sys-color-on-primary-container',
-            derived.onPrimaryContainer,
-          );
-          primary = derived.primary;
-          primaryContainer = derived.primaryContainer;
-          onPrimaryContainer = derived.onPrimaryContainer;
         }
+      } catch (iconErr) {
+        console.warn('Anti-FOUC icon/theme-color sync failed:', iconErr);
+      }
+    })();
+  </script>
+</head>
 
-        try {
-          var themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta) {
-            themeMeta.setAttribute('content', surface);
-          }
-          var iconLink = document.querySelector('link[rel="icon"]');
-          if (iconLink) {
-            var iconSvg =
-              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">' +
-              '<path data-role="container" d="M11.4824 1.1387C11.8215 1.04784 12.1785 1.04784 12.5176 1.1387L16.9824 2.33502C17.3215 2.42588 17.6307 2.60441 17.8789 2.85266L21.1473 6.12106C21.3956 6.36931 21.5741 6.67853 21.665 7.01764L22.8613 11.4824C22.9522 11.8215 22.9522 12.1785 22.8613 12.5176L21.665 16.9824C21.5741 17.3215 21.3956 17.6307 21.1473 17.8789L17.8789 21.1473C17.6307 21.3956 17.3215 21.5741 16.9824 21.665L12.5176 22.8613C12.1785 22.9522 11.8215 22.9522 11.4824 22.8613L7.01764 21.665C6.67853 21.5741 6.36931 21.3956 6.12106 21.1473L2.85266 17.8789C2.60441 17.6307 2.42588 17.3215 2.33502 16.9824L1.1387 12.5176C1.04784 12.1785 1.04784 11.8215 1.1387 11.4824L2.33502 7.01764C2.42588 6.67853 2.60441 6.36931 2.85266 6.12106L6.12106 2.85266C6.36931 2.60441 6.67853 2.42588 7.01764 2.33502L11.4824 1.1387Z" fill="' +
-              primaryContainer +
-              '"/>' +
-              '<path data-role="primary" d="M2.78903 11.6025C3.07491 10.5355 4.17159 9.90238 5.23852 10.1883L12 12L11.7412 12.9659C11.4553 14.0329 10.3586 14.666 9.29169 14.3801L2.53021 12.5684L2.78903 11.6025Z" fill="' +
-              primary +
-              '"/>' +
-              '<path data-role="on-container" d="M12 12C12.2859 10.9331 13.3826 10.2999 14.4495 10.5858L21.211 12.3975V12.3975C20.9251 13.4645 19.8284 14.0976 18.7615 13.8117L12 12V12Z" fill="' +
-              onPrimaryContainer +
-              '"/>' +
-              '<rect data-role="on-container" x="11.5517" y="9.80942" width="8" height="2" rx="1" transform="rotate(-75 11.5517 9.80942)" fill="' +
-              onPrimaryContainer +
-              '"/>' +
-              '<rect data-role="primary" x="12.8272" y="20.5039" width="2" height="2" rx="1" transform="rotate(-75 12.8272 20.5039)" fill="' +
-              primary +
-              '"/>' +
-              '</svg>';
-            iconLink.setAttribute('type', 'image/svg+xml');
-            iconLink.setAttribute(
-              'href',
-              'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg),
-            );
-          }
-        } catch (iconErr) {
-          console.warn('Anti-FOUC icon/theme-color sync failed:', iconErr);
-        }
-      })();
-    </script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
 </html>
