@@ -259,7 +259,7 @@ describe('application/AppShellController', () => {
     controller.dispose();
   });
 
-  it('enables snowfall by default during winter season (1 Dec - 1 Feb), preserves explicit user opt-out, and resets seasonally', () => {
+  it('enables snowfall by default during winter season (15 Dec - 15 Jan), preserves explicit user opt-out, and resets seasonally', () => {
     const dec29Ms = Date.UTC(2026, 11, 29, 12, 0, 0);
     const jul15Ms = Date.UTC(2026, 6, 15, 12, 0, 0);
     const storage = createMemoryStorage();

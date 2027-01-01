@@ -168,7 +168,7 @@ export function isSnowfallSeason(
     day = d.getDate();
   }
 
-  return month === 12 || month === 1 || (month === 2 && day === 1);
+  return (month === 12 && day >= 15) || (month === 1 && day <= 15);
 }
 
 export function validateAppSettings(
